@@ -1,0 +1,422 @@
+@topic middleware | Middleware | Middleware
+doc: aspnet/core/fundamentals/middleware/
+match: app.Use, UseMiddleware, RequestDelegate, InvokeAsync, HttpContext, app.Run, UseWhen, app.Map(
+
+q 1 Middleware nedir? || What is middleware?
+- Veritabanı ile API arasında duran ayrı bir sunucu || A separate server between the database and the API
+* İstek ve cevabın sırayla geçtiği adımlardan biri || One of the steps a request and its response pass through
+- Controller'ların ortak olarak türediği temel class || The base class that all controllers derive from
+why: Her adım isteğe bakar, iş yapar ve isterse sıradakine geçirir. Loglama ve kimlik doğrulama böyle çalışır. || Each step looks at the request, does its work and may pass it on. Logging and authentication work this way.
+
+q 1 Middleware'ler hangi sırayla çalışır? || In what order do middleware run?
+* Program.cs'e eklendikleri sırayla || In the order they're added in Program.cs
+- Adlarının alfabetik sırasıyla || In alphabetical order of their names
+- Her istekte rastgele bir sırayla || In a random order on each request
+why: Sıra davranışı belirler. Hata yakalayan middleware bu yüzden en başa yakın eklenir. || The order decides the behaviour, which is why error handling is added near the start.
+
+q 2 Bu kodda bir istek gelince log'a hangi sırayla yazılır? || In what order does this write to the log for one request?
+| app.Use(async (ctx, next) =>
+| {
+|     log.Add("A1"); await next(ctx); log.Add("A2");
+| });
+| app.Run(ctx => { log.Add("Son"); return Task.CompletedTask; });
+- A1, A2, Son || A1, A2, Son
+- Son, A1, A2 || Son, A1, A2
+* A1, Son, A2 || A1, Son, A2
+why: next'ten önceki kod giderken, sonraki kod cevap dönerken çalışır. || The code before next runs on the way in, the code after it on the way back.
+
+q 2 Bir middleware next'i çağırmazsa ne olur? || What if a middleware doesn't call next?
+- ASP.NET Core next'i kendisi çağırır || ASP.NET Core calls next by itself
+* Sonraki adımlar o istekte çalışmaz || The steps after it don't run for that request
+- Uygulama hata verip kapanır || The app fails and shuts down
+why: Buna kısa devre denir. Örneğin bakım modunda isteği baştan cevaplayabilirsin. || This is short-circuiting. In maintenance mode, for example, you can answer the request right there.
+
+q 3 app.Run ile app.Use arasındaki fark nedir? || How do app.Run and app.Use differ?
+* Run zinciri bitirir, Use sıradakine geçebilir || Run ends the chain, Use can pass on to the next
+- Run async çalışır, Use ise senkron çalışır || Run is asynchronous, Use is synchronous
+- Run sadece GET'te, Use her metotta çalışır || Run is only for GET, Use for every method
+why: Run, next parametresi almaz. Ondan sonra eklenen middleware'lere istek ulaşmaz. || Run has no next parameter. Requests never reach middleware added after it.
+
+q 3 app.Map("/admin", ...) dalına /admin/users isteği geldi. Dalın içinde Request.Path nedir? || A request for /admin/users enters the app.Map("/admin", ...) branch. What is Request.Path inside it?
+- /admin/users || /admin/users
+- /admin || /admin
+* /users || /users
+why: Eşleşen kısım Path'ten çıkıp PathBase'e geçer. || The part that matched moves from Path to PathBase.
+
+q 3 Scoped bir servisi class olarak yazdığın middleware'de nereden almalısın? || Where should a middleware class of yours take a scoped service from?
+- Constructor parametresinden || From a constructor parameter
+* InvokeAsync parametresinden || From an InvokeAsync parameter
+- Static bir alandan || From a static field
+why: Middleware bir kez oluşturulur. Constructor'dan alırsan tek nesne bütün istekler arasında paylaşılır. || The middleware is created once. Taken in the constructor, one instance would be shared by every request.
+
+q 4 next'ten döndükten sonra cevaba header eklemek neden hata verebilir? || Why can adding a response header after next returns fail?
+- Header'lar sadece controller'da eklenebilir || Headers can be added only in a controller
+- next'ten sonra HttpContext null olur || HttpContext is null after next
+* Cevap gönderilmeye başlamış olabilir || The response may already be on its way
+why: Header'lar gövdeden önce gider. HasStarted'ı kontrol et ya da Response.OnStarting kullan. || Headers go out before the body. Check HasStarted, or use Response.OnStarting.
+
+# pdf 6
+i 2 Bir HTTP isteği endpoint'e ulaşmadan önce middleware'lerden geçer. Middleware ne işe yarar? || An HTTP request goes through middleware before it reaches the endpoint. What is middleware for?
++ Her istekte gereken ortak işleri tek yerde yapar || It does the shared work of every request in one place
++ Loglama, hata yakalama ya da kimlik doğrulama gibi örnek verir || Gives examples such as logging, error handling or authentication
++ İsteği sıradakine geçirebileceğini ya da durdurabileceğini söyler || Says it can pass the request on or stop it
+
+i 3 Kendi middleware'ini ne zaman yazarsın, ne zaman endpoint filter ya da action filter kullanırsın? || When do you write your own middleware, and when an endpoint filter or action filter?
++ Bütün istekleri ilgilendiren iş için middleware || Middleware for work that concerns every request
++ Belirli endpoint'ler ve onların parametreleri için filter || Filters for certain endpoints and their arguments
++ Correlation ID ya da doğrulama gibi bir örnek || An example such as a correlation ID or validation
+
+i 4 Canlıda her isteğe 40 ms ekleyen bir middleware olduğundan şüpheleniyorsun. Nasıl bulur ve düzeltirsin? || You suspect a middleware adds 40 ms to every request in production. How do you find and fix it?
++ Tahmin etmez, trace ya da ölçümle adımların süresini ayırır || Doesn't guess: separates the steps' times with traces or measurements
++ Senkron I/O, gövdeyi belleğe alma ya da her istekte dış çağrı gibi nedenleri sayar || Names causes such as synchronous I/O, buffering bodies or an outside call per request
++ Sırayı değiştirme, sadece gereken yollarda çalıştırma ya da cache önerir || Suggests reordering, running it only on the paths that need it, or caching
+
+@topic routing | Routing | Routing
+doc: aspnet/core/fundamentals/routing
+match: MapGet, MapPost, MapPut, MapDelete, MapGroup, [Route, [HttpGet, [HttpPost, WithName, {id
+
+q 1 Routing ne yapar? || What does routing do?
+- Cevabı JSON'a çevirir || It turns the response into JSON
+- Kullanıcının kimliğini kontrol eder || It checks who the user is
+* İsteği doğru endpoint'e eşler || It matches a request to the right endpoint
+why: URL yoluna ve HTTP metoduna bakarak hangi kodun çalışacağını seçer. || It picks the code to run from the URL path and the HTTP method.
+
+q 1 Bu endpoint hangi isteğe cevap verir? || Which request does this endpoint answer?
+| app.MapGet("/orders/{id}", (int id) => ...);
+* GET /orders/42 || GET /orders/42
+- POST /orders/42 || POST /orders/42
+- GET /orders?id=42 || GET /orders?id=42
+why: {id} yolun bir parçasıdır. ?id=42 ise query string'dir ve yolu değiştirmez. || {id} is part of the path. ?id=42 is a query string and doesn't change the path.
+
+q 1 Sadece MapGet ile tanımlı bir yola POST isteği gelirse hangi kod döner? || A POST comes to a path defined only with MapGet. Which status comes back?
+- 400 Bad Request || 400 Bad Request
+* 405 Method Not Allowed || 405 Method Not Allowed
+- 500 Internal Server Error || 500 Internal Server Error
+why: Yol var ama o HTTP metodu için endpoint yok. || The path exists, but there's no endpoint for that HTTP method.
+
+q 2 Bu tanıma GET /orders/abc gelirse ne döner? || What does GET /orders/abc return here?
+| app.MapGet("/orders/{id:int}", (int id) => id);
+* 404 Not Found || 404 Not Found
+- 400 Bad Request || 400 Bad Request
+- 200 ve 0 || 200 and 0
+why: :int kısıtı sağlanmayınca yol eşleşmez. Kısıt olmasaydı yol eşleşir, bağlama başarısız olur ve 400 dönerdi. || When the :int constraint fails the path doesn't match. Without it the path would match, binding would fail and you'd get a 400.
+
+q 2 İki endpoint var: "/users/me" ve "/users/{name}". GET /users/me hangisine gider? || There are two endpoints, "/users/me" and "/users/{name}". Which one gets GET /users/me?
+- Önce tanımlanana || The one defined first
+- İkisine de sırayla || Both, one after the other
+* "/users/me" olana || The "/users/me" one
+why: Sabit parça, parametreye göre daha belirgindir ve önceliklidir. Tanımlama sırası sonucu değiştirmez. || A fixed segment is more specific than a parameter, so it wins. The order they're defined in doesn't matter.
+
+q 3 "/items/{a}" ve "/items/{b}" aynı metotla tanımlı. Bu yola istek gelince ne olur? || "/items/{a}" and "/items/{b}" are defined for the same method. What happens on a request?
+- İlk tanımlanan çalışır || The first one defined runs
+* Belirsiz eşleşme hatası, 500 döner || An ambiguous match error, giving a 500
+- Uygulama derlenmez || The app doesn't compile
+why: Parametre adı ayırt edici değildir. AmbiguousMatchException istek anında çıkar, derlerken değil. || The parameter's name doesn't tell them apart. The AmbiguousMatchException comes on the request, not at compile time.
+
+q 3 MapGroup("/api/orders") en çok ne işe yarar? || What is MapGroup("/api/orders") most useful for?
+* Ortak ön eki ve kuralları tek yerde tanımlamaya || Defining a shared prefix and rules in one place
+- Endpoint'leri ayrı thread'lerde çalıştırmaya || Running the endpoints on separate threads
+- Birden çok isteği tek istekte toplamaya || Joining several requests into one
+why: Gruba RequireAuthorization eklersen içindeki bütün endpoint'lere uygulanır. || Add RequireAuthorization to the group and it applies to every endpoint in it.
+
+q 4 Endpoint'e WithName verip adresi LinkGenerator ya da CreatedAtRoute ile üretmek neden iyidir? || Why name an endpoint with WithName and make its address with LinkGenerator or CreatedAtRoute?
+- Adlı endpoint'ler daha hızlı eşleşir || Named endpoints match faster
+- Adresi kullanıcıdan gizler || It hides the address from users
+* Yol değişince linkler bozulmaz || Links don't break when the path changes
+why: Kodda elle yazılmış "/orders/7" metinleri, yol değişince sessizce yanlış kalır. || Hand-written "/orders/7" strings stay wrong without notice when the path changes.
+
+i 2 Route parametresi ile query string arasında nasıl seçim yaparsın? || How do you choose between a route parameter and a query string?
++ Route: tek bir kaynağı belirtir (/orders/42) || Route: names one resource (/orders/42)
++ Query: filtre, sıralama ve sayfalama gibi isteğe bağlı bilgiler || Query: optional things such as filters, sorting and paging
++ İkisine de örnek verir || Gives an example of each
+
+i 3 Route kısıtları ({id:int}) girdi doğrulaması yerine kullanılmalı mı? || Should route constraints ({id:int}) be used to validate input?
++ Hayır, asıl amaçları benzer yolları ayırt etmektir || No, they're meant to tell similar routes apart
++ Kısıt tutmazsa istemci 404 alır, nedenini göremez || When one fails the client gets a 404 and doesn't see why
++ Geçersiz değer için açıklamalı 400 döndürür || Returns a 400 with an explanation for an invalid value
+
+i 4 Yüzlerce endpoint'i olan bir API'de route yapısını nasıl düzenler ve tutarlı tutarsın? || How do you organise the routes of an API with hundreds of endpoints and keep them consistent?
++ Özelliğe göre gruplar (MapGroup ya da modül dosyaları) || Groups them by feature (MapGroup or module files)
++ Yetki ve versiyon gibi kuralları grup düzeyinde uygular || Applies rules such as authorization and versioning on the group
++ Adlandırmayı yazılı kural, OpenAPI ya da test ile denetler || Checks naming with written rules, OpenAPI or tests
+
+@topic model-binding | Model binding ve doğrulama | Model binding and validation
+doc: aspnet/core/mvc/models/model-binding
+doc: aspnet/core/mvc/models/validation
+doc: aspnet/core/fundamentals/minimal-apis
+match: [FromBody], [FromQuery], [FromRoute], [FromHeader], [Required], [Range, [StringLength, ModelState, AddValidation, AbstractValidator
+
+q 1 Model binding ne yapar? || What does model binding do?
+- Class'ları veritabanı tablolarına eşler || It maps classes to database tables
+* İstekteki verileri metot parametrelerine çevirir || It turns the request's data into method parameters
+- İki modeli tek bir modelde birleştirir || It joins two models into a single one
+why: Yol, query, header ve gövdedeki metinler C# tiplerine çevrilir. || Text from the path, query, headers and body becomes C# types.
+
+q 1 GET /products?page=2 isteğinde page değeri nereden gelir? || Where does page come from in GET /products?page=2?
+- İsteğin gövdesinden || From the request's body
+- Route'tan || From the route
+* Query string'den || From the query string
+why: Soru işaretinden sonrası query string'dir. || What follows the question mark is the query string.
+
+q 2 Minimal API'de bu endpoint'e gövdesinde bozuk JSON olan bir istek gelirse ne olur? || A request with broken JSON comes to this minimal API endpoint. What happens?
+| app.MapPost("/orders", (Order order) => Save(order));
+* Handler çalışmaz, 400 döner || The handler doesn't run and a 400 comes back
+- order null olarak gelir || order arrives as null
+- Handler çalışır, 200 döner || The handler runs and a 200 comes back
+why: Bağlama başarısız olunca framework isteği baştan reddeder. || When binding fails, the framework refuses the request up front.
+
+q 2 Quantity, int tipinde bir property. İstemci JSON'da quantity göndermezse değeri ne olur? || Quantity is an int property. What is its value if the client leaves quantity out of the JSON?
+| { "name": "Kalem" }
+- null || null
+* 0 || 0
+- Bağlama hata verir || Binding fails
+why: "Gönderilmedi" ile "0 gönderildi" ayırt edilemez. Ayırmak için int? kullan ya da property'yi required yap. || "Not sent" and "sent as 0" look the same. Use int?, or make the property required, to tell them apart.
+
+q 2 [ApiController] olan bir controller'da model geçersizse ne olur? || What happens in an [ApiController] controller when the model is invalid?
+- Action çalışır, ModelState boş olur || The action runs with an empty ModelState
+- Sunucu 500 hatası döndürür || The server returns a 500 error
+* Action çalışmadan 400 döner || A 400 comes back before the action runs
+why: Cevap, hangi alanın neden geçersiz olduğunu yazan bir ProblemDetails'tir. || The answer is a ProblemDetails saying which field is invalid and why.
+
+q 3 Minimal API'de [Required] yazdın ama boş ad kabul ediliyor. .NET 10'da neyi unutmuş olabilirsin? || You wrote [Required] in a minimal API, but an empty name gets through. What may you have forgotten in .NET 10?
+* builder.Services.AddValidation() || builder.Services.AddValidation()
+- app.UseStatusCodePages() || app.UseStatusCodePages()
+- builder.Services.AddRouting() || builder.Services.AddRouting()
+since: .NET 10
+why: Minimal API öznitelikleri kendiliğinden denetlemez. AddValidation ile denetler ve geçersizde 400 döner. || Minimal APIs don't check the attributes on their own. With AddValidation they do, and return a 400.
+
+q 3 Bir isteği doğrudan User entity'sine bağlamanın güvenlik riski nedir? || What is the security risk of binding a request straight to the User entity?
+- JSON okunurken şifre çözülür || Passwords are decrypted while reading the JSON
+* İstemci IsAdmin gibi alanları da doldurabilir || The client can also fill in fields such as IsAdmin
+- Entity'nin tablosu herkese açık olur || The entity's table becomes public
+why: Buna over-posting (mass assignment) denir. Sadece izin verdiğin alanları içeren bir istek modeli (DTO) kullan. || This is over-posting (mass assignment). Use a request model (DTO) with only the fields you allow.
+
+q 4 "Bu e-posta zaten kayıtlı mı?" kontrolünü sadece doğrulama adımında yapmak neden yetmez? || Why isn't it enough to check "is this e-mail taken?" only in the validation step?
+- Doğrulama kodu veritabanına erişemez || Validation code can't reach the database
+- E-posta karşılaştırması güvenilir değildir || Comparing e-mails isn't reliable
+* Kontrol ile kayıt arasında başka istek girebilir || Another request can get in between check and save
+why: Asıl güvence veritabanındaki unique index'tir. Çakışma hatasını yakalayıp 409 döndür. || The real guarantee is a unique index in the database. Catch its error and return a 409.
+
+i 2 Bir endpoint'te parametre değeri istekte nerelerden gelebilir? || Where in a request can an endpoint's parameter values come from?
++ Route ve query string || The route and the query string
++ Gövde (JSON) ve form || The body (JSON) and forms
++ Header; gerektiğinde [FromHeader] gibi özniteliklerle belirtir || Headers; names attributes such as [FromHeader] to say so
+
+i 3 Girdi doğrulaması ile iş kuralını nasıl ayırırsın? Her biri nerede olmalı? || How do you separate input validation from business rules, and where does each belong?
++ Biçim ve zorunluluk kontrolü API sınırındadır || Checks of format and presence sit at the API's edge
++ "Stok yetersiz" gibi kural iş katmanındadır || A rule such as "not enough stock" sits in the business layer
++ İkisi için farklı cevap düşünür (400 ve 409/422) || Thinks of different answers for them (400 and 409/422)
+
+i 4 Birçok ekibin geliştirdiği bir API'de doğrulama hatalarını nasıl tutarlı hale getirirsin? || How do you make validation errors consistent in an API that many teams work on?
++ Tek biçim seçer: ProblemDetails ve alan bazlı errors || Picks one shape: ProblemDetails with errors per field
++ Bunu ortak bir yerde uygular (filter, AddValidation ya da paket) || Applies it in one shared place (a filter, AddValidation or a package)
++ Sözleşme testi ve OpenAPI ile bozulmasını önler || Keeps it from breaking with contract tests and OpenAPI
+
+@topic controllers-minimal-apis | Controller ve minimal API | Controllers and minimal APIs
+doc: aspnet/core/web-api/
+doc: aspnet/core/fundamentals/minimal-apis
+doc: aspnet/core/fundamentals/minimal-apis/responses
+match: ControllerBase, [ApiController], IActionResult, ActionResult<, Results., TypedResults., MapControllers, IResult
+
+q 1 Minimal API'de endpoint nasıl tanımlanır? || How is an endpoint defined in a minimal API?
+* app.MapGet("/ping", () => "pong"); || app.MapGet("/ping", () => "pong");
+- app.AddGet("/ping", () => "pong"); || app.AddGet("/ping", () => "pong");
+- new Endpoint("/ping", () => "pong"); || new Endpoint("/ping", () => "pong");
+why: Controller class'ı gerekmez, yol ve kod aynı yerde yazılır. || No controller class is needed: the path and the code are written together.
+
+q 1 Bir Web API controller'ı genelde hangi class'tan türer? || Which class does a Web API controller usually derive from?
+- HttpContext || HttpContext
+- Controller || Controller
+* ControllerBase || ControllerBase
+why: ControllerBase API için gerekenleri verir. Controller ona HTML view desteği ekler. || ControllerBase has what an API needs. Controller adds support for HTML views.
+
+q 1 Bu endpoint'in cevabı nasıl görünür? || What does this endpoint's response look like?
+| app.MapGet("/user", () => new { FullName = "Ada" });
+- {"FullName":"Ada"} || {"FullName":"Ada"}
+* {"fullName":"Ada"} || {"fullName":"Ada"}
+- FullName = Ada || FullName = Ada
+why: Nesneler JSON'a çevrilir ve property adları varsayılan olarak camelCase yazılır. || Objects become JSON, with property names in camelCase by default.
+
+q 2 Yeni sipariş oluşturan bir POST için en uygun cevap hangisi? || Which answer fits best for a POST that creates an order?
+- 200 OK, boş gövde || 200 OK with an empty body
+* 201 Created, Location header'ı ile || 201 Created with a Location header
+- 204 No Content, Location'sız || 204 No Content without Location
+why: Location, yeni kaynağın adresini verir. TypedResults.Created bunu senin için yazar. || Location gives the new resource's address. TypedResults.Created writes it for you.
+
+q 2 Dönüş tipi olarak IActionResult yerine ActionResult<Order> yazmak ne kazandırır? || What do you gain by returning ActionResult<Order> rather than IActionResult?
+- Cevap sıkıştırılmış gönderilir || The response is sent compressed
+- Action otomatik async olur || The action becomes async by itself
+* Cevabın tipi kodda ve OpenAPI'de görünür || The response's type shows in code and in OpenAPI
+why: Hem Order'ı hem NotFound() gibi sonuçları doğrudan döndürebilirsin. || You can return an Order or a result such as NotFound() directly.
+
+q 3 TypedResults neden Results'a tercih edilir? || Why prefer TypedResults over Results?
+* Somut tip döndürür: test ve OpenAPI kolaylaşır || It returns concrete types, easing tests and OpenAPI
+- Sadece o JSON döndürebilir, Results döndüremez || Only it can return JSON, Results can't
+- Hataları yakalayıp kendisi 500'e çevirir || It catches errors and turns them into a 500
+why: Results her şeyi IResult olarak döndürür, testte sonucu cast etmen gerekir. || Results returns everything as IResult, so a test has to cast it.
+
+q 3 Bu endpoint'te Order entity'sini doğrudan döndürmenin sorunu nedir? || What is the problem with returning the Order entity directly here?
+| app.MapGet("/orders/{id}", (int id, ShopDb db) => db.Orders.Find(id));
+- Entity'ler JSON'a çevrilemez || Entities can't be turned into JSON
+* API sözleşmen tablo yapına bağlanır || Your API contract is tied to your tables
+- Find sadece controller'da çalışır || Find works only in a controller
+why: Tabloya eklenen her kolon dışarı sızabilir. Cevap için ayrı bir model (DTO) döndür. || Any column added to the table can leak out. Return a separate model (a DTO).
+
+q 4 Controller'ları olan büyük bir projede yeni endpoint'leri minimal API ile yazmak mümkün mü? || Can you write new endpoints as minimal APIs in a large project that has controllers?
+- Hayır, proje tek model seçmek zorundadır || No, a project has to pick one model
+- Evet, ama ayrı bir port gerekir || Yes, but they need a separate port
+* Evet, ikisi aynı uygulamada çalışır || Yes, both work in the same app
+why: İkisi de aynı routing ve middleware'i kullanır. Asıl karar, ekibin tutarlılığı ve filter/doğrulama alışkanlığıdır. || Both use the same routing and middleware. What matters is the team's consistency and how it does filters and validation.
+
+i 2 Controller ile minimal API arasındaki temel fark nedir? || What is the basic difference between controllers and minimal APIs?
++ Controller: class içinde toplanmış action'lar || Controllers: actions gathered in a class
++ Minimal API: yol ve kod birlikte, daha az tören || Minimal APIs: path and code together, with less ceremony
++ İkisinin de aynı işi görebildiğini belirtir || Says that both can do the job
+
+i 3 Controller'ların şişmesini (yüzlerce satır) nasıl önlersin? || How do you keep controllers from growing to hundreds of lines?
++ Controller sadece HTTP işini yapar: al, çağır, cevapla || The controller does only HTTP: receive, call, answer
++ İş kuralı ayrı servislere ya da handler'lara gider || Business rules go into services or handlers
++ Ortak işleri middleware ya da filter'a taşır || Moves shared work into middleware or filters
+
+i 4 Controller tabanlı büyük bir API'yi minimal API'ye geçirmeyi öneren birine ne dersin? || Someone suggests moving a large controller-based API to minimal APIs. What do you say?
++ Önce hangi sorunu çözeceğini ve kazancın ölçümünü sorar || First asks what problem it solves and how the gain is measured
++ Filter, model binding ve OpenAPI davranış farklarını sayar || Names differences in filters, model binding and OpenAPI
++ Toptan geçiş yerine yeni parçalarda kademeli geçişi savunur || Argues for a gradual move with new parts, not all at once
+
+@topic error-handling | API'de hata yönetimi | API error handling
+doc: aspnet/core/fundamentals/error-handling
+doc: aspnet/core/fundamentals/error-handling-api
+match: UseExceptionHandler, IExceptionHandler, ProblemDetails, AddProblemDetails, UseStatusCodePages, UseDeveloperExceptionPage
+
+q 1 İstemciye canlı ortamda exception'ın stack trace'ini göndermek neden yanlıştır? || Why is it wrong to send an exception's stack trace to clients in production?
+- Cevabın boyutu sınırı aşar || It makes the response too large
+* Saldırgana iç yapını gösterir || It shows an attacker how you're built
+- JSON'a çevrilemez || It can't be turned into JSON
+why: Dosya yolları, class adları ve sorgular görünür. Ayrıntıyı logla, istemciye genel bir mesaj ver. || File paths, class names and queries show up. Log the details and give the client a general message.
+
+q 1 Beklenmeyen bir sunucu hatası için hangi durum kodu uygundur? || Which status code fits an unexpected server error?
+- 200 || 200
+- 404 || 404
+* 500 || 500
+why: 5xx sorunun sunucuda, 4xx istekte olduğunu söyler. || 5xx says the problem is in the server, 4xx in the request.
+
+q 2 ProblemDetails nedir? || What is ProblemDetails?
+* Hata cevapları için standart bir JSON biçimi || A standard JSON shape for error responses
+- Hataları tutan bir veritabanı tablosu || A database table that keeps errors
+- Visual Studio'daki hata listesi penceresi || The error list window in Visual Studio
+why: type, title, status, detail gibi alanları vardır (RFC 9457). İstemci her hatayı aynı şekilde okur. || It has fields such as type, title, status and detail (RFC 9457), so clients read every error the same way.
+
+q 2 UseExceptionHandler neden pipeline'ın başına yakın eklenir? || Why is UseExceptionHandler added near the start of the pipeline?
+- Daha az bellek kullanmak için || To use less memory
+* Sadece kendinden sonraki hataları yakalayabildiği için || Because it catches only errors that come after it
+- Sadece ilk isteği denetlediği için || Because it checks only the first request
+why: Önündeki bir middleware hata fırlatırsa onu göremez. || It can't see an error thrown by middleware placed before it.
+
+q 2 AddProblemDetails ve UseExceptionHandler kurulu. Canlıda endpoint "secret" mesajlı bir Exception fırlattı. İstemci ne görür? || AddProblemDetails and UseExceptionHandler are set up. In production an endpoint throws an Exception saying "secret". What does the client see?
+- 500 ve içinde "secret" yazan bir metin || A 500 with a text that says "secret"
+- 200 ve boş bir cevap || A 200 with an empty response
+* 500 ve genel mesajlı bir ProblemDetails || A 500 and a ProblemDetails with a general message
+why: Varsayılan cevap exception'ın mesajını içermez. İçinde traceId bulunur, onunla log'da arayabilirsin. || The default answer leaves out the exception's message. It carries a traceId to look up in the log.
+
+q 3 IExceptionHandler.TryHandleAsync false döndürürse ne olur? || What if IExceptionHandler.TryHandleAsync returns false?
+- Hata yok sayılır, 200 döner || The error is ignored and a 200 comes back
+* Sıradaki handler'a, yoksa varsayılana geçilir || The next handler is tried, or else the default
+- Uygulama yeniden başlatılır || The app restarts
+why: Böylece her hata türü için küçük bir handler yazabilirsin: biri NotFound'u, diğeri çakışmayı ele alır. || So you can write a small handler per kind of error: one for not found, another for conflicts.
+
+q 3 "Sipariş bulunamadı" durumunu 500 yerine 404 olarak döndürmek neden önemlidir? || Why does it matter that "order not found" returns 404 and not 500?
+* İstemci neyi düzelteceğini bilir, alarmın da çalmaz || The client knows what to fix, and your alarm stays quiet
+- 404 cevapları sunucuyu daha az yorar || 404 responses are easier on the server
+- 500 döndürmek uygulamayı durdurur || Returning a 500 stops the app
+why: 500'ler gerçek arızayı göstermelidir. Olağan durumlar 500 olursa asıl hata gürültüde kaybolur. || A 500 should mean a real fault. If normal cases are 500s, the real error is lost in the noise.
+
+q 4 İstemci bağlantıyı kesince log'lar OperationCanceledException ile doluyor. En doğru yaklaşım hangisi? || The logs fill with OperationCanceledException when clients disconnect. Which approach is best?
+- CancellationToken kullanmayı bırakmak || Stop using CancellationToken
+- Hepsini 500 olarak loglayıp alarm kurmak || Log them all as 500s with an alarm
+* İptali ayrı tutup hata olarak saymamak || Treat a cancel separately, not as an error
+why: İstek iptal edildiyse (RequestAborted) bu arıza değildir. Ama kendi zaman aşımların gerçek bir sorun olabilir, onları ayır. || If the request was aborted (RequestAborted) nothing is broken. Your own timeouts may be a real problem, so tell the two apart.
+
+# pdf 8
+i 2 Bir istek işlenirken beklenmeyen bir hata çıktı. API'de exception handling bu durumda ne sağlamalı? || An unexpected error came up while handling a request. What should exception handling in the API do?
++ Hatayı ayrıntısıyla loglar || Logs the error with its details
++ İstemciye doğru durum kodu ve güvenli bir mesaj verir || Gives the client the right status code and a safe message
++ Uygulama diğer istekleri işlemeye devam eder || The app goes on handling other requests
+
+i 3 İş kuralı hataları için exception mı fırlatırsın, sonuç nesnesi (Result) mi döndürürsün? || For business rule failures, do you throw exceptions or return a result object?
++ Exception: akışı keser, ama pahalıdır ve imzada görünmez || Exceptions cut the flow short, but cost more and don't show in the signature
++ Result: beklenen durumları açıkça gösterir, ama her yerde kontrol ister || A result shows expected cases openly, but has to be checked everywhere
++ Projede tek yaklaşım ve HTTP koduna tek yerde çevirme önerir || Suggests one approach in the project and one place that maps to HTTP codes
+
+i 4 Dış ödeme servisi bazen zaman aşımına uğruyor. Kullanıcıya ve sisteme karşı hata stratejin ne olur? || An outside payment service sometimes times out. What is your error strategy for the user and the system?
++ Zaman aşımında ödemenin yapılmış olabileceğini bilir, idempotency key kullanır || Knows the payment may have gone through after a timeout, and uses an idempotency key
++ Sınırlı tekrar deneme, bekleme ve circuit breaker || Limited retries with waits, and a circuit breaker
++ Kullanıcıya "işleniyor" durumu gösterir, sonucu sonradan doğrular || Shows the user a "pending" state and confirms the result later
+
+@topic configuration | Yapılandırma | Configuration
+doc: aspnet/core/fundamentals/configuration/
+match: appsettings, IConfiguration, builder.Configuration, GetSection, GetConnectionString, ASPNETCORE_ENVIRONMENT, IWebHostEnvironment, IsDevelopment
+
+q 1 Bağlantı adresi gibi ayarlar genelde hangi dosyada durur? || Which file usually holds settings such as a service's address?
+- Program.cs || Program.cs
+* appsettings.json || appsettings.json
+- launchSettings.json || launchSettings.json
+why: Ayarı koddan ayırınca, değiştirmek için yeniden derlemen gerekmez. launchSettings sadece yerel çalıştırma içindir. || With settings apart from code, changing one needs no rebuild. launchSettings is only for running locally.
+
+q 1 appsettings.Development.json ne zaman okunur? || When is appsettings.Development.json read?
+* Ortam Development iken || When the environment is Development
+- Her ortamda, her zaman || Always, in every environment
+- Sadece derleme sırasında || Only while building
+why: appsettings.json'dan sonra okunur ve aynı anahtarları ezer. || It's read after appsettings.json and overrides the same keys.
+
+q 1 Bu JSON'daki Host değerini kodda hangi anahtarla okursun? || Which key reads Host from this JSON in code?
+| { "Smtp": { "Host": "mail.local" } }
+- "Smtp.Host" || "Smtp.Host"
+- "Smtp/Host" || "Smtp/Host"
+* "Smtp:Host" || "Smtp:Host"
+why: İç içe anahtarlar iki nokta ile birleştirilir. Büyük/küçük harf fark etmez. || Nested keys are joined with a colon. Upper and lower case don't matter.
+
+q 2 Aynı ayar hem appsettings.json'da hem ortam değişkeninde var. Hangisi geçerli olur? || The same setting is in appsettings.json and in an environment variable. Which one counts?
+- appsettings.json || appsettings.json
+* Ortam değişkeni || The environment variable
+- Uygulama hata verir || The app gives an error
+why: Sonra eklenen kaynak öncekini ezer. Varsayılan sırada ortam değişkenleri JSON'dan sonra gelir, komut satırı en sondadır. || A later source overrides an earlier one. By default environment variables come after JSON, and the command line comes last.
+
+q 2 Docker'da "Smtp:Host" ayarını ortam değişkeniyle vermek için adı ne olmalı? || What should the environment variable be called to set "Smtp:Host" in Docker?
+* Smtp__Host || Smtp__Host
+- Smtp-Host || Smtp-Host
+- Smtp.Host || Smtp.Host
+why: İki nokta her platformda ortam değişkeni adında çalışmaz. Çift alt çizgi her yerde çalışır. || A colon doesn't work in environment variable names everywhere. A double underscore does.
+
+q 3 Bu kodda "Retry:Count" hiçbir kaynakta yoksa ne olur? || What happens here when no source has "Retry:Count"?
+| var count = config.GetValue<int>("Retry:Count");
+- Exception fırlatılır || It throws an exception
+- count null olur || count is null
+* count 0 olur || count is 0
+why: Eksik ayar sessizce 0 olur. Zorunlu ayarları options sınıfına bağlayıp ValidateOnStart ile denetle. || A missing setting silently becomes 0. Bind required ones to an options class and check them with ValidateOnStart.
+
+q 3 ValidateOnStart ne kazandırır? || What do you gain from ValidateOnStart?
+- Ayarları açılışta şifreler || It encrypts the settings at startup
+* Hatalı ayar, ilk istekte değil açılışta fark edilir || A bad setting shows at startup, not on the first request
+- Eksik ayarları varsayılanla doldurur || It fills missing settings with defaults
+why: Uygulama OptionsValidationException ile hiç açılmaz. Bozuk sürüm trafik almadan yakalanır. || The app fails to start with an OptionsValidationException, so a broken release is caught before it gets traffic.
+
+q 4 İlk kaynakta Hosts: [a, b, c], onu ezen kaynakta Hosts: [x] var. Sonuç ne olur? || The first source has Hosts: [a, b, c] and one that overrides it has Hosts: [x]. What is the result?
+* x, b, c || x, b, c
+- x || x
+- a, b, c, x || a, b, c, x
+why: Dizi elemanları Hosts:0, Hosts:1 gibi ayrı anahtarlardır ve sadece Hosts:0 ezilir. Kısa liste uzun listeyi silmez. || Array items are separate keys such as Hosts:0 and Hosts:1, and only Hosts:0 is overridden. A short list doesn't replace a long one.
+
+i 2 Bir ayarı neden koda gömmek yerine yapılandırmada tutarsın? || Why keep a setting in configuration instead of in the code?
++ Ortamdan ortama değişir (geliştirme, test, canlı) || It differs between environments (development, test, production)
++ Yeniden derlemeden değiştirilebilir || It can be changed without a rebuild
++ Gizli bilgilerin koda girmesini önler || It keeps secrets out of the code
+
+i 3 IConfiguration'ı her yere enjekte etmek yerine options deseni kullanmanın faydası nedir? || What do you gain from the options pattern over injecting IConfiguration everywhere?
++ Tip güvenliği: metin anahtarlar tek yerde kalır || Type safety: the string keys stay in one place
++ Açılışta doğrulama yapılabilir || Settings can be validated at startup
++ Class sadece kendi ayarına bağımlı olur, testi kolaylaşır || A class depends only on its own settings and is easier to test
+
+i 4 Yirmi servisin ayarlarını ortamlar arasında nasıl yönetir, ayar farkından çıkan hataları nasıl önlersin? || How do you manage the settings of twenty services across environments and prevent errors from differences?
++ Ayarları kod gibi versiyonlar ve gözden geçirir, gizlileri kasada tutar || Versions and reviews settings like code, and keeps secrets in a vault
++ Açılışta doğrulama ve sağlık kontrolüyle hatayı erken yakalar || Catches errors early with startup validation and health checks
++ Ortam farkını görünür kılar: karşılaştırma ya da etkin ayarı (gizlisiz) loglama || Makes differences visible: compares them, or logs the effective settings without secrets

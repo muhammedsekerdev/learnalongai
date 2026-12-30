@@ -1,0 +1,460 @@
+@topic value-reference-types | Değer ve referans tipleri | Value and reference types
+doc: dotnet/csharp/language-reference/builtin-types/value-types
+doc: dotnet/csharp/language-reference/keywords/reference-types
+match: struct, class, record struct, record, ref , in , out , ValueType, enum
+
+q 1 Aşağıdakilerden hangisi değer tipidir? || Which of these is a value type?
+* struct || struct
+- string || string
+- class || class
+why: struct değer tipidir; class ve string referans tipidir. || A struct is a value type; classes and string are reference types.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| int a = 5;
+| int b = a;
+| b = 10;
+| Console.WriteLine(a);
+* 5 || 5
+- 10 || 10
+- Derlenmez || It doesn't compile
+why: int değer tipidir. Atama değeri kopyalar, b'yi değiştirmek a'yı etkilemez. || int is a value type. Assignment copies the value, so changing b leaves a alone.
+
+q 1 Person bir class. Bu kod ne yazar? || Person is a class. What does this code print?
+| var p1 = new Person { Name = "Ada" };
+| var p2 = p1;
+| p2.Name = "Can";
+| Console.WriteLine(p1.Name);
+- Ada || Ada
+* Can || Can
+- null || null
+why: p1 ve p2 aynı nesneyi gösterir. Kopyalanan nesne değil, referanstır. || p1 and p2 point at the same object. The reference is copied, not the object.
+
+q 2 Metot, class tipindeki parametreye yeni bir nesne atarsa çağıran taraf ne görür? || A method assigns a new object to its class-typed parameter. What does the caller see?
+| void Reset(Person p) { p = new Person { Name = "Yeni" }; }
+- Çağıranın değişkeni artık yeni nesneyi gösterir || The caller's variable now points at the new object
+* Çağıranın değişkeni eski nesneyi göstermeye devam eder || The caller's variable still points at the old object
+- Çalışma anında hata alınır || It fails at run time
+why: Parametreler varsayılan olarak değerle geçer; referansın kopyası gider. Değişkenin kendisini değiştirmek için ref gerekir. || Parameters are passed by value, so the method gets a copy of the reference. Changing the caller's variable itself needs ref.
+
+q 2 Boxing ne zaman olur? || When does boxing happen?
+- Bir class nesnesi başka bir class'a atanınca || When a class instance is assigned to another class
+* Bir değer tipi object'e veya interface'e dönüştürülünce || When a value type is converted to object or to an interface
+- Bir string diğerine eklenince || When one string is appended to another
+why: Boxing, değeri heap'te bir nesnenin içine kopyalar; sık olursa bellek ve GC yükü getirir. || Boxing copies the value into an object on the heap, which costs memory and GC work when it happens often.
+
+q 3 "Değer tipleri her zaman stack'te durur" sözü neden yanlıştır? || Why is "value types always live on the stack" wrong?
+- Değer tipleri stack'te değil, her zaman heap'te ayrı bir nesnede durur || Value types are always kept in a separate object on the heap
+* Bir class'ın alanı olan değer tipi, nesneyle birlikte heap'te durur || A value type that is a field of a class lives on the heap with the object
+- Yerini programcı seçer || The programmer picks the place
+why: Değer tipi, içinde tanımlandığı yerde durur: class alanıysa ya da dizi elemanıysa heap'tedir. || A value type lives where it's declared: as a class field or an array element, that's the heap.
+
+q 3 Point değiştirilebilir bir struct. Bu kodun sonucu nedir? || Point is a mutable struct. What is the result of this code?
+| var list = new List<Point> { new Point { X = 1 } };
+| list[0].X = 5;
+- list[0].X 5 olur || list[0].X becomes 5
+- list[0].X 1 kalır, hata çıkmaz || list[0].X stays 1, with no error
+* Derleme hatası || A compile error
+why: Listenin indexer'ı struct'ın kopyasını döndürür; derleyici geçici kopyanın değiştirilmesine izin vermez. || The list's indexer returns a copy of the struct, and the compiler won't let you change a temporary copy.
+
+q 3 Point bir "record struct", Person bir "class" ve ikisi de Equals'ı ezmiyor. Aynı değerlerle oluşturulan iki nesne için hangisi doğru? || Point is a "record struct", Person a "class", and neither overrides Equals. For two instances made with the same values, which is true?
+* Point'ler eşit, Person'lar eşit değil || The Points are equal, the Persons aren't
+- İkisi de eşit || Both pairs are equal
+- Point'ler eşit değil, Person'lar eşit || The Points aren't equal, the Persons are
+why: record struct değerlere göre karşılaştırılır. Class, Equals ezilmedikçe referansa göre karşılaştırılır. || A record struct compares by value. A class compares by reference unless it overrides Equals.
+
+# pdf 10
+i 2 Değer tipi ile referans tipi arasındaki fark nedir? Bir değişkeni diğerine atayınca ne olur? || What is the difference between a value type and a reference type? What happens when you assign one variable to another?
++ Değer tipinde değerin kendisi kopyalanır || With a value type the value itself is copied
++ Referans tipinde iki değişken aynı nesneyi gösterir || With a reference type both variables point at one object
++ Her birine örnek verir (struct/int, class) || Gives an example of each (struct/int, class)
+
+i 3 Bir tipi class yerine struct yapmaya nasıl karar verirsin? || How do you decide to make a type a struct rather than a class?
++ Küçük ve tek bir değeri temsil ediyor || It's small and represents a single value
++ Değiştirilemez (immutable) || It's immutable
++ Kopyalanma ve boxing maliyetini hesaba katar || Takes the cost of copying and boxing into account
+
+i 4 Yoğun çalışan bir kodda class'ı struct'a çevirmek ne zaman kazandırır, ne zaman kaybettirir? || In hot code, when does turning a class into a struct help and when does it hurt?
++ Kazanç: daha az heap tahsisi ve GC işi || Gain: fewer heap allocations and less GC work
++ Kayıp: büyük struct'ın kopyalanması ve boxing || Loss: copying a large struct, and boxing
++ Kararı ölçümle verir, in/readonly struct'ı bilir || Decides by measuring, and knows in/readonly struct
+
+@topic strings | String'ler | Strings
+doc: dotnet/csharp/programming-guide/strings/
+doc: dotnet/standard/base-types/best-practices-strings
+match: string, StringBuilder, StringComparison, string.Format, Substring, Split, Trim, Replace
+
+q 1 string immutable'dır. Bu ne demek? || A string is immutable. What does that mean?
+- null olamaz || It can't be null
+* İçeriği oluşturulduktan sonra değişmez || Its content never changes once it's created
+- Yalnızca oluşturan metot okuyabilir || Only the method that made it can read it
+why: Replace ve ToUpper gibi metotlar metni değiştirmez, yeni bir string döndürür. || Methods like Replace and ToUpper don't change the text; they return a new string.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| var s = "kuana";
+| s.ToUpperInvariant();
+| Console.WriteLine(s);
+* kuana || kuana
+- KUANA || KUANA
+- Derlenmez || It doesn't compile
+why: ToUpperInvariant yeni bir string döndürür. Sonuç kullanılmadığı için s aynı kalır. || ToUpperInvariant returns a new string. Its result is dropped, so s stays the same.
+
+q 1 "Toplam: 42" metnini string interpolation ile hangisi üretir (total 42)? || Which one makes "Toplam: 42" with string interpolation (total is 42)?
+- "Toplam: {total}" || "Toplam: {total}"
+* $"Toplam: {total}" || $"Toplam: {total}"
+- @"Toplam: {total}" || @"Toplam: {total}"
+why: Interpolation için metnin başına $ konur. @ ise kaçış karakterlerini kapatır. || Interpolation needs a $ before the text. An @ turns escape sequences off.
+
+q 2 Döngüde 10.000 parçadan tek bir metin kuracaksın. Uygun yol hangisi? || You build one text from 10,000 pieces in a loop. Which way fits?
+- Her turda += kullanmak || Using += on every pass
+* StringBuilder ile Append yapmak || Appending to a StringBuilder
+- Her turda string.Copy çağırmak || Calling string.Copy on every pass
+why: += her turda metnin tamamını yeniden kopyalar. StringBuilder büyüyen bir tampon kullanır. || += copies the whole text again on every pass. A StringBuilder uses a buffer that grows.
+
+q 2 Dosya uzantısını büyük/küçük harfe bakmadan karşılaştırmak için hangisi uygundur? || Which one fits comparing a file extension without regard to case?
+- ext.ToLower() == ".jpg" || ext.ToLower() == ".jpg"
+* ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+- ext.Equals(".jpg", StringComparison.CurrentCultureIgnoreCase) || ext.Equals(".jpg", StringComparison.CurrentCultureIgnoreCase)
+why: Dosya adı ve anahtar gibi teknik metinlerde Ordinal önerilir; sonuç kültüre göre değişmez. || Ordinal is advised for technical text such as file names and keys: the result doesn't depend on the culture.
+
+q 3 Sunucunun kültürü tr-TR. Bu kod ne döndürür? || The server's culture is tr-TR. What does this return?
+| "FILE".ToLower() == "file"
+- true || true
+* false || false
+- Exception fırlatır || It throws an exception
+why: Türkçe kültürde I, küçük ı olur ve sonuç "fıle" çıkar. ToLowerInvariant ya da OrdinalIgnoreCase kullan. || In the Turkish culture I becomes a dotless ı, giving "fıle". Use ToLowerInvariant or OrdinalIgnoreCase.
+
+q 3 Bu raw string literal'in avantajı nedir? || What is the advantage of this raw string literal?
+| var json = """
+|     { "name": "Ada" }
+|     """;
+- İçindeki JSON'u derleme anında doğrular || It validates the JSON in it at compile time
+* Tırnakları kaçış karakteri olmadan yazabilirsin || You can write quotes without escaping them
+- Metni sıkıştırarak saklar || It stores the text compressed
+why: Raw string'de " ve \ olduğu gibi yazılır. Kapanış tırnaklarının girintisi de metinden çıkarılır. || In a raw string " and \ are written as they are. The closing quotes' indentation is also removed from the text.
+
+q 4 Büyük bir metnin parçalarını çok sık okuyan bir ayrıştırıcıda Substring yerine AsSpan neden seçilir? || In a parser that reads parts of a large text very often, why choose AsSpan over Substring?
+- Metni kalıcı olarak değiştirebildiği için || Because it can change the text for good
+* Yeni string ayırmadan aynı belleğe baktığı için || Because it looks at the same memory without allocating a string
+- Birden çok thread'de otomatik kilitlendiği için || Because it locks by itself across threads
+why: Substring her çağrıda yeni string oluşturur. ReadOnlySpan<char> var olan metne bir penceredir. || Substring makes a new string on each call. A ReadOnlySpan<char> is a window onto the existing text.
+
+i 2 string neden immutable'dır ve bunun kod yazarken etkisi nedir? || Why is a string immutable, and how does that affect the code you write?
++ Değiştiren metotlar yeni string döndürür || Methods that change it return a new string
++ Paylaşmak güvenlidir (thread, sözlük anahtarı) || It's safe to share (threads, dictionary keys)
++ Döngüde birleştirme için StringBuilder || StringBuilder for joining in a loop
+
+i 3 Bir web API'de string karşılaştırmalarında kültür neden önemlidir? Örnek ver. || Why does culture matter for string comparisons in a web API? Give an example.
++ Sonuç sunucunun kültürüne göre değişebilir || The result can depend on the server's culture
++ Türkçe I/ı gibi bir örnek || An example such as the Turkish I/ı
++ Teknik metinlerde Ordinal karşılaştırma önerir || Recommends ordinal comparison for technical text
+
+i 4 Yoğun metin işleyen bir serviste string kaynaklı bellek yükünü nasıl azaltırsın? || How do you cut the memory load from strings in a service that processes a lot of text?
++ Önce allocation profiliyle kaynağı bulur || Finds the source with an allocation profile first
++ Span/ReadOnlySpan ile kopyasız dilimleme || Slicing without copies through Span/ReadOnlySpan
++ Metni string yerine akış ya da UTF-8 byte olarak işler || Handles text as a stream or UTF-8 bytes instead of strings
+
+@topic null-safety | Null güvenliği | Null safety
+doc: dotnet/csharp/nullable-references
+doc: dotnet/csharp/language-reference/builtin-types/nullable-value-types
+match: null, ??, ?., is null, is not null, Nullable, ArgumentNullException, NullReferenceException, required
+
+q 1 name null ise bu ifade ne verir? || What does this give when name is null?
+| var text = name ?? "misafir";
+- null || null
+* "misafir" || "misafir"
+- NullReferenceException || NullReferenceException
+why: ??, sol taraf null ise sağ tarafı verir. || ?? gives its right side when the left one is null.
+
+q 1 customer null ise bu ifade ne verir? || What does this give when customer is null?
+| var city = customer?.Address;
+* null || null
+- NullReferenceException || NullReferenceException
+- Boş bir Address nesnesi || An empty Address object
+why: ?. sol taraf null ise devamına bakmaz, null verir. || ?. stops when its left side is null and gives null.
+
+q 1 int? tipi ne ifade eder? || What does the type int? mean?
+- Rastgele değer alan bir int || An int with a random value
+* Değeri bir int ya da null olabilen tip || A type whose value is an int or null
+- Sadece pozitif sayı tutan bir int || An int that holds only positive numbers
+why: int?, Nullable<int> demektir. Veritabanındaki NULL olabilen kolonlar için sık kullanılır. || int? is Nullable<int>. It's common for database columns that can be NULL.
+
+q 2 Nullable reference types açıkken string ve string? farkı nedir? || With nullable reference types on, how do string and string? differ?
+- Çalışma anında farklı tiplerdir || They're different types at run time
+* Derleyicinin null uyarıları için niyeti belirtir || They state intent for the compiler's null warnings
+- string null atanınca exception fırlatır || string throws an exception when null is assigned
+why: Çalışma anında ikisi de System.String'dir. Fark derleyicinin analizindedir, bu yüzden null yine gelebilir. || Both are System.String at run time. The difference is in the compiler's analysis, so a null can still arrive.
+
+q 2 user! ifadesindeki ! operatörü ne yapar? || What does the ! operator do in user! ?
+- user null ise o satırda exception fırlatır || Throws on that line when user is null
+* Derleyicinin null uyarısını susturur, kontrol eklemez || Silences the compiler's null warning and adds no check
+- user'ı boş nesneye çevirir || Turns user into an empty object
+why: ! sadece "ben biliyorum, null değil" demektir. Yanılırsan yine NullReferenceException alırsın. || ! only says "I know it isn't null". If you're wrong you still get a NullReferenceException.
+
+q 2 C# 14'te customer null iken bu satır ne yapar? || In C# 14, what does this line do when customer is null?
+| customer?.Order = GetCurrentOrder();
+- NullReferenceException fırlatır || Throws a NullReferenceException
+* Atama yapılmaz, GetCurrentOrder da çağrılmaz || Nothing is assigned and GetCurrentOrder isn't called
+- GetCurrentOrder çağrılır, sonucu atılır || GetCurrentOrder is called and its result dropped
+since: C# 14
+why: C# 14 ile ?. atamanın solunda kullanılabilir. Sol taraf null ise sağ taraf hiç çalışmaz. || Since C# 14 ?. can be on the left of an assignment. When it's null, the right side never runs.
+
+q 3 Public bir metodun başında null argümanı reddetmenin kısa yolu hangisi? || Which is the short way to reject a null argument at the start of a public method?
+* ArgumentNullException.ThrowIfNull(order); || ArgumentNullException.ThrowIfNull(order);
+- order ??= default; || order ??= default;
+- if (order! == null) return; || if (order! == null) return;
+why: Hata, nedeni belli olan yerde ve parametrenin adıyla çıkar. Sessizce dönmek hatayı gizler. || The error comes where its cause is, with the parameter's name. Returning silently hides the mistake.
+
+q 3 Bir property'nin nesne oluşturulurken mutlaka verilmesini derleyiciye nasıl zorunlu kılarsın? || How do you make the compiler insist that a property is set when the object is created?
+- public string Name { get; set; } = null!; || public string Name { get; set; } = null!;
+* public required string Name { get; set; } || public required string Name { get; set; }
+- public string? Name { get; set; } || public string? Name { get; set; }
+why: required, nesne başlatıcısında değer verilmezse derleme hatası verir. null! ise sadece uyarıyı gizler. || required gives a compile error when the initializer leaves it out. null! only hides the warning.
+
+i 2 ??, ?. ve ! operatörleri ne yapar? || What do the operators ??, ?. and ! do?
++ ??: null ise yedek değer || ??: a fallback when null
++ ?.: null ise devam etmez, null verir || ?.: stops on null and gives null
++ !: sadece uyarıyı susturur, kontrol yapmaz || !: only silences the warning, checks nothing
+
+i 3 Nullable reference types açık bir projede yine de NullReferenceException alabilir misin? Neden? || Can you still get a NullReferenceException in a project with nullable reference types on? Why?
++ Evet, kontrol sadece derleme anındadır || Yes, the check is only at compile time
++ Dış veri, eski kütüphane ya da ! gibi bir kaynak sayar || Names a source such as outside data, an old library or !
++ Sınırlarda null kontrolü yapmayı önerir || Suggests checking for null at the boundaries
+
+i 4 Büyük ve eski bir projede nullable reference types'ı nasıl açarsın? || How would you turn on nullable reference types in a large old project?
++ Dosya ya da proje bazında adım adım açar || Turns it on step by step, by file or project
++ Ortak modellerden ve sınırlardan başlar || Starts with shared models and the boundaries
++ Uyarıları ! ile susturmak yerine düzeltir, yenilerini CI'da engeller || Fixes warnings instead of using !, and blocks new ones in CI
+
+@topic collections | Koleksiyonlar | Collections
+doc: dotnet/standard/collections/
+doc: dotnet/standard/collections/selecting-a-collection-class
+match: List<, Dictionary<, HashSet<, Queue<, Stack<, IEnumerable<, IReadOnlyList<, ICollection<, ConcurrentDictionary, FrozenDictionary
+
+q 1 Kullanıcıları Id'ye göre çok sık arayacaksın. Hangi koleksiyon uygundur? || You look users up by Id very often. Which collection fits?
+- List<User> || List<User>
+* Dictionary<int, User> || Dictionary<int, User>
+- ConcurrentBag<User> || ConcurrentBag<User>
+why: Dictionary anahtarla ortalama O(1) bulur. List'te baştan sona aramak gerekir. || A Dictionary finds by key in O(1) on average. A List has to be searched from the start.
+
+q 1 Aynı değerin iki kez eklenmesini istemiyorsun. Hangisi bunu kendisi sağlar? || You don't want the same value added twice. Which one takes care of that?
+* HashSet<T> || HashSet<T>
+- List<T> || List<T>
+- Stack<T> || Stack<T>
+why: HashSet her değeri bir kez tutar. Add, değer zaten varsa false döner. || A HashSet keeps each value once. Add returns false when the value is there already.
+
+q 1 İlk gelen işin ilk işlenmesi için hangisi kullanılır? || Which one is for handling the first job that came in first?
+- Stack<T> || Stack<T>
+* Queue<T> || Queue<T>
+- HashSet<T> || HashSet<T>
+why: Queue ilk giren ilk çıkar (FIFO), Stack son giren ilk çıkar (LIFO) çalışır. || A Queue is first in, first out (FIFO); a Stack is last in, first out (LIFO).
+
+q 2 Dictionary'de olmayan bir anahtarı dict[key] ile okursan ne olur? || What happens when you read a missing key with dict[key]?
+- null döner || It returns null
+* KeyNotFoundException fırlatır || It throws a KeyNotFoundException
+- Anahtar varsayılan değerle eklenir || The key is added with a default value
+why: Anahtarın olup olmadığı belli değilse TryGetValue kullan; tek aramayla hem kontrol eder hem okur. || When the key may be missing use TryGetValue: it checks and reads in one lookup.
+
+q 2 Bu kod çalışınca ne olur? || What happens when this code runs?
+| var numbers = new List<int> { 1, 2, 3 };
+| foreach (var n in numbers)
+|     if (n == 1) numbers.Remove(n);
+- 1 silinir, döngü devam eder || 1 is removed and the loop goes on
+* InvalidOperationException fırlatır || It throws an InvalidOperationException
+- Liste tamamen boşalır || The list becomes empty
+why: foreach sırasında liste değişirse sıradaki adım hata verir. RemoveAll kullanabilirsin. || Changing the list during foreach makes its next step fail. You can use RemoveAll instead.
+
+q 2 Bu koleksiyon ifadesinin sonucu kaç elemanlıdır? || How many elements does this collection expression make?
+| int[] first = [1, 2];
+| int[] all = [0, .. first, 3];
+- 3 || 3
+* 4 || 4
+- 5 || 5
+why: .. (spread) first'in elemanlarını açar: 0, 1, 2, 3. || .. (spread) puts in the elements of first: 0, 1, 2, 3.
+
+q 3 Dictionary anahtarı olarak kendi class'ını kullanacaksın ve değerlere göre bulunmasını istiyorsun. Ne gerekir? || You use your own class as a Dictionary key and want it found by its values. What does that take?
+- ToString ve CompareTo'yu ezmek || Overriding ToString and CompareTo
+* Equals ve GetHashCode'u birlikte ezmek || Overriding Equals and GetHashCode together
+- Class'ı sealed yapmak || Making the class sealed
+why: Dictionary önce hash'e, sonra Equals'a bakar. record tipleri ikisini de senin için üretir. || A Dictionary goes by the hash first, then Equals. Record types generate both for you.
+
+q 4 Uygulama açılırken bir kez dolan, sonra milyonlarca kez okunan ve hiç değişmeyen bir tablo için en uygunu hangisi? || Which fits best for a table filled once at startup, then read millions of times and never changed?
+- ConcurrentDictionary || ConcurrentDictionary
+* FrozenDictionary || FrozenDictionary
+- SortedDictionary || SortedDictionary
+why: FrozenDictionary oluşturma maliyeti karşılığında okumayı hızlandırır. ConcurrentDictionary eşzamanlı yazma içindir. || A FrozenDictionary costs more to create and reads faster. A ConcurrentDictionary is for writes from many threads.
+
+i 2 List ile Dictionary arasındaki farkı ve ne zaman hangisini seçeceğini anlat. || Explain how a List differs from a Dictionary and when you'd choose each.
++ List: sıralı, indeksle erişilir || List: ordered, reached by index
++ Dictionary: anahtarla ortalama O(1) || Dictionary: by key, O(1) on average
++ Örnek bir senaryo verir || Gives an example
+
+i 3 List, Dictionary ve HashSet arasında nasıl seçim yaparsın? || How do you choose between a List, a Dictionary and a HashSet?
++ List: sıra ve indeksle erişim || List: order and access by index
++ Dictionary: anahtarla hızlı arama || Dictionary: fast lookup by key
++ HashSet: tekrarsızlık ve hızlı üyelik kontrolü || HashSet: uniqueness and fast membership checks
+
+i 4 Dictionary içeride nasıl çalışır ve kötü bir GetHashCode neye yol açar? || How does a Dictionary work inside, and what does a poor GetHashCode cause?
++ Hash kovayı seçer, Equals doğrular || The hash picks the bucket and Equals confirms
++ Çok çakışma, aramayı O(n)'e yaklaştırır || Many collisions bring lookups close to O(n)
++ Anahtar eklendikten sonra değişmemelidir || A key mustn't change once it's in
+
+# pdf kodlama
+x 4 Uçuşlar [varış, kalkış] dakikaları olarak veriliyor (uçlar dahil). Hiçbir uçuş beklemeden kaç pist gerektiğini yazdır. İlk satır n, sonraki n satır varış ve kalkıştır. || Flights are given as [arrival, departure] minutes, both ends included. Print how many runways are needed so that no flight waits. The first line is n; each of the next n lines has an arrival and a departure.
+> 5 / 0 30 / 5 10 / 5 15 / 20 25 / 30 40 => 3
+> 1 / 7 7 => 1
+> 2 / 0 10 / 10 20 => 2
+> 3 / 0 5 / 6 10 / 11 20 => 1
+> 4 / 100 200 / 100 200 / 100 200 / 100 200 => 4
++ Olayları zamana göre sıralar ya da 1440 dakikalık fark dizisi kullanır || Sorts the events by time, or uses a difference array of 1440 minutes
++ Aynı dakikada varışı kalkıştan önce sayar (uçlar dahil) || Counts an arrival before a departure in the same minute (ends included)
++ Karmaşıklığı söyler: O(n log n) ya da O(n + 1440) || States the complexity: O(n log n) or O(n + 1440)
+
+@topic exceptions | Exception yönetimi | Exceptions
+doc: dotnet/standard/exceptions/best-practices-for-exceptions
+doc: dotnet/csharp/language-reference/statements/exception-handling-statements
+match: try, catch, finally, throw, Exception
+
+q 1 finally bloğu ne zaman çalışır? || When does a finally block run?
+- Sadece hata olunca || Only when there's an error
+- try'daki kod hatasız tamamlanınca || When the code in try completes without an error
+* try'dan hata olsa da olmasa da çıkarken || On leaving the try, with or without an error
+why: finally temizlik içindir: dosya kapatmak, kilidi bırakmak gibi. || finally is for cleaning up: closing a file, releasing a lock.
+
+q 1 Hata fırlatmak için hangi anahtar kelime kullanılır? || Which keyword raises an error?
+- raise || raise
+* throw || throw
+- error || error
+why: C#'ta throw kullanılır: throw new InvalidOperationException("..."). || C# uses throw: throw new InvalidOperationException("...").
+
+q 1 Birden çok catch bloğunun sırası nasıl olmalı? || In what order should several catch blocks come?
+* Özel tipten genele || From the specific type to the general one
+- Genel tipten özele || From the general type to the specific one
+- Sıra önemli değil || The order doesn't matter
+why: İlk uyan catch çalışır. Exception en üstte olursa alttakilere ulaşılamaz ve derleyici hata verir. || The first catch that fits runs. With Exception on top the ones below can't be reached, and the compiler refuses.
+
+q 2 Yakaladığın hatayı loglayıp yukarı iletirken neden "throw ex;" yerine "throw;" yazarsın? || When you log a caught error and pass it on, why write "throw;" and not "throw ex;"?
+- throw daha hızlı derlendiği için || Because throw compiles faster
+* throw özgün stack trace'i koruduğu için || Because throw keeps the original stack trace
+- throw ex derlenmediği için || Because throw ex doesn't compile
+why: throw ex; stack trace'i o satırdan yeniden başlatır ve hatanın asıl yeri kaybolur. || throw ex; starts the stack trace again at that line, and the place the error came from is lost.
+
+q 2 Kullanıcıdan gelen metni sayıya çevireceksin ve geçersiz olması olağan. Hangisi uygun? || You turn a user's text into a number, and an invalid one is normal. Which fits?
+- int.Parse ve catch || int.Parse with a catch
+* int.TryParse || int.TryParse
+- Convert.ToInt32 ve boş catch || Convert.ToInt32 with an empty catch
+why: Beklenen durumlar için exception kullanma: pahalıdır ve akışı zor okunur yapar. || Don't use exceptions for what you expect: they're expensive and make the flow hard to read.
+
+q 2 Boş bir catch { } bloğunun asıl sorunu nedir? || What is the real problem with an empty catch { }?
+- Her çağrıda stack trace topladığı için programı yavaşlatır || It slows the program by collecting a stack trace on each call
+* Hatayı gizler, sorun başka yerde anlaşılmaz halde çıkar || It hides the error, and the trouble shows up elsewhere, hard to explain
+- finally bloğunu iptal eder || It cancels the finally block
+why: Bir hatayı ancak gerçekten ele alabiliyorsan yakala; yoksa bırak yukarı gitsin. || Catch an error only when you can really handle it; otherwise let it go up.
+
+q 3 when burada ne işe yarar? || What does when do here?
+| catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
+| {
+|     return null;
+| }
+- Hatayı yakalar ve durum kodunu 404 olarak değiştirir || It catches the error and changes its status code to 404
+* Koşul sağlanmazsa hata bu catch'e girmeden yoluna devam eder || When the condition fails, the error goes on without entering this catch
+- Koşul sağlanana kadar yeniden dener || It retries until the condition holds
+why: Exception filter ile sadece ele alabildiğin durumu yakalarsın. || An exception filter lets you catch only the case you can handle.
+
+q 3 Alt katmandaki hatayı kendi exception'ına sararken ne yapmalısın? || What should you do when you wrap a lower layer's error in your own exception?
+- Sadece mesajını kopyalamak || Copy only its message
+* Özgün hatayı inner exception olarak vermek || Pass the original as the inner exception
+- Özgün hatayı loglayıp yenisini fırlatmak || Log the original and throw only the new one
+why: new OrderException("...", ex) yazarsan asıl neden ve stack trace kaybolmaz. || With new OrderException("...", ex) the real cause and its stack trace aren't lost.
+
+i 2 try, catch ve finally ne işe yarar? using ile ilişkisi nedir? || What are try, catch and finally for, and how does using relate to them?
++ catch hatayı ele alır, finally her durumda çalışır || catch handles the error, finally runs either way
++ using, finally içinde Dispose çağırmanın kısa yoludur || using is short for calling Dispose in a finally
++ Hatayı sessizce yutmaz || Doesn't swallow the error silently
+
+i 3 Bir API'de exception'ları her metotta yakalamak yerine nerede ele alırsın? Neden? || In an API, where do you handle exceptions instead of catching them in every method? Why?
++ Merkezi bir yerde (middleware ya da IExceptionHandler) || In one central place (middleware or IExceptionHandler)
++ Metotlarda sadece gerçekten ele alınabilen hataları yakalar || Methods catch only what they can really handle
++ Hata loglanır, istemciye iç ayrıntı sızmaz || The error is logged and no internals leak to the client
+
+i 4 Hataları exception ile mi yoksa sonuç nesnesiyle (Result) mi bildirirsin? Tartış. || Do you report failures with exceptions or with a Result object? Discuss.
++ Exception: beklenmeyen durum, pahalı ama gözden kaçmaz || Exceptions: the unexpected; costly but hard to miss
++ Result: beklenen iş kuralı sonucu, imzada görünür || Result: an expected business outcome, visible in the signature
++ Projede tutarlı tek bir kural ister || Asks for one consistent rule in the project
+
+@topic pattern-matching | Pattern matching | Pattern matching
+doc: dotnet/csharp/fundamentals/functional/pattern-matching
+doc: dotnet/csharp/language-reference/operators/patterns
+match: switch, is , is not, =>, when, case
+
+q 1 Bu if içinde text nedir? || What is text inside this if?
+| if (value is string text) { ... }
+- value'nun ToString ile çevrilmiş hali || value turned into text with ToString
+* value string ise string tipindeki hali || value as a string, when it is one
+- Her zaman null || Always null
+why: Tip kontrolü ve dönüşüm tek adımda yapılır, ayrıca cast gerekmez. || The type check and the conversion are one step, with no cast needed.
+
+q 1 Switch ifadesinde _ ne anlama gelir? || What does _ mean in a switch expression?
+- null değer || A null value
+* Diğer bütün durumlar || Every other case
+- Yalnızca null olan durum || Only the case of null
+why: _ (discard) her şeyle eşleşir ve en sona yazılır. || _ (the discard) matches everything and goes last.
+
+q 1 Bu ifade 75 için ne verir? || What does this give for 75?
+| var grade = score switch
+| {
+|     >= 85 => "A",
+|     >= 70 => "B",
+|     _ => "C"
+| };
+- A || A
+* B || B
+- C || C
+why: Kollar yukarıdan aşağı denenir. 75, >= 85 değildir ama >= 70'tir. || The arms are tried from the top. 75 isn't >= 85, but it is >= 70.
+
+q 2 Bu koşul hangi siparişlerle eşleşir? || Which orders does this condition match?
+| order is { Status: OrderStatus.Paid, Total: > 100 }
+- Ödenmiş ya da toplamı 100'ü geçenler || Paid ones, or ones over 100
+* Ödenmiş ve toplamı 100'ü geçenler || Paid ones that are also over 100
+- null olan siparişler || Orders that are null
+why: Property pattern'deki bütün koşullar sağlanmalıdır. order null ise eşleşmez, hata da vermez. || Every condition in a property pattern has to hold. A null order doesn't match, and causes no error.
+
+q 2 1 ile 10 arasını (ikisi dahil) hangi pattern anlatır? || Which pattern says from 1 to 10, both included?
+* n is >= 1 and <= 10 || n is >= 1 and <= 10
+- n is >= 1 or <= 10 || n is >= 1 or <= 10
+- n is 1..10 || n is 1..10
+why: and iki koşulu birleştirir. or ile yazılan her sayıyla eşleşir, 1..10 ise bir Range'dir. || and joins the two conditions. The or version matches every number, and 1..10 is a Range.
+
+q 2 Hiçbir kolu eşleşmeyen bir switch ifadesi çalışınca ne olur? || What happens at run time when no arm of a switch expression matches?
+- null döner || It returns null
+- Son sıradaki kol çalışır || The arm in last place runs
+* SwitchExpressionException fırlatır || It throws a SwitchExpressionException
+why: Switch ifadesi bir değer vermek zorundadır. Derleyici eksik durumları uyarır; uyarıyı ciddiye al. || A switch expression has to give a value. The compiler warns about missing cases, so take the warning seriously.
+
+q 3 Bu pattern [1, 2, 3, 4] dizisinde neyi yakalar? || What does this pattern capture from the array [1, 2, 3, 4]?
+| if (numbers is [var first, .., var last])
+- first = 1, last = 2 || first = 1, last = 2
+* first = 1, last = 4 || first = 1, last = 4
+- Eşleşmez || It doesn't match
+why: List pattern'de .. aradaki sıfır ya da daha çok elemanı atlar. || In a list pattern .. skips zero or more elements between.
+
+q 4 C# 15'te (.NET 11) closed bir class üzerindeki switch ifadesinde _ kolu neden gerekmeyebilir? || In C# 15 (.NET 11), why may a switch expression over a closed class not need a _ arm?
+- closed class'ın alt sınıfı olamadığı için || Because a closed class can't have subclasses
+* Derleyici bütün doğrudan alt sınıfları bildiği için || Because the compiler knows every direct subclass
+- Eşleşmeyen değerler yok sayıldığı için || Because values that don't match are ignored
+since: C# 15
+why: closed class'tan sadece kendi assembly'sinde türetilebilir. Yeni alt sınıf eklersen eksik kol uyarı verir. || A closed class can be derived from only in its own assembly. Add a subclass and the missing arm gives a warning.
+
+i 2 is ile tip kontrolü yapmak cast etmekten neden daha iyidir? || Why is checking a type with is better than casting?
++ Yanlış tipte cast exception fırlatır, is false verir || A wrong cast throws; is gives false
++ Kontrol ve değişken tek adımda || The check and the variable come in one step
++ null ile eşleşmez || It doesn't match null
+
+i 3 Uzun bir if/else zincirini switch ifadesine çevirmenin faydası nedir? Ne zaman çevirmezsin? || What do you gain by turning a long if/else chain into a switch expression? When wouldn't you?
++ Tek bir değer üretir ve daha kolay okunur || It gives one value and is easier to read
++ Derleyici eksik durumları uyarır || The compiler warns about missing cases
++ Kollar yan etki ya da çok adım içeriyorsa if daha uygundur || With side effects or many steps in the arms, if fits better
+
+i 4 Tip üzerinde switch yazmak ile polymorphism arasında nasıl karar verirsin? || How do you decide between a switch on the type and polymorphism?
++ Yeni tipler sık eklenecekse polymorphism || Polymorphism when new types are added often
++ Tipler sabit, işlemler artıyorsa switch || A switch when the types are fixed and operations grow
++ Eksik durumun derleyicide görünmesini hesaba katar || Considers whether the compiler shows a missing case

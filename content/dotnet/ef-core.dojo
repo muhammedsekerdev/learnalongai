@@ -1,0 +1,451 @@
+@topic dbcontext | DbContext | DbContext
+doc: ef/core/dbcontext-configuration/
+match: DbContext, DbSet<, AddDbContext, AddDbContextPool, IDbContextFactory, OnModelCreating, SaveChanges, SaveChangesAsync, DbContextOptions
+
+q 1 EF Core'da DbContext ne işe yarar? || What is a DbContext for in EF Core?
+- Veritabanı sunucusunu kurup çalıştırır || It installs and runs the database server
+* Veritabanıyla bir çalışma oturumunu temsil eder || It stands for one session of work with the database
+- Sadece bağlantı cümlesini saklamaya yarar || It only keeps the connection string
+why: Sorgular DbContext üzerinden yapılır, değişiklikler onda izlenir ve SaveChanges ile yazılır. || You query through it, it keeps track of changes, and SaveChanges writes them.
+
+q 1 DbSet<Product> neyi temsil eder? || What does DbSet<Product> stand for?
+* Sorgulanabilen Product kayıtlarını || The Product records you can query
+- Belleğe yüklenmiş bütün ürünleri || All products, loaded into memory
+- Product tablosunun yedeğini || A backup of the Product table
+why: DbSet'in kendisi veri yüklemez. Sorgu, sonucu istediğinde çalışır. || A DbSet loads nothing by itself. The query runs when you ask for its result.
+
+q 1 Eklediğin kayıt veritabanına ne zaman yazılır? || When is the record you added written to the database?
+| db.Products.Add(product);
+| await db.SaveChangesAsync();
+- Add çağrıldığı anda || At the moment Add is called
+- DbContext dispose edilince || When the DbContext is disposed
+* SaveChangesAsync çağrılınca || When SaveChangesAsync is called
+why: Add sadece kaydı "eklenecek" diye işaretler. SaveChanges çağrılmazsa hiçbir şey yazılmaz. || Add only marks the record as added. Without SaveChanges nothing is written.
+
+q 2 AddDbContext, DbContext'i varsayılan olarak hangi ömürle kaydeder? || Which lifetime does AddDbContext use by default?
+* Scoped || Scoped
+- Singleton || Singleton
+- Transient || Transient
+why: Web uygulamasında her istek kendi DbContext'ini alır ve istek bitince bırakılır. || In a web app each request gets its own DbContext, disposed when the request ends.
+
+q 2 Aynı DbContext üzerinde iki sorguyu birlikte başlatırsan ne olur? || What happens when you start two queries together on one DbContext?
+| var a = db.Blogs.ToListAsync();
+| var b = db.Posts.ToListAsync();
+| await Task.WhenAll(a, b);
+- İkisi de hızlanır, sorun çıkmaz || Both get faster, with no trouble
+* InvalidOperationException alabilirsin || You can get an InvalidOperationException
+- İkinci sorgu boş liste döndürür || The second query returns an empty list
+why: DbContext aynı anda tek işlem yapar. Sırayla await et ya da ayrı DbContext'ler kullan. || A DbContext does one thing at a time. Await them in turn, or use separate contexts.
+
+q 2 Repository ve Unit of Work desenlerinin EF Core'daki karşılığı nedir? || What are the repository and unit of work patterns in EF Core?
+- DbContext repository, DbSet unit of work || DbContext is the repository, DbSet the unit of work
+* DbSet repository, DbContext unit of work || DbSet is the repository, DbContext the unit of work
+- EF Core'da ikisi de yoktur || EF Core has neither
+why: DbSet'e ekler ve sorgularsın, SaveChanges hepsini birlikte yazar. || You add to and query a DbSet, and SaveChanges writes it all together.
+
+q 3 Singleton bir background service'te DbContext'e nasıl ulaşmalısın? || How should a singleton background service get a DbContext?
+- Constructor'dan alıp alanda saklayarak || Take it in the constructor and keep it in a field
+- Static bir DbContext tanımlayarak || Declare a static DbContext
+* Her iş için IDbContextFactory ile oluşturarak || Create one per job with IDbContextFactory
+why: DbContext kısa ömürlüdür. IServiceScopeFactory ile her iş için scope açmak da olur. || A DbContext is short-lived. Opening a scope for each job with IServiceScopeFactory works too.
+
+q 3 Tek bir DbContext'i saatlerce açık tutmanın sorunu nedir? || What is wrong with keeping one DbContext open for hours?
+* İzlenen kayıtlar birikir ve veriler eskir || Tracked records pile up and the data goes stale
+- Bağlantı cümlesi bir saat sonra geçersiz olur || The connection string expires after an hour
+- LINQ sorguları SQL'e çevrilmemeye başlar || LINQ queries stop being turned into SQL
+why: Change tracker büyüdükçe bellek ve kontrol süresi artar, kayıtların eski hali elinde kalır. || As the change tracker grows, so do memory and checking time, and you hold old versions of records.
+
+q 4 AddDbContextPool kullanırken neye dikkat etmelisin? || What must you watch when using AddDbContextPool?
+- Her sorguyu elle kapatman gerekir || You have to close each query by hand
+* DbContext alanında isteğe özel veri kalabilir || Request data kept in a context field can stay there
+- Migration'lar havuzla birlikte çalışmaz || Migrations don't work with the pool
+why: Havuz aynı nesneyi yeniden kullanır, EF sadece kendi durumunu sıfırlar. TenantId gibi alanı her kullanımda sen ayarla. || The pool reuses the object, and EF resets only its own state. Set a field such as TenantId on each use.
+
+q 4 EF Core üzerine genel bir IRepository<T> yazmaya karşı en güçlü itiraz hangisi? || What is the strongest case against a generic IRepository<T> over EF Core?
+* DbSet'i tekrar sarar, Include gibi özellikleri gizler || It wraps DbSet again and hides features such as Include
+- EF Core interface'lerle birlikte çalışmaz || EF Core doesn't work with interfaces
+- Generic sınıflar DI container'ına hiç kaydedilemez || Generic classes can't be registered in a DI container
+why: DbSet zaten bir repository'dir. Ek katman, işin diline uygun metotlar ya da test sınırı getiriyorsa değerlidir. || DbSet is already a repository. Another layer is worth it when it brings business-named methods or a test boundary.
+
+i 2 DbContext nedir ve bir web API'de ömrü ne kadar olmalı? || What is a DbContext, and how long should it live in a web API?
++ Veritabanıyla bir iş birimini (unit of work) temsil eder || It stands for one unit of work with the database
++ İstek başına bir tane, yani scoped || One per request, that is, scoped
++ Kısa ömürlüdür ve dispose edilir || It's short-lived and gets disposed
+
+i 3 DbContext neden thread-safe değildir ve bu kodunu nasıl etkiler? || Why isn't DbContext thread-safe, and how does that affect your code?
++ Durum tutar: change tracker ve tek bağlantı || It holds state: the change tracker and one connection
++ Aynı context'te sorgular Task.WhenAll ile başlatılmaz || You don't start queries on one context with Task.WhenAll
++ Paralel iş için factory ile ayrı context açılır || Parallel work gets separate contexts from a factory
+
+i 3 EF Core varken ayrıca repository yazar mısın? || Would you write repositories when you already have EF Core?
++ DbContext ve DbSet'in bu desenleri zaten sağladığını bilir || Knows that DbContext and DbSet already provide these patterns
++ Yazmak için neden sayar: karmaşık sorgular, test sınırı, DDD || Names reasons to write one: complex queries, a test boundary, DDD
++ Yazmamak için neden sayar: ek kod, gizlenen EF özellikleri || Names reasons not to: more code, hidden EF features
+
+i 4 AddDbContextPool'u ne zaman kullanırsın, hangi riskleri kontrol edersin? || When would you use AddDbContextPool, and which risks would you check?
++ Yüksek trafikte context oluşturma maliyeti ölçülünce || When measuring shows that creating contexts costs you under heavy traffic
++ Context'teki özel alanlar istekler arasında sızabilir || Custom fields in the context can leak between requests
++ Veritabanı bağlantı havuzundan farklı bir şeydir || It's a different thing from the database's connection pool
+
+@topic migrations | Migration'lar | Migrations
+doc: ef/core/managing-schemas/migrations/
+doc: ef/core/managing-schemas/migrations/applying
+match: Migration, dotnet ef, migrationBuilder, Migrate(, MigrateAsync, EnsureCreated, ModelSnapshot, HasPendingModelChanges
+
+q 1 Migration ne işe yarar? || What is a migration for?
+- Veriyi düzenli olarak başka bir sunucuya taşır || It regularly moves the data to another server
+* Şemayı model değiştikçe adım adım günceller || It updates the schema step by step as the model changes
+- Veritabanının yedeğini alır || It backs the database up
+why: Her migration bir şema değişikliğini kod olarak tutar ve Git'te saklanır. || Each migration keeps one schema change as code, and it goes into Git.
+
+q 1 Yeni bir migration'ı hangi komut oluşturur? || Which command makes a new migration?
+* dotnet ef migrations add AddPrice || dotnet ef migrations add AddPrice
+- dotnet ef database update AddPrice || dotnet ef database update AddPrice
+- dotnet ef migrations list AddPrice || dotnet ef migrations list AddPrice
+why: add değişikliği dosyaya yazar. database update ise migration'ları veritabanına uygular. || add writes the change to a file. database update applies migrations to the database.
+
+q 1 EF Core hangi migration'ların uygulandığını nereden bilir? || How does EF Core know which migrations have been applied?
+- Projedeki migration dosyalarının tarihinden || From the dates of the migration files in the project
+- appsettings.json içindeki bir ayardan || From a setting in appsettings.json
+* Veritabanındaki __EFMigrationsHistory tablosundan || From the __EFMigrationsHistory table in the database
+why: Uygulanan her migration'ın adı bu tabloya yazılır, eksik olanlar sırayla çalıştırılır. || Each applied migration's name goes into this table, and the missing ones run in order.
+
+q 2 Name özelliğini FullName yaptın ve migration ekledin. Neye dikkat etmelisin? || You renamed the Name property to FullName and added a migration. What should you watch for?
+- Migration dosyası boş gelir || The migration file comes out empty
+* Kolon silinip yenisi açılabilir, veri gider || The column may be dropped and a new one made, losing data
+- Tablonun adı da FullName olur || The table's name becomes FullName too
+why: EF yeniden adlandırmayı her zaman anlayamaz. Üretilen dosyayı oku, gerekirse RenameColumn yaz. || EF can't always tell a rename. Read the generated file and write RenameColumn if needed.
+
+q 2 Migration'ı ekledin ama henüz hiçbir veritabanına uygulamadın. Geri almanın doğru yolu nedir? || You added a migration but haven't applied it anywhere. What is the right way to undo it?
+* dotnet ef migrations remove || dotnet ef migrations remove
+- Dosyayı elle silmek || Deleting the file by hand
+- dotnet ef database drop || dotnet ef database drop
+why: remove model snapshot'ını da geri alır. Dosyayı elle silersen snapshot yanlış kalır. || remove also takes the model snapshot back. Delete the file by hand and the snapshot is wrong.
+
+q 3 EnsureCreated ile Migrate neden birlikte kullanılmaz? || Why aren't EnsureCreated and Migrate used together?
+- İkisi de tabloları iki kez oluşturur || Both create the tables twice
+- EnsureCreated sadece Linux'ta çalışır || EnsureCreated works only on Linux
+* EnsureCreated migration geçmişini yazmaz || EnsureCreated writes no migration history
+why: Migrate sonradan aynı tabloları yeniden oluşturmaya çalışır ve hata alır. EnsureCreated test ve prototip içindir. || Migrate later tries to create the same tables and fails. EnsureCreated is for tests and prototypes.
+
+q 3 Canlı ortama otomatik dağıtımda SDK gerektirmeden migration uygulayan çıktı hangisidir? || Which output applies migrations in an automated deployment without needing the SDK?
+- ModelSnapshot dosyası || The ModelSnapshot file
+* Migration bundle || A migration bundle
+- .csproj dosyası || The .csproj file
+why: Bundle CI'da üretilen çalıştırılabilir bir dosyadır. SQL'i bir DBA inceleyecekse script daha uygundur. || A bundle is an executable made in CI. If a DBA reviews the SQL, a script fits better.
+
+q 4 Çok kullanılan bir tabloda bir kolonu kesinti olmadan yeniden adlandırmak için güvenli yol hangisi? || Which is the safe way to rename a column in a busy table without downtime?
+- Kodu ve RenameColumn'u aynı anda dağıtmak || Deploying the code and RenameColumn at once
+- Önce eski kolonu silip sonra kodu dağıtmak || Dropping the old column first, then deploying the code
+* Yeni kolonu ekle, veriyi taşı, eskisini sonra sil || Add the new column, copy the data, drop the old one later
+why: Dağıtım sırasında eski ve yeni sürüm birlikte çalışır. İkisinin de çalıştığı ara adımlar gerekir (expand/contract). || During a deployment the old and new versions run together, so each step has to work for both (expand/contract).
+
+i 2 Migration nedir ve günlük işte nasıl kullanırsın? || What is a migration, and how do you use one in daily work?
++ Model değişikliğini şemaya taşıyan kod dosyasıdır || It's a code file that takes a model change to the schema
++ add ile oluşturulur, database update ile uygulanır || add makes it and database update applies it
++ Üretilen dosya okunur ve Git'e eklenir || You read the generated file and commit it
+
+i 3 Migration'ları canlı ortama nasıl uygularsın? Açılışta Migrate çağırmak hakkında ne düşünürsün? || How do you apply migrations in production? What do you think of calling Migrate at startup?
++ Dağıtımda script ya da bundle kullanır, önce inceler || Uses a script or a bundle in the deployment, reviewed first
++ Açılışta Migrate uygulamaya şema değiştirme yetkisi verir || Migrate at startup gives the app the right to change the schema
++ EF Core 9'dan beri kilit vardır ama hata açılışı durdurur || There's a lock since EF Core 9, yet a failure stops the startup
+
+i 4 Kesinti olmadan geriye uyumsuz bir şema değişikliğini nasıl yaparsın? || How do you make a breaking schema change without downtime?
++ Genişlet, taşı, daralt adımlarına böler || Splits it into expand, migrate and contract steps
++ Her adım eski ve yeni kodla çalışır || Each step works with both old and new code
++ Büyük tabloda kilit süresini ve geri dönüşü planlar || Plans for lock time on a big table and for going back
+
+@topic ef-relationships | İlişkiler | Relationships
+doc: ef/core/modeling/relationships
+doc: ef/core/saving/cascade-delete
+match: HasOne, HasMany, WithOne, WithMany, HasForeignKey, OnDelete, DeleteBehavior, ICollection<, UsingEntity
+
+q 1 Bir Blog'un birçok Post'u var. Yabancı anahtar hangi tabloda durur? || A Blog has many Posts. Which table holds the foreign key?
+- Blogs || Blogs
+* Posts || Posts
+- İkisinde de || Both
+why: "Çok" tarafı hangi kayda bağlı olduğunu tutar: Post.BlogId. || The "many" side keeps which record it belongs to: Post.BlogId.
+
+q 1 Post sınıfındaki Blog özelliğine ne denir? || What is the Blog property in the Post class called?
+| class Post
+| {
+|     public int BlogId { get; set; }
+|     public Blog Blog { get; set; } = null!;
+| }
+- Primary key || A primary key
+- Shadow property || A shadow property
+* Navigation property || A navigation property
+why: BlogId yabancı anahtardır, Blog ise ilişkili nesneye götüren navigation'dır. || BlogId is the foreign key; Blog is the navigation that leads to the related object.
+
+q 1 Öğrenci ve ders ilişkisi hangi türdür? || What kind of relationship do students and courses have?
+* Çoka çok || Many-to-many
+- Bire çok || One-to-many
+- Bire bir || One-to-one
+why: Bir öğrenci çok ders alır, bir derste çok öğrenci olur. || A student takes many courses and a course has many students.
+
+q 2 Post.BlogId tipi int (null olamaz). Blog silinince post'lara varsayılan olarak ne olur? || Post.BlogId is an int, so never null. What happens to the posts by default when the blog is deleted?
+- BlogId 0 yapılır || BlogId becomes 0
+* Post'lar da silinir || The posts are deleted too
+- Post'lar olduğu gibi kalır || The posts stay as they are
+why: Zorunlu ilişkide varsayılan cascade delete'tir. İstemiyorsan OnDelete(DeleteBehavior.Restrict) yaz. || A required relationship cascades by default. If you don't want that, use OnDelete(DeleteBehavior.Restrict).
+
+q 2 Book.AuthorId tipi int?. Yüklenmiş yazar silinince yüklenmiş kitaplarına varsayılan olarak ne olur? || Book.AuthorId is an int?. What happens by default to the loaded books when their loaded author is deleted?
+- Kitaplar da silinir || The books are deleted too
+- SaveChanges hiçbir şey yapmaz || SaveChanges does nothing
+* AuthorId değerleri null olur || Their AuthorId becomes null
+why: İsteğe bağlı ilişkide varsayılan ClientSetNull'dır: EF izlediği kayıtların anahtarını null yapar. || An optional relationship defaults to ClientSetNull: EF sets the key of the records it tracks to null.
+
+q 3 İki sınıfta da sadece liste var. EF Core 10 bunu veritabanında nasıl kurar? || Both classes only have a list. How does EF Core 10 set this up in the database?
+| class Student { public int Id { get; set; } public List<Course> Courses { get; } = []; }
+| class Course { public int Id { get; set; } public List<Student> Students { get; } = []; }
+* CourseStudent adlı bir ara tablo oluşturur || It makes a join table named CourseStudent
+- Students tablosuna CourseId kolonu ekler || It adds a CourseId column to Students
+- Ara sınıf yazılmadığı için hata verir || It fails because there's no join class
+why: Ara tabloda not ya da tarih gibi ek bilgi gerekiyorsa kendi sınıfını yazıp UsingEntity ile bağlarsın. || If the join needs its own data, such as a grade or a date, write a class and connect it with UsingEntity.
+
+q 3 SQL Server'da migration "multiple cascade paths" hatası verdi. Uygun çözüm hangisi? || On SQL Server a migration fails with "multiple cascade paths". Which fix fits?
+- Bütün tablolardan yabancı anahtarları kaldırmak || Removing the foreign keys from all tables
+* İlişkilerden birinde Restrict ya da NoAction kullanmak || Using Restrict or NoAction on one of the relationships
+- Tabloları ayrı veritabanlarına bölmek || Splitting the tables into separate databases
+why: Aynı satıra iki yoldan cascade gidemez. O yoldaki silmeyi kodda sen yönetirsin. || Two cascades can't reach the same row. You handle the delete on that path in code.
+
+q 4 Finans kayıtlarında cascade delete neden çoğu zaman kapatılır? || Why is cascade delete often turned off for financial records?
+- Cascade sadece küçük tablolarda çalışır || Cascades work only on small tables
+- Yabancı anahtarlar para tiplerini desteklemez || Foreign keys don't support money types
+* Tek bir silme geçmişi sessizce yok edebilir || One delete can silently wipe out history
+why: Müşteri silinince faturalar da giderse denetim izi kaybolur. Restrict ya da pasife alma (soft delete) daha güvenlidir. || If deleting a customer takes the invoices along, the audit trail is gone. Restrict or a soft delete is safer.
+
+i 2 Bire çok ilişkiyi EF Core'da nasıl kurarsın? || How do you set up a one-to-many relationship in EF Core?
++ "Çok" tarafında yabancı anahtar vardır || The "many" side has the foreign key
++ İki yönde navigation property tanımlanabilir || Navigation properties can go both ways
++ EF adlardan anlar, gerekirse HasMany/WithOne yazılır || EF works it out from names, or you write HasMany/WithOne
+
+i 3 Cascade delete ne zaman uygundur, ne zaman tehlikelidir? || When is cascade delete right, and when is it dangerous?
++ Parça tek başına anlamsızsa uygundur (sipariş satırı) || It fits when the part means nothing alone (an order line)
++ Geçmişi tutulan kayıtlarda tehlikelidir || It's dangerous for records whose history matters
++ Restrict ya da soft delete gibi bir seçenek sunar || Offers another way, such as Restrict or a soft delete
+
+i 4 Çoka çok ilişkide ara tabloyu ne zaman kendi entity'sine çevirirsin? || In a many-to-many relationship, when do you turn the join table into an entity of its own?
++ İlişkinin kendi verisi varsa (tarih, rol, not) || When the relation has its own data (a date, a role, a grade)
++ İlişkinin kuralları ya da yaşam döngüsü varsa || When the relation has rules or a life of its own
++ Yoksa EF'in ürettiği ara tablo yeterlidir || Otherwise the join table EF makes is enough
+
+@topic change-tracking | Change tracking | Change tracking
+doc: ef/core/querying/tracking
+doc: ef/core/saving/execute-insert-update-delete
+match: AsNoTracking, AsTracking, ChangeTracker, EntityState, .Entry(, .Attach(, .Update(, ExecuteUpdate, ExecuteDelete, QueryTrackingBehavior
+
+q 1 Bu kodda Update çağrılmadı. Fiyat veritabanında değişir mi? || Update isn't called here. Does the price change in the database?
+| var p = await db.Products.FirstAsync(x => x.Id == 1);
+| p.Price = 50;
+| await db.SaveChangesAsync();
+* Evet, EF değişikliği izler || Yes, EF tracks the change
+- Hayır, Update şarttır || No, Update is required
+- Hayır, hata fırlatır || No, it throws
+why: Sorgudan gelen kayıt izlenir. SaveChanges neyin değiştiğini bulur ve UPDATE üretir. || A record that comes from a query is tracked. SaveChanges finds what changed and makes the UPDATE.
+
+q 1 AsNoTracking ne zaman uygundur? || When does AsNoTracking fit?
+- Kaydı değiştirip kaydedeceksen || When you'll change and save the record
+* Veriyi sadece okuyup döndüreceksen || When you'll only read and return the data
+- Yeni bir kayıt ekleyeceksen || When you'll add a new record
+why: İzleme bilgisi tutulmadığı için daha az bellek ve işlem gerekir. || No tracking information is kept, so it takes less memory and work.
+
+q 1 Sorguyla yeni gelen ve değiştirilmemiş bir kaydın durumu (EntityState) nedir? || What is the EntityState of a record just queried and not changed?
+- Added || Added
+- Modified || Modified
+* Unchanged || Unchanged
+why: Bir özelliği değiştirince Modified olur, SaveChanges'tan sonra yeniden Unchanged olur. || Changing a property makes it Modified; after SaveChanges it's Unchanged again.
+
+q 2 Sadece Name değişti. EF hangi kolonları UPDATE eder? || Only Name changed. Which columns does EF UPDATE?
+* Sadece Name || Only Name
+- Bütün kolonlar || All columns
+- Name ve Id || Name and Id
+why: EF izlenen kaydın ilk değerlerini saklar ve sadece değişen kolonları yazar. Update(entity) ise hepsini değişmiş sayar. || EF keeps the first values and writes only what changed. Update(entity) marks them all as changed.
+
+q 2 Bu iki satır aynı DbContext'te çalışıyor. ReferenceEquals(a, b) ne verir? || These two lines run on the same DbContext. What does ReferenceEquals(a, b) give?
+| var a = db.Blogs.First(x => x.Id == 1);
+| var b = db.Blogs.First(x => x.Id == 1);
+- false || false
+* true || true
+- Derlenmez || It doesn't compile
+why: İki sorgu da veritabanına gider ama EF aynı anahtar için zaten izlediği nesneyi verir. AsNoTracking ile false olurdu. || Both queries reach the database, but EF hands back the object it already tracks for that key. With AsNoTracking it would be false.
+
+q 3 Id'si 1 olan kayıt zaten izleniyor. Bu satır ne yapar? || The record with Id 1 is already tracked. What does this line do?
+| db.Update(new Blog { Id = 1, Name = "Yeni" });
+- İzlenen nesneyi yenisiyle değiştirir || It replaces the tracked object with the new one
+- Yeni bir satır ekler || It adds a new row
+* InvalidOperationException fırlatır || It throws an InvalidOperationException
+why: Bir context aynı anahtarla iki nesne izleyemez. Kaydı yükleyip özelliklerini değiştirmek bunu önler. || A context can't track two objects with the same key. Loading the record and changing its properties avoids this.
+
+q 3 ExecuteUpdate çalıştıktan sonra, önceden yüklenmiş product nesnesinin Price değeri nedir? || After ExecuteUpdate runs, what is Price on the product loaded earlier?
+| var product = db.Products.First();   // Price = 10
+| db.Products.ExecuteUpdate(s => s.SetProperty(p => p.Price, 20));
+* 10 || 10
+- 20 || 20
+- 0 || 0
+why: ExecuteUpdate doğrudan SQL çalıştırır, change tracker'dan haberi yoktur. İkisini aynı context'te karıştırma. || ExecuteUpdate runs SQL directly and knows nothing of the change tracker. Don't mix the two in one context.
+
+q 4 İç içe ilişkili veriyi AsNoTracking ile çekince aynı yazar her kitapta ayrı nesne oldu. Bunu izlemeden nasıl önlersin? || With AsNoTracking on nested data, the same author became a separate object for each book. How do you avoid that without tracking?
+- AsNoTracking().AsSplitQuery() || AsNoTracking().AsSplitQuery()
+* AsNoTrackingWithIdentityResolution || AsNoTrackingWithIdentityResolution
+- AsAsyncEnumerable || AsAsyncEnumerable
+why: Sorgu boyunca geçici bir tracker kullanır ve aynı kayıt için tek nesne üretir. || It uses a temporary tracker for the length of the query and makes one object per record.
+
+i 2 Change tracking nedir? || What is change tracking?
++ EF yüklenen kayıtların ilk halini saklar || EF keeps the first state of loaded records
++ SaveChanges farkı bulup SQL üretir || SaveChanges finds the difference and makes SQL
++ Okuma için AsNoTracking ile kapatılabilir || AsNoTracking turns it off for reads
+
+# pdf 57
+i 3 Bir endpoint sadece göstermek için binlerce kaydı entity olarak çekiyor. Change tracking'in buradaki maliyeti nedir, ne yaparsın? || An endpoint loads thousands of entities only to show them. What does change tracking cost here, and what would you do?
++ Her kayıt için ek nesne ve ilk değerler bellekte tutulur || Extra objects and first values are kept in memory for each record
++ AsNoTracking ya da DTO'ya Select kullanır || Uses AsNoTracking or a Select into a DTO
++ Sayfalama ekler ve etkisini ölçer || Adds paging and measures the effect
+
+i 4 100.000 satırı güncelleyeceksin. SaveChanges ile ExecuteUpdate arasında nasıl karar verirsin? || You have 100,000 rows to update. How do you choose between SaveChanges and ExecuteUpdate?
++ ExecuteUpdate kayıtları yüklemeden tek SQL çalıştırır || ExecuteUpdate runs one SQL statement without loading the records
++ Tracker'ı, SaveChanges interceptor'larını ve eşzamanlılık kontrolünü atlar || It skips the tracker, SaveChanges interceptors and the concurrency check
++ Uzun kilit riskine karşı parçalara böler || Splits it into batches against long locks
+
+@topic n-plus-one | İlişkili veri ve N+1 | Related data and N+1
+doc: ef/core/querying/related-data/
+doc: ef/core/querying/single-split-queries
+doc: ef/core/performance/efficient-querying
+match: Include, ThenInclude, AsSplitQuery, UseLazyLoadingProxies, .Load(, .Collection(, foreach, .Select(
+
+q 1 Include ne yapar? || What does Include do?
+| db.Blogs.Include(b => b.Posts).ToList();
+- Post'lara göre blogları filtreler || It filters blogs by their posts
+* İlişkili post'ları da yükler || It loads the related posts too
+- Post'ları veritabanına ekler || It adds posts to the database
+why: Buna eager loading denir: ihtiyacın olan ilişkili veri baştan istenir. || That's eager loading: you ask up front for the related data you need.
+
+q 1 Include yazmadan blogu yükledin, lazy loading de kapalı. blog.Posts nasıl gelir? || You loaded a blog without Include, and lazy loading is off. How does blog.Posts come?
+- Kendiliğinden dolu || Filled by itself
+- Son 10 post ile || With the last 10 posts
+* İlişkili veri yüklenmemiş || With no related data loaded
+why: EF Core istemediğin veriyi getirmez. Post'lar veritabanında olsa bile liste boş görünür. || EF Core doesn't fetch what you didn't ask for. The list looks empty even when there are posts in the database.
+
+q 1 Üç blog varsa bu kod veritabanına kaç sorgu gönderir? || With three blogs, how many queries does this code send?
+| foreach (var b in db.Blogs.ToList())
+|     db.Posts.Where(p => p.BlogId == b.Id).ToList();
+- 1 || 1
+- 3 || 3
+* 4 || 4
+why: Bloglar için 1, her blog için 1 sorgu: 1 + 3. Bu N+1 problemidir, 1000 blogda 1001 sorgu olur. || One for the blogs and one for each blog: 1 + 3. That is the N+1 problem, and 1000 blogs make 1001 queries.
+
+q 2 Ekranda sadece blog adı ve post sayısı gerekiyor. En uygun sorgu hangisi? || The screen needs only the blog's name and its number of posts. Which query fits best?
+- db.Blogs.Include(b => b.Posts).ToList() || db.Blogs.Include(b => b.Posts).ToList()
+* db.Blogs.Select(b => new { b.Name, Count = b.Posts.Count }).ToList() || db.Blogs.Select(b => new { b.Name, Count = b.Posts.Count }).ToList()
+- db.Blogs.ToList().Select(b => new { b.Name, Count = b.Posts.Count }) || db.Blogs.ToList().Select(b => new { b.Name, Count = b.Posts.Count })
+why: Tek sorguda sadece gereken alanlar gelir, sayma veritabanında yapılır. Include bütün post'ları taşır. || One query brings only the fields you need, and the database does the counting. Include would carry every post.
+
+q 2 Lazy loading neden kolayca N+1'e yol açar? || Why does lazy loading lead to N+1 so easily?
+* Özelliğe her erişim gizlice sorgu çalıştırabilir || Each access to a property can quietly run a query
+- Her sorguda bütün tabloyu belleğe yükler || It loads the whole table into memory on every query
+- Sadece tek kayıtla çalışır || It works with one record only
+why: Döngüde blog.Posts yazmak masum görünür ama her turda veritabanına gider. || Writing blog.Posts in a loop looks harmless, but each pass goes to the database.
+
+q 3 Bir blogun 10 post'u ve 10 yazarı var. Bu sorgu o blog için kaç satır döndürür? || A blog has 10 posts and 10 contributors. How many rows does this query return for it?
+| db.Blogs.Include(b => b.Posts).Include(b => b.Contributors)
+- 20 || 20
+- 21 || 21
+* 100 || 100
+why: Aynı seviyedeki iki liste JOIN'de çarpılır (kartezyen patlama). AsSplitQuery her liste için ayrı sorgu kullanır. || Two lists at the same level multiply in the JOIN (a cartesian explosion). AsSplitQuery uses a query for each list.
+
+q 3 AsSplitQuery'nin bedeli hangisidir? || What is the price of AsSplitQuery?
+* Sorgular arasında veri değişirse sonuç tutarsız olabilir || If data changes between the queries, the result can be inconsistent
+- İlişkili verinin sadece ilk satırı yüklenir || Only the first row of the related data is loaded
+- Sonuçlar change tracker tarafından izlenemez || The change tracker can't track the results
+why: Birden çok sorgu, birden çok gidiş dönüş demektir. Tutarlılık şartsa snapshot transaction gerekir. || Several queries mean several round trips. If they must agree, you need a snapshot transaction.
+
+q 4 N+1 problemini canlıya çıkmadan yakalamanın en güvenilir yolu hangisidir? || Which is the most reliable way to catch N+1 before production?
+- Kod incelemesinde foreach kullanımını yasaklamak || Banning foreach in code reviews
+* Testte endpoint başına sorgu sayısını kontrol etmek || Checking the number of queries per endpoint in a test
+- Veritabanı sunucusunun belleğini artırmak || Giving the database server more memory
+why: Interceptor ya da log ile sorguları sayarsın. Sayı kayıt sayısıyla büyüyorsa N+1 vardır. || Count queries with an interceptor or the log. If the number grows with the records, it's N+1.
+
+i 2 İlişkili veriyi yüklemenin yolları nelerdir? || What are the ways to load related data?
++ Eager: Include ile baştan || Eager: up front with Include
++ Explicit ya da lazy: sonradan, ek sorguyla || Explicit or lazy: later, with another query
++ Select ile sadece gereken alanlar || Only the fields you need, with Select
+
+# pdf 52
+i 3 Bir liste ekranı veriler arttıkça yavaşladı ve logda aynı sorgu yüzlerce kez görünüyor. EF Core'da bu nasıl oluşur ve nasıl çözersin? || A list screen got slower as data grew, and the log shows the same query hundreds of times. How does this come about in EF Core, and how do you fix it?
++ 1 sorgu listeyi, her kayıt için 1 sorgu ilişkisini getirir || One query brings the list, then one more per record brings its relation
++ Sebep döngüdeki sorgu ya da lazy loading'dir || The cause is a query in a loop, or lazy loading
++ Include ya da Select ile tek sorguya indirir || Brings it down to one query with Include or Select
+
+i 4 Tek sorgu ile split query arasında nasıl karar verirsin? || How do you choose between a single query and a split query?
++ Aynı seviyede birden çok liste varsa satırlar çarpılır || With several lists at one level the rows multiply
++ Split query daha çok gidiş dönüş ve tutarsızlık riski getirir || A split query brings more round trips and a risk of inconsistency
++ Gerçek veriyle ölçer, çoğu zaman projeksiyonu dener || Measures with real data and often tries a projection
+
+@topic transactions-concurrency | Transaction ve eşzamanlılık | Transactions and concurrency
+doc: ef/core/saving/transactions
+doc: ef/core/saving/concurrency
+match: BeginTransaction, Commit, Rollback, IsConcurrencyToken, IsRowVersion, [Timestamp], DbUpdateConcurrencyException, CreateExecutionStrategy, SaveChanges
+
+q 1 Transaction neyi garanti eder? || What does a transaction guarantee?
+- Sorguların her zaman daha hızlı çalışmasını || That queries always run faster
+* İşlemlerin ya hepsinin ya hiçbirinin yapılmasını || That either all of the steps happen or none
+- Verinin yedeğinin alınmasını || That the data is backed up
+why: Para transferinde hesaptan düşüp diğerine ekleyememek olmaz. İkisi birlikte olur ya da geri alınır. || In a transfer you can't take money from one account and fail to add it to the other. Both happen, or neither.
+
+q 1 Tek bir SaveChanges iki kayıt ekliyor ve ikincisi hata veriyor. Birincisine ne olur? || One SaveChanges adds two records and the second fails. What happens to the first?
+* O da kaydedilmez || It isn't saved either
+- Kaydedilmiş olarak kalır || It stays saved
+- Yarım kaydedilir || It's half saved
+why: EF, tek SaveChanges'taki bütün değişiklikleri varsayılan olarak bir transaction içinde yapar. || By default EF makes all the changes of one SaveChanges in a transaction.
+
+q 1 Transaction'ı kalıcı yapan çağrı hangisidir? || Which call makes a transaction permanent?
+- Rollback || Rollback
+- Dispose || Dispose
+* Commit || Commit
+why: Commit çağrılmadan dispose edilen transaction geri alınır. || A transaction disposed without Commit is rolled back.
+
+q 2 Açık bir transaction'a ne zaman ihtiyacın olur? || When do you need an explicit transaction?
+- Her SaveChanges çağrısından önce || Before every SaveChanges
+* Birden çok SaveChanges tek bütün olacaksa || When several SaveChanges must act as one
+- Sadece veri okurken || Only while reading data
+why: Tek SaveChanges zaten bütündür. ExecuteUpdate ile SaveChanges'ı birleştirirken de gerekir. || One SaveChanges is already whole. You also need it to combine ExecuteUpdate with SaveChanges.
+
+q 2 İki kişi aynı kaydı açıp sırayla kaydetti ve hiçbir önlem yok. Ne olur? || Two people open the same record and save one after the other, with nothing to guard it. What happens?
+- İkinci kayıt otomatik reddedilir || The second save is refused by itself
+- İki değişiklik akıllıca birleştirilir || The two changes are merged cleverly
+* Aynı alanda ilk değişiklik sessizce ezilir || On the same field, the first change is silently lost
+why: Buna lost update denir. Concurrency token bunu fark etmeni sağlar. || This is called a lost update. A concurrency token lets you notice it.
+
+q 3 Version bir concurrency token. EF, UPDATE'e ne ekler? || Version is a concurrency token. What does EF add to the UPDATE?
+* WHERE ... AND Version = okuduğun değer || WHERE ... AND Version = the value you read
+- Güncelleme bitene kadar tabloya kilit || A lock on the table until the update ends
+- Kayıttan önce bekleme süresi || A wait before saving
+why: Başkası sürümü değiştirdiyse 0 satır etkilenir ve DbUpdateConcurrencyException fırlatılır. || If someone changed the version, 0 rows are affected and you get a DbUpdateConcurrencyException.
+
+q 3 API'de DbUpdateConcurrencyException yakaladın. İstemciye en uygun cevap hangisi? || You catch a DbUpdateConcurrencyException in an API. Which answer to the client fits best?
+- 200 OK || 200 OK
+- 401 Unauthorized || 401 Unauthorized
+* 409 Conflict || 409 Conflict
+why: İstemci güncel kaydı alıp değişikliğini yeniden değerlendirir. İstek If-Match ile geldiyse 412 kullanılır. || The client gets the current record and thinks its change over. If the request came with If-Match, 412 is used.
+
+q 4 EnableRetryOnFailure açıkken BeginTransaction neden InvalidOperationException verebilir? || With EnableRetryOnFailure on, why can BeginTransaction give an InvalidOperationException?
+- Transaction'lar yeniden denemeyle hiç çalışmaz || Transactions never work with retries
+* EF bütün bloğu yeniden çalıştırabilmek ister || EF needs to be able to run the whole block again
+- Bağlantı havuzu transaction'ı desteklemez || The connection pool doesn't support transactions
+why: Kodu CreateExecutionStrategy().ExecuteAsync(...) içine al, hata olunca transaction baştan çalışsın. || Put the code in CreateExecutionStrategy().ExecuteAsync(...), so the transaction runs from the start after a failure.
+
+# pdf 11
+i 2 Bir sipariş hem sipariş kaydını hem stoğu değiştiriyor. Burada transaction neden gerekir? || Placing an order changes both the order record and the stock. Why does that need a transaction?
++ İki değişiklik ya birlikte olur ya hiç || Both changes happen, or neither does
++ Arada hata olursa geri alınır, veri tutarlı kalır || A failure in between is rolled back, so the data stays consistent
++ Tek SaveChanges'ın zaten transaction olduğunu bilir || Knows that one SaveChanges is a transaction already
+
+i 3 Optimistic ve pessimistic concurrency arasındaki fark nedir? || How do optimistic and pessimistic concurrency differ?
++ Optimistic: kilitlemez, kaydederken sürümü kontrol eder || Optimistic: no lock, the version is checked on saving
++ Pessimistic: okurken satırı kilitler, diğerleri bekler || Pessimistic: locks the row on reading, and others wait
++ Çakışma azsa optimistic'i önerir || Suggests optimistic when conflicts are rare
+
+i 4 Siparişi veritabanına yazıp ardından kuyruğa mesaj göndereceksin. Transaction bunu neden tek başına çözmez? || You write an order to the database, then send a message to a queue. Why doesn't a transaction alone solve this?
++ Kuyruk veritabanı transaction'ına katılmaz || The queue takes no part in the database's transaction
++ Biri başarılı, diğeri başarısız olabilir || One can succeed while the other fails
++ Outbox deseni ve idempotent tüketici önerir || Suggests the outbox pattern and an idempotent consumer

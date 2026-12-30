@@ -1,0 +1,478 @@
+@topic authn-authz | Kimlik doğrulama ve yetkilendirme | Authentication and authorization
+doc: aspnet/core/security/authentication/
+doc: aspnet/core/security/authorization/introduction
+match: [Authorize], [AllowAnonymous], AddAuthentication, UseAuthentication, UseAuthorization, RequireAuthorization, ClaimsPrincipal
+
+q 1 Authentication hangi soruyu cevaplar? || Which question does authentication answer?
+* Sen kimsin? || Who are you?
+- Buna iznin var mı? || Are you allowed to do this?
+- İsteğin doğru mu? || Is your request valid?
+why: "Buna iznin var mı?" sorusunu authorization cevaplar ve önce kimliğin bilinmesi gerekir. || "Are you allowed?" is authorization's question, and it needs to know who you are first.
+
+q 1 Giriş yapmamış biri korumalı bir endpoint'i çağırırsa API ne döndürmeli? || What should an API return when someone not signed in calls a protected endpoint?
+- 403 Forbidden || 403 Forbidden
+- 404 Not Found || 404 Not Found
+* 401 Unauthorized || 401 Unauthorized
+why: 401 "kimliğini kanıtla" demektir. Adı Unauthorized olsa da anlamı kimlik doğrulamadır. || A 401 means "prove who you are". Despite its name it's about authentication.
+
+q 2 Giriş yapmış ama admin olmayan biri admin endpoint'ini çağırdı. Doğru kod hangisi? || Someone signed in but not an admin calls an admin endpoint. Which code is right?
+- 401 Unauthorized || 401 Unauthorized
+* 403 Forbidden || 403 Forbidden
+- 400 Bad Request || 400 Bad Request
+why: Kim olduğunu biliyoruz ama izni yok. Yeniden giriş yapması sonucu değiştirmez. || We know who they are, but they lack permission. Signing in again wouldn't help.
+
+q 2 Pipeline'da doğru sıra hangisi? || Which order is right in the pipeline?
+* UseAuthentication, sonra UseAuthorization || UseAuthentication, then UseAuthorization
+- UseAuthorization, sonra UseAuthentication || UseAuthorization, then UseAuthentication
+- Sıra önemli değildir || The order doesn't matter
+why: Yetki kararı için önce HttpContext.User'ın dolması gerekir. || HttpContext.User has to be filled in before permission can be decided.
+
+q 2 Claim nedir? || What is a claim?
+- Kullanıcının şifresinin özeti || The hash of the user's password
+- Reddedilen bir isteğin kaydı || The record of a refused request
+* Kullanıcı hakkında bir bilgi, e-posta gibi || A fact about the user, such as an e-mail
+why: Kimlik, claim'lerden oluşur: ad, rol, departman. Yetki kuralları bunlara bakar. || An identity is made of claims: name, role, department. Permission rules look at them.
+
+q 3 Bir endpoint'te hem [Authorize] hem [AllowAnonymous] var. Ne olur? || An endpoint has both [Authorize] and [AllowAnonymous]. What happens?
+- Derleme hatası olur || There's a compile error
+* Herkes erişebilir || Anyone can reach it
+- Sadece giriş yapanlar erişir || Only signed-in users can reach it
+why: AllowAnonymous, Authorize'ı geçersiz kılar. Controller'a yazarsan içindeki bütün Authorize'lar da etkisiz kalır. || AllowAnonymous overrides Authorize. On a controller it also switches off every Authorize inside.
+
+q 3 Yeni endpoint'lerin unutulup açık kalmasını en iyi ne önler? || What best keeps new endpoints from being left open by mistake?
+* FallbackPolicy ile varsayılan olarak giriş istemek || Requiring sign-in by default with a FallbackPolicy
+- Endpoint adreslerini tahmin edilemez hale getirmek || Making endpoint addresses hard to guess
+- Swagger sayfasını canlı ortamda kapatmak || Turning the Swagger page off in production
+why: Güvenli olan varsayılan olur; açık kalması gerekene bilerek AllowAnonymous yazarsın. || The safe choice becomes the default, and what should be open gets AllowAnonymous on purpose.
+
+q 4 Açık bir endpoint'e (yetki istemeyen) geçersiz bir token ile istek geldi. ASP.NET Core ne yapar? || A request with an invalid token comes to an open endpoint (no authorization). What does ASP.NET Core do?
+- Token geçersiz diye 401 döndürür || Returns a 401 for the invalid token
+- Erişimi reddedip 403 döndürür || Refuses access with a 403
+* Endpoint'i anonim kullanıcıyla çalıştırır || Runs the endpoint with an anonymous user
+why: Authentication sadece kimliği belirlemeye çalışır; isteği reddeden authorization'dır. Bu endpoint'te User'a güvenmeden önce IsAuthenticated'a bak. || Authentication only tries to work out who it is; authorization does the refusing. Check IsAuthenticated before trusting User there.
+
+# pdf 7
+i 2 Farklı kullanıcı türleri olan bir API'de authentication ile authorization farkını anlat. || Explain authentication and authorization in an API with different kinds of users.
++ Authentication: kullanıcının kim olduğunu doğrular || Authentication confirms who the user is
++ Authorization: neye izni olduğuna karar verir || Authorization decides what they may do
++ 401 ve 403 farkıyla ya da admin/müşteri örneğiyle açıklar || Explains with 401 and 403, or an admin and customer example
+
+i 3 Tarayıcı uygulaması için cookie mi, token mı kullanırsın? Neyi tartarsın? || For a browser app, would you use cookies or tokens? What do you weigh?
++ Cookie: HttpOnly ile JavaScript'ten korunur, CSRF önlemi ister || Cookies: HttpOnly keeps them from JavaScript, but they need CSRF protection
++ Token: farklı istemcilere uyar, tarayıcıda saklamak XSS riski taşır || Tokens: suit different clients, but storing them in the browser is open to XSS
++ BFF gibi token'ı sunucuda tutan bir yol bilir || Knows a way to keep tokens on the server, such as a BFF
+
+i 4 Tek bir monolitten servislere geçiyorsun. Kimlik ve yetki kararlarını nasıl dağıtırsın? || You're moving from a monolith to services. How do you split identity and permission decisions?
++ Kimliği tek bir sağlayıcı verir, her servis token'ı kendisi doğrular || One provider gives identities, and each service validates the token itself
++ Kaba kontrol gateway'de, kaynağa özel karar servisin içinde || Coarse checks at the gateway, decisions about a resource inside its service
++ İç ağa körü körüne güvenmez, yetki değişikliğinin gecikmesini hesaba katar || Doesn't trust the internal network blindly and allows for delays when permissions change
+
+@topic jwt | JWT | JWT
+doc: aspnet/core/security/authentication/configure-jwt-bearer-authentication
+match: AddJwtBearer, JwtBearer, TokenValidationParameters, JsonWebToken, Bearer, SigningKey, refresh token
+
+q 1 JWT'nin üç parçası nedir? || What are the three parts of a JWT?
+- Kullanıcı adı, şifre, tarih || User name, password, date
+* Header, payload, imza || Header, payload, signature
+- Anahtar, değer, süre || Key, value, lifetime
+why: Parçalar noktayla ayrılır. Payload claim'leri taşır, imza değiştirilmediğini kanıtlar. || The parts are separated by dots. The payload carries the claims and the signature proves nothing was changed.
+
+q 1 İstemci access token'ı API'ye genelde nasıl gönderir? || How does a client usually send an access token to an API?
+- URL'nin sonunda ?token=... ile || At the end of the URL, as ?token=...
+- İsteğin JSON gövdesinde || In the request's JSON body
+* Authorization: Bearer ... header'ı ile || In the header Authorization: Bearer ...
+why: URL'ler log'lara ve tarayıcı geçmişine yazılır, bu yüzden token URL'de taşınmaz. || URLs end up in logs and browser history, so tokens don't belong there.
+
+q 2 İmzalı bir JWT'nin payload'ına şifre yazmak neden yanlıştır? || Why is it wrong to put a password in the payload of a signed JWT?
+* Payload'ı token'ı eline alan herkes okuyabilir || Anyone who gets the token can read the payload
+- Şifredeki özel karakterler imzayı geçersiz yapar || Special characters in a password break the signature
+- Payload sadece sayı tutabilir || The payload can hold only numbers
+why: İmza gizlemez, sadece değişikliği belli eder. Payload Base64Url ile kodlanmıştır, şifreli değildir. || A signature hides nothing; it only reveals changes. The payload is Base64Url encoded, not encrypted.
+
+q 2 Biri token'ın içindeki rolü "admin" yapıp API'ye gönderirse ne olur? || Someone changes the role inside a token to "admin" and sends it. What happens?
+- Rol değişir, istek kabul edilir || The role changes and the request is accepted
+* İmza tutmaz, 401 döner || The signature no longer fits, and a 401 comes back
+- Token'ın şifresi çözülür, 403 döner || The token is decrypted and a 403 comes back
+why: İmza, header ve payload üzerinden hesaplanır. İmza anahtarı olmadan yeni bir imza üretilemez. || The signature is computed over the header and payload. Without the signing key nobody can make a new one.
+
+q 3 ASP.NET Core varsayılan ayarlarla, süresi 2 dakika önce dolmuş bir token'ı kabul etti. Neden? || With default settings ASP.NET Core accepted a token that expired 2 minutes ago. Why?
+- Süre kontrolü varsayılan olarak kapalıdır || Expiry isn't checked by default
+- Token cache'ten okunmuştur || The token was read from a cache
+* ClockSkew varsayılan olarak 5 dakikadır || ClockSkew is 5 minutes by default
+why: Sunucuların saat farkını tolere etmek içindir. Kısa ömürlü token kullanıyorsan ClockSkew'u küçült. || It allows for clock differences between servers. With short-lived tokens, make ClockSkew smaller.
+
+q 3 API, audience (aud) değerini neden kontrol etmeli? || Why should an API check the audience (aud)?
+- Token'ın hangi ülkeden geldiğini görmek için || To see which country the token came from
+* Başka bir API için verilmiş token'ı reddetmek için || To refuse a token issued for another API
+- Kullanıcının hangi rolde olduğunu öğrenmek için || To find out which role the user is in
+why: Aynı sağlayıcı birçok API'ye token verir. Kontrol etmezsen birinin token'ı diğerinde de geçer. || One provider issues tokens for many APIs. Without the check, a token for one works on another.
+
+q 3 Token'da sub = 42 var ama User.FindFirst("sub") null dönüyor. En olası neden hangisi? || The token has sub = 42, but User.FindFirst("sub") returns null. What is the likeliest reason?
+* Claim adı varsayılan olarak NameIdentifier'a çevrilmiştir || The claim is renamed to NameIdentifier by default
+- sub claim'i sadece ID token'da okunabilir || The sub claim can be read only from an ID token
+- Claim değerleri sadece metin olabilir || Claim values can only be text
+why: ClaimTypes.NameIdentifier ile oku ya da MapInboundClaims = false yap. || Read it with ClaimTypes.NameIdentifier, or set MapInboundClaims = false.
+
+q 4 Kullanıcının hesabı kapatıldı ama JWT'si 1 saat daha geçerli. Yaygın çözüm hangisi? || A user's account is closed but their JWT is valid for another hour. Which is the common solution?
+- Token'ın içindeki bitiş süresini sunucudan değiştirmek || Changing the expiry inside the token from the server
+- İmza algoritmasını değiştirmek || Changing the signing algorithm
+* Kısa ömürlü access token ve iptal edilebilir refresh token || Short access tokens with refresh tokens you can revoke
+why: Verilmiş JWT geri alınamaz. Kısa ömür riski sınırlar; hemen kesmek gerekiyorsa her istekte bir iptal listesine bakılır. || An issued JWT can't be taken back. A short life limits the risk; to cut access at once, check a revocation list on each request.
+
+i 2 JWT nedir, API bir JWT'ye neden güvenebilir? || What is a JWT, and why can an API trust one?
++ Kullanıcı hakkında claim taşıyan imzalı bir metindir || It's a signed text that carries claims about the user
++ İmza, içeriğin değiştirilmediğini gösterir || The signature shows the content wasn't changed
++ API ayrıca süreyi, issuer'ı ve audience'ı kontrol eder || The API also checks the expiry, issuer and audience
+
+i 3 Access token ve refresh token neden ayrıdır, refresh token'ı nasıl korursun? || Why are access and refresh tokens separate, and how do you protect a refresh token?
++ Access token kısa ömürlüdür, sızarsa zarar sınırlı kalır || The access token is short-lived, which limits the harm of a leak
++ Refresh token sadece yenileme adresine gider ve sunucudan iptal edilebilir || The refresh token goes only to the renewal address and can be revoked by the server
++ Her kullanımda yenilenir (rotation), tekrar kullanımı alarm sayılır || It's replaced on each use (rotation), and reusing an old one counts as an alarm
+
+i 4 Token imza anahtarını canlı ortamda kesinti olmadan nasıl değiştirirsin? || How do you change a token signing key in production without downtime?
++ Asimetrik anahtar ve kid ile JWKS yayınlar || Publishes a JWKS, with asymmetric keys and a kid
++ Yeni anahtarı önce yayınlar, sonra onunla imzalar; eskisini token'lar dolana kadar tutar || Publishes the new key first, then signs with it, and keeps the old one until its tokens expire
++ Anahtar sızdıysa eskisini hemen kaldırmanın bedelini anlatır || Explains the cost of removing the old key at once when it has leaked
+
+@topic policies | Rol ve policy ile yetki | Roles and policies
+doc: aspnet/core/security/authorization/policies
+match: AddPolicy, RequireRole, RequireClaim, IAuthorizationRequirement, AuthorizationHandler, AddAuthorizationBuilder, Roles =
+
+q 1 [Authorize(Roles = "Admin")] ne ister? || What does [Authorize(Roles = "Admin")] ask for?
+- Kullanıcının adının Admin olmasını || That the user is named Admin
+* Kullanıcının Admin rolünde olmasını || That the user is in the Admin role
+- İsteğin Admin sayfasından gelmesini || That the request comes from the Admin page
+why: Giriş yapmış ama rolü olmayan kullanıcı 403 alır. || A signed-in user without the role gets a 403.
+
+q 1 Policy ne işe yarar? || What is a policy for?
+* Bir yetki kuralına ad verip tekrar kullanmaya || Naming a permission rule so you can reuse it
+- Kullanıcı sözleşmesini göstermeye || Showing the terms of use
+- Şifrelerin uzunluğunu belirlemeye || Setting how long passwords must be
+why: Kural tek yerde tanımlanır, endpoint'ler sadece adını söyler. Kural değişince endpoint'lere dokunmazsın. || The rule is defined once and endpoints only name it. When it changes, the endpoints don't.
+
+q 2 Kullanıcı sadece "admin" rolünde. Bu policy sonucu ne olur? || The user is only in the "admin" role. What does this policy decide?
+| policy.RequireRole("admin", "editor")
+- Reddeder, iki rol de gerekir || Refuses: both roles are needed
+- Hata verir, tek rol yazılabilir || Fails: only one role can be given
+* İzin verir, rollerden biri yeter || Allows: one of the roles is enough
+why: Aynı çağrıdaki roller "ya da" ile birleşir. || Roles in the same call are joined with "or".
+
+q 2 Kullanıcı yine sadece "admin". Bu sefer ne olur? || The user is still only an "admin". What happens this time?
+| policy.RequireRole("admin").RequireRole("editor")
+* 403 döner, iki koşul da sağlanmalı || A 403: both conditions must hold
+- 200 döner, ilk koşul yeterli || A 200: the first condition is enough
+- 401 döner, token geçersiz sayılır || A 401: the token counts as invalid
+why: Bir policy'deki her gereksinim ayrı ayrı sağlanmalıdır ("ve"). || Every requirement in a policy has to be met ("and").
+
+q 2 RequireClaim("department", "it", "hr") hangi kullanıcıya izin verir? || Which user does RequireClaim("department", "it", "hr") allow?
+- department claim'i olmayan herkese || Everyone without a department claim
+* department değeri it ya da hr olana || One whose department is it or hr
+- İki departmanda birden olana || One who is in both departments
+why: Verilen değerlerden biri yeter. Hiç değer yazmazsan claim'in var olması yeter. || One of the values is enough. With no values given, having the claim is enough.
+
+q 3 "En az 18 yaşında" kuralı için ne yazarsın? || What do you write for a rule such as "at least 18 years old"?
+- Her yaş için ayrı bir rol || A separate role for each age
+- Controller'daki her action'ın başına bir if || An if at the top of every controller action
+* Bir requirement ve onu denetleyen handler || A requirement and a handler that checks it
+why: IAuthorizationRequirement kuralın verisini (18), AuthorizationHandler ise kontrolü taşır. Handler testte tek başına denenebilir. || The IAuthorizationRequirement holds the rule's data (18) and the AuthorizationHandler does the check. The handler can be tested alone.
+
+q 3 Bir requirement için iki handler var: biri Succeed çağırıyor, diğeri hiçbir şey yapmıyor. Sonuç? || A requirement has two handlers: one calls Succeed, the other does nothing. What is the result?
+* İzin verilir || It's allowed
+- Reddedilir || It's refused
+- Hata fırlatılır || An error is thrown
+why: Handler'lardan birinin Succeed demesi yeter. Kesin reddetmek isteyen handler Fail çağırır. || One handler calling Succeed is enough. A handler that must refuse for sure calls Fail.
+
+q 4 Yetkileri çok sık değişen büyük bir sistemde, bütün izinleri token'a claim olarak yazmanın sorunu nedir? || In a large system whose permissions change often, what is wrong with putting them all in the token as claims?
+- Claim sayısı en fazla 10 olabilir || There can be at most 10 claims
+* Token büyür ve değişiklik süresi dolana kadar geçmez || The token grows, and changes wait until it expires
+- Policy'ler claim okuyamaz || Policies can't read claims
+why: Token'da kimlik ve kaba roller kalsın. İnce izinleri sunucuda, kısa süreli cache ile oku. || Keep identity and coarse roles in the token. Read fine permissions on the server with a short cache.
+
+i 2 Rol bazlı yetki ile policy bazlı yetki arasındaki fark nedir? || What is the difference between role-based and policy-based authorization?
++ Rol: kullanıcı belirli bir grupta mı diye bakar || Roles: checks if the user is in a group
++ Policy: rol, claim ya da özel kuralı birleştirebilir || Policies: can combine roles, claims and rules of your own
++ Kuralın tek yerde tanımlandığını söyler || Says the rule is defined in one place
+
+i 3 Rollerin sayısı 60'a çıkmış ve kodda her yerde rol adı var. Nasıl toparlarsın? || There are 60 roles and role names all over the code. How do you clean it up?
++ Koddaki kontrolleri izne çevirir ("orders.refund" gibi) || Turns the checks in code into permissions (such as "orders.refund")
++ Rolleri izin kümeleri olarak kod dışında tanımlar || Defines roles outside the code as sets of permissions
++ Adım adım geçer ve eski davranışı testle korur || Moves step by step, with tests that keep the old behaviour
+
+i 4 Çok kiracılı (multi-tenant) bir üründe yetkilendirmeyi nasıl tasarlarsın? || How would you design authorization for a multi-tenant product?
++ Kiracı bilgisi doğrulanmış kimlikten gelir, istekten gelene güvenilmez || The tenant comes from the verified identity, not from what the request says
++ Veri erişiminde kiracı filtresi varsayılan olur (global query filter ya da row-level security) || Filtering data by tenant is the default (a global query filter or row-level security)
++ Kiracılar arası erişimi testlerle ve denetim kaydıyla izler || Watches for access across tenants with tests and an audit log
+
+@topic cors | CORS | CORS
+doc: aspnet/core/security/cors
+match: AddCors, UseCors, WithOrigins, AllowAnyOrigin, AllowCredentials, RequireCors, EnableCors
+
+q 1 CORS kuralını kim uygular? || Who enforces the CORS rules?
+- Veritabanı || The database
+* Tarayıcı || The browser
+- DNS sunucusu || The DNS server
+why: Sunucu sadece hangi origin'lere izin verdiğini söyler. Kararı uygulayan tarayıcıdır. || The server only says which origins it allows. The browser is the one that acts on it.
+
+q 1 Hangisi https://app.com ile aynı origin'dir? || Which has the same origin as https://app.com?
+- http://app.com || http://app.com
+- https://api.app.com || https://api.app.com
+* https://app.com/orders || https://app.com/orders
+why: Origin; şema, host ve porttan oluşur. Yol (/orders) origin'i değiştirmez. || An origin is the scheme, host and port. The path (/orders) doesn't change it.
+
+q 2 API Postman'da çalışıyor ama tarayıcıda CORS hatası veriyor. Neden? || The API works in Postman but gives a CORS error in the browser. Why?
+* Postman CORS kurallarını uygulamaz || Postman doesn't apply CORS rules
+- Postman isteği şifresiz gönderir || Postman sends the request unencrypted
+- Tarayıcı JSON cevap okuyamaz || Browsers can't read JSON responses
+why: CORS, başka sitelerin kullanıcının tarayıcısı üzerinden cevabını okumasını sınırlar. Tarayıcı dışındaki istemciler bundan etkilenmez. || CORS limits other sites reading your responses through a user's browser. Clients outside a browser aren't affected.
+
+q 2 WithOrigins("https://app.com/") yazdın, ama https://app.com adresinden gelen isteğe izin çıkmıyor. Neden? || You wrote WithOrigins("https://app.com/"), but requests from https://app.com aren't allowed. Why?
+- Port numarası yazmak zorunludur || The port number is required
+- https adresleri desteklenmez || https addresses aren't supported
+* Sondaki / yüzünden eşleşmez || The / at the end keeps it from matching
+why: Tarayıcı origin'i sonunda / olmadan gönderir ve karşılaştırma birebir yapılır. || The browser sends the origin without a trailing / and the two must be equal.
+
+q 3 İzin verilmeyen bir origin'den basit bir POST (preflight'sız) geldi. Sunucuda ne olur? || A simple POST (no preflight) comes from an origin that isn't allowed. What happens on the server?
+- İstek 403 ile reddedilir || The request is refused with a 403
+* Endpoint çalışır, tarayıcı cevabı sayfadan saklar || The endpoint runs, and the browser hides the response from the page
+- Origin onaylanana kadar istek kuyrukta bekletilir || The request waits in a queue until the origin is approved
+why: CORS yazma işlemini engellemez, bu yüzden güvenlik önlemi yerine geçmez. Cookie kullanıyorsan CSRF koruması gerekir. || CORS doesn't stop the write, so it's no replacement for security. With cookies you need CSRF protection.
+
+q 3 Bu policy ile uygulama ne yapar? || What does the app do with this policy?
+| policy.AllowAnyOrigin().AllowCredentials()
+* InvalidOperationException fırlatır || It throws an InvalidOperationException
+- Her siteye cookie ile izin verir || It allows every site, with cookies
+- AllowCredentials'ı yok sayar || It ignores AllowCredentials
+why: Her sitenin kullanıcının cookie'siyle istek atması tehlikelidir. Origin'leri tek tek yaz. || Letting every site send requests with the user's cookies is dangerous. List the origins one by one.
+
+q 3 Preflight isteği nedir? || What is a preflight request?
+- Sunucunun açılışta yaptığı bağlantı testi || A connection test the server makes at startup
+- Kullanıcıyı giriş sayfasına götüren yönlendirme || A redirect that takes the user to the sign-in page
+* Tarayıcının asıl istekten önce attığı OPTIONS || An OPTIONS the browser sends before the real request
+why: Tarayıcı PUT ya da özel header gibi durumlarda önce izin sorar. Cevabı SetPreflightMaxAge ile bir süre saklatabilirsin. || For things like PUT or custom headers the browser asks first. SetPreflightMaxAge lets it keep the answer for a while.
+
+q 4 Birçok müşteri alt alan adı (*.app.com) API'yi çağırıyor. En güvenli CORS ayarı hangisi? || Many customer subdomains (*.app.com) call the API. Which CORS setup is safest?
+- Gelen Origin'i kontrol etmeden cevaba yazmak || Echoing the incoming Origin without a check
+* Origin'i bilinen kiracı listesiyle karşılaştırmak || Checking the origin against the known tenants
+- Sorun çıkmasın diye AllowAnyOrigin kullanmak || Using AllowAnyOrigin to avoid trouble
+why: Origin'i olduğu gibi geri yazmak herkese izin vermektir. Joker kullanırsan da ele geçirilen tek bir alt alan adı yeter. || Echoing the origin allows everyone. With a wildcard, one hijacked subdomain is enough.
+
+i 2 CORS nedir ve neden "API'mi CORS koruyor" demek yanlıştır? || What is CORS, and why is "CORS protects my API" wrong?
++ Tarayıcının farklı origin'ler arası okuma kuralıdır || It's the browser's rule for reading across origins
++ Sunucunun kuralı gevşetmesini sağlar, kimlik kontrolü yapmaz || It lets the server relax that rule and doesn't check identity
++ Tarayıcı dışındaki istemciler etkilenmez, authorization yine gerekir || Clients outside a browser aren't affected, so authorization is still needed
+
+i 3 Canlıda "No Access-Control-Allow-Origin header" hatası geliyor. Nasıl araştırırsın? || In production you get "No Access-Control-Allow-Origin header". How do you investigate?
++ Tarayıcının ağ sekmesinde Origin'e ve OPTIONS cevabına bakar || Looks at the Origin and the OPTIONS response in the browser's network tab
++ Asıl cevap 500 ya da proxy hatası mı diye kontrol eder || Checks whether the real response is a 500 or a proxy error
++ Origin yazımını (şema, port, sondaki /) ve UseCors sırasını denetler || Checks how the origin is written (scheme, port, trailing /) and where UseCors is
+
+i 4 Tarayıcıdan çağrılan bir API'de CORS, CSRF ve cookie ayarlarını birlikte nasıl düşünürsün? || How do CORS, CSRF and cookie settings fit together for an API called from the browser?
++ CORS cevabı okumayı sınırlar, CSRF ise istemeden yapılan yazmadır || CORS limits reading the response, while CSRF is about unwanted writes
++ SameSite cookie ve antiforgery token kullanır || Uses SameSite cookies and antiforgery tokens
++ Aynı origin'den sunmayı (BFF ya da reverse proxy) seçenek olarak görür || Considers serving from the same origin (a BFF or reverse proxy)
+
+@topic secrets | Gizli bilgiler | Secrets
+doc: aspnet/core/security/app-secrets
+match: user-secrets, UserSecretsId, KeyVault, ConnectionStrings, ApiKey, Password=, AddUserSecrets, Environment.GetEnvironmentVariable
+
+q 1 Veritabanı şifresini Git'teki appsettings.json'a yazmak neden yanlıştır? || Why is it wrong to put the database password in the appsettings.json that is in Git?
+- JSON dosyaları şifre içeremez || JSON files can't contain passwords
+- Uygulama dosyayı okuyamaz || The app can't read the file
+* Repoyu gören herkes şifreyi görür || Everyone who sees the repo sees the password
+why: Sonradan silsen de Git geçmişinde kalır. || It stays in the Git history even if you delete it later.
+
+q 1 User secrets hangi ortam içindir? || Which environment are user secrets for?
+* Geliştirme || Development
+- Canlı ortam || Production
+- Her ortam || Every environment
+why: Değerler proje klasörünün dışında, kendi kullanıcı profilinde durur. Bu sayede yanlışlıkla commit edilmez. || The values are in your user profile, outside the project folder, so they aren't committed by accident.
+
+q 2 User secrets hakkında hangisi doğru? || Which is true of user secrets?
+- Değerleri güçlü şifreleme ile saklar || It stores the values with strong encryption
+* Değerler düz metin JSON'da durur || The values sit in a plain text JSON file
+- Değerler sadece bellekte durur || The values are only in memory
+why: Amacı şifrelemek değil, gizli bilgiyi repodan uzak tutmaktır. || It isn't for encrypting; it keeps secrets away from the repo.
+
+q 2 Canlı ortamda gizli bilgiler için en uygun yer hangisi? || Which place fits best for secrets in production?
+- appsettings.Production.json || appsettings.Production.json
+- Program.cs içinde bir const || A const in Program.cs
+* Azure Key Vault gibi bir kasa || A vault such as Azure Key Vault
+why: Kasa erişimi sınırlar, kimin okuduğunu kaydeder ve değeri yenilemeyi kolaylaştırır. || A vault limits access, records who read what and makes changing a value easier.
+
+q 2 API anahtarını yanlışlıkla herkese açık bir repoya push ettin. İlk yapman gereken nedir? || You pushed an API key to a public repo by mistake. What do you do first?
+* Anahtarı iptal edip yenisini almak || Revoke the key and get a new one
+- Commit'i silip push --force yapmak || Delete the commit and push --force
+- Repoyu hemen private yapmak || Make the repo private right away
+why: Botlar anahtarları çok kısa sürede bulur, bu yüzden sızmış say. Geçmişi temizlemek sonraki iştir. || Bots find keys very quickly, so treat it as leaked. Cleaning the history comes after.
+
+q 3 Frontend (JavaScript) kodunda gizli bir API anahtarı tutmak neden işe yaramaz? || Why doesn't keeping a secret API key in frontend JavaScript work?
+- JavaScript uzun metin tutamaz || JavaScript can't hold long text
+* Kod kullanıcıya gider, anahtarı herkes görür || The code goes to the user, so anyone can see it
+- Tarayıcı anahtarı her gün siler || The browser deletes the key every day
+why: Anahtarı kendi sunucunda tut; tarayıcı senin API'ni, senin API'n dış servisi çağırsın. || Keep it on your server: the browser calls your API, and your API calls the outside service.
+
+q 3 Bu log satırının sorunu nedir? || What is wrong with this log line?
+| logger.LogInformation("Bağlanılıyor: {Cs}", connectionString);
+- Log seviyesi Warning olmalı || The level should be Warning
+- Metin interpolation kullanmalı || It should use string interpolation
+* Şifre log sistemine yazılır || The password is written to the log system
+why: Log'ları genelde çok daha fazla kişi görür ve uzun süre saklanır. Sadece sunucu adını yaz. || Logs are usually seen by many more people and kept for long. Write only the server's name.
+
+q 4 Azure'daki uygulamanın veritabanına şifresiz bağlanmasını ne sağlar? || What lets an app in Azure connect to its database without a password?
+* Managed identity ile alınan token || A token obtained with a managed identity
+- Bağlantı metnini Base64 yapmak || Making the connection string Base64
+- Şifreyi image'ın içine koymak || Putting the password in the image
+why: Saklanan bir gizli bilgi olmayınca sızacak ve yenilenecek bir şey de olmaz. Base64 şifreleme değildir. || With no stored secret there's nothing to leak or renew. Base64 isn't encryption.
+
+i 2 Geliştirirken ve canlıda gizli bilgileri nerede tutarsın? || Where do you keep secrets while developing and in production?
++ Geliştirmede user secrets, repoda asla || User secrets while developing, never in the repo
++ Canlıda kasa ya da platformun gizli değişkenleri || A vault or the platform's secret variables in production
++ Her ortam için farklı değer kullanır || Uses different values for each environment
+
+i 3 Gizli bilgilerin koda sızmasını ekip olarak nasıl önlersin? || How do you keep secrets from leaking into code as a team?
++ Commit öncesi ve CI'da otomatik gizli bilgi taraması || Automatic secret scanning before commits and in CI
++ Örnek ayar dosyası ve kolay bir yerel kurulum yolu || A sample settings file and an easy local setup
++ Sızıntıda ne yapılacağı bellidir: iptal et, yenile, kullanımını incele || It's clear what to do after a leak: revoke, renew, look at how it was used
+
+i 4 Canlıda kullanılan bir veritabanı şifresini kesinti olmadan nasıl değiştirirsin? || How do you change a database password in use in production without downtime?
++ İki hesap ya da iki geçerli şifreyle geçiş yapar || Moves over with two accounts or two valid passwords
++ Uygulamalar yeni değeri alır, sonra eskisi kapatılır || The apps pick up the new value, and then the old one is closed
++ Eskisini hâlâ kullanan var mı diye izler ve süreci otomatikleştirir || Watches for anyone still using the old one and automates the process
+
+@topic resource-ownership | Kaynak sahipliği kontrolü | Resource ownership
+doc: aspnet/core/security/authorization/resourcebased
+doc: https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+match: IAuthorizationService, AuthorizeAsync, OwnerId, UserId ==, FindFirstValue, NameIdentifier, Forbid(
+
+q 1 Ali kendi siparişine /orders/15 ile bakıyor. Adresi /orders/16 yapınca Ayşe'nin siparişini görüyor. Sorun nedir? || Ali sees his order at /orders/15. Changing it to /orders/16 shows him Ayşe's. What is the problem?
+- Sipariş numaraları yanlış verilmiş || The order numbers are assigned wrong
+* API siparişin sahibini kontrol etmiyor || The API doesn't check who owns the order
+- Tarayıcı eski sayfayı göstermiş || The browser is showing an old page
+why: Buna IDOR ya da broken object level authorization denir. OWASP API listesinin ilk maddesidir. || This is IDOR, or broken object level authorization, the first item on the OWASP API list.
+
+q 1 Endpoint'e sadece [Authorize] eklemek bu sorunu çözer mi? || Does adding only [Authorize] to the endpoint solve this?
+* Hayır, Ali zaten giriş yapmış || No, Ali is already signed in
+- Evet, sadece sahibi görebilir || Yes, only the owner can see it
+- Evet, numaralar gizlenir || Yes, the numbers are hidden
+why: [Authorize] "giriş yaptın mı?" diye bakar. "Bu kayıt senin mi?" kontrolünü ayrıca yazman gerekir. || [Authorize] checks "are you signed in?". You have to add "is this record yours?" yourself.
+
+q 2 Kullanıcının kimliğini nereden almalısın? || Where should you take the user's identity from?
+- Query string'deki userId'den || From userId in the query string
+- İsteğin JSON gövdesinden || From the request's JSON body
+* Doğrulanmış token'daki claim'den || From a claim in the verified token
+why: İstemcinin gönderdiği userId'yi herkes değiştirebilir. Token'daki değer imzayla korunur. || Anyone can change a userId the client sends. The one in the token is protected by its signature.
+
+q 2 Hangi sorgu sahiplik kontrolünü içerir? || Which query includes the ownership check?
+- db.Orders.FirstOrDefault(o => o.Id == id) || db.Orders.FirstOrDefault(o => o.Id == id)
+* db.Orders.FirstOrDefault(o => o.Id == id && o.UserId == me) || db.Orders.FirstOrDefault(o => o.Id == id && o.UserId == me)
+- db.Orders.Where(o => o.Id == id).OrderBy(o => o.UserId).First() || db.Orders.Where(o => o.Id == id).OrderBy(o => o.UserId).First()
+why: Başkasının kaydı sorgudan hiç gelmez, sonradan kontrol etmeyi unutamazsın. || Someone else's record never comes back from the query, so there's no later check to forget.
+
+q 3 Başkasının siparişini isteyen kullanıcıya 403 yerine 404 dönmenin nedeni ne olabilir? || Why might you return 404 rather than 403 to a user who asks for someone else's order?
+* O numarada bir kayıt olduğunu belli etmemek || Not giving away that a record with that number exists
+- 403'ün sadece admin sayfaları için olması || Because 403 is only for admin pages
+- 404'ün tarayıcıda daha hızlı açılması || Because 404 opens faster in browsers
+why: 403 "var ama senin değil" demektir. Kaydın varlığı da gizliyse 404 daha uygundur; hangisini seçersen her yerde aynısını kullan. || A 403 says "it exists but isn't yours". When that is private too, 404 fits better; whichever you pick, use it everywhere.
+
+q 3 Id'leri sıralı sayı yerine GUID yapmak sorunu çözer mi? || Does using GUIDs rather than sequential ids solve the problem?
+- Evet, GUID tahmin edilemez || Yes, a GUID can't be guessed
+- Hayır, GUID'ler de sayılar gibi sırayla üretilir || No, GUIDs are made in sequence just like numbers
+* Hayır, tahmini zorlaştırır ama kontrolün yerini tutmaz || No, it makes guessing harder but doesn't replace the check
+why: Id bir linkte, log'da ya da ekran görüntüsünde görünebilir. Asıl koruma sahiplik kontrolüdür. || An id can show up in a link, a log or a screenshot. The ownership check is the real protection.
+
+q 3 IAuthorizationService.AuthorizeAsync(User, order, "OrderOwner") ne zaman gerekir? || When do you need IAuthorizationService.AuthorizeAsync(User, order, "OrderOwner")?
+- Kullanıcı henüz giriş yapmadıysa || When the user isn't signed in yet
+* Karar için önce kaydın yüklenmesi gerekiyorsa || When the record has to be loaded before deciding
+- Sipariş ilk kez oluşturulacaksa || When the order is about to be created
+why: [Authorize] endpoint'ten önce çalışır ve siparişi görmez. Kaynağa bağlı kararı kodun içinde verirsin. || [Authorize] runs before the endpoint and can't see the order. A decision about a resource is made in the code.
+
+q 4 Yüzlerce endpoint'te sahiplik kontrolünün unutulmasını en iyi ne önler? || What best keeps the ownership check from being forgotten across hundreds of endpoints?
+- Kontrolü kod incelemesine bırakmak || Leaving the check to code review
+- Frontend'de başkasının linklerini gizlemek || Hiding other users' links in the frontend
+* Filtreyi veri erişiminde varsayılan yapmak || Making the filter the default in data access
+why: EF Core global query filter ya da row-level security ile unutulan yer açık değil, kapalı kalır. Başka kullanıcıyla deneyen testler de ekle. || With an EF Core global query filter or row-level security, a forgotten spot stays closed rather than open. Add tests that try as another user.
+
+i 2 "Giriş yapmış olmak yetmez" sözünü bir sipariş API'si üzerinden açıkla. || Explain "being signed in isn't enough" using an orders API.
++ Giriş yapan herkes farklı numaralar deneyebilir || Anyone signed in can try other numbers
++ Her istekte kaydın o kullanıcıya ait olduğu kontrol edilir || Each request checks that the record belongs to that user
++ Kontrol sunucuda yapılır, arayüzde gizlemek yetmez || The check is on the server; hiding it in the UI isn't enough
+
+# pdf 20
+i 3 Giriş yapmış bir kullanıcının istekteki id'yi değiştirip başkasının verisine ulaşmasını nasıl engellersin? || How do you stop a signed-in user from reaching someone else's data by changing the id in the request?
++ Kullanıcı kimliğini istekten değil token'dan alır || Takes the user's identity from the token, not the request
++ Sorguya sahiplik koşulu ekler ya da kaynağa bağlı yetkilendirme kullanır || Adds ownership to the query or uses resource-based authorization
++ Güncelleme ve silmeyi de kapsar, başka kullanıcıyla test eder || Covers updates and deletes too, and tests as another user
+
+i 4 Canlıdaki bir API'de bu açığın olduğunu öğrendin. Ne yaparsın? || You learn that an API in production has this hole. What do you do?
++ Önce açığı kapatır ya da endpoint'i geçici olarak durdurur || First closes the hole or stops the endpoint for now
++ Log'lardan kimlerin başkasının kaydına eriştiğini araştırır || Looks in the logs for who reached other people's records
++ Hukuk ve müşteri bildirimini işin içine katar, benzer endpoint'leri tarar || Brings in legal and customer notices, and checks similar endpoints
+
+@topic service-credentials | Servisler arası kimlik | Service-to-service credentials
+doc: https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow
+doc: https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview
+match: client_credentials, ClientSecret, ManagedIdentity, DefaultAzureCredential, X-Api-Key, ClientCertificate, DelegatingHandler
+
+q 1 Gece çalışan bir rapor servisi fatura API'sini çağırıyor. Hangi kimliği kullanmalı? || A report service that runs at night calls the invoice API. Whose identity should it use?
+- Müdürün kullanıcı adı ve şifresi || The manager's user name and password
+- Rastgele bir müşterinin token'ı || A random customer's token
+* Servisin kendine ait bir kimlik || An identity of the service's own
+why: Kişi işten ayrılınca servis bozulur ve log'da işi kimin yaptığı yanlış görünür. || When that person leaves the service breaks, and the log shows the wrong one doing the work.
+
+q 1 İki servisin aynı API anahtarını paylaşması neden kötüdür? || Why is it bad for two services to share one API key?
+* Çağrının hangisinden geldiği anlaşılmaz || You can't tell which one made a call
+- Anahtar iki kat yavaş çalışır || The key works at half the speed
+- Anahtar aynı anda tek yerde açılır || The key opens in only one place at a time
+why: Biri sızınca ikisini birden değiştirmen gerekir. Her servise ayrı kimlik ver. || If it leaks from one you have to change both. Give each service an identity of its own.
+
+q 2 OAuth 2.0'da kullanıcı olmadan servisin kendi adına token aldığı akış hangisi? || In OAuth 2.0, which flow lets a service get a token for itself, with no user?
+- Authorization code || Authorization code
+* Client credentials || Client credentials
+- Device code || Device code
+why: Servis kendi kimliğiyle (secret ya da sertifika) token ister. Diğer ikisinde bir kullanıcı giriş yapar. || The service asks with its own credentials (a secret or certificate). In the other two a user signs in.
+
+q 2 Rapor servisi sadece fatura okuyacak. Ona hangi izni verirsin? || The report service only reads invoices. Which permission do you give it?
+- Kolay olsun diye admin || Admin, to keep it simple
+- Bütün API'lere okuma ve yazma || Read and write on every API
+* Sadece faturaları okuma || Only reading invoices
+why: En az yetki ilkesi: servis ele geçirilirse zarar bu izinle sınırlı kalır. || Least privilege: if the service is taken over, this permission limits the harm.
+
+q 3 Managed identity'nin client secret'a göre asıl avantajı nedir? || What is the main advantage of a managed identity over a client secret?
+* Saklayacağın ve yenileyeceğin bir gizli bilgi olmaz || There's no secret for you to store or renew
+- Yetki tanımlamana gerek kalmaz || You don't have to assign permissions
+- Token'ların süresi hiç dolmaz || Its tokens never expire
+why: Kimliği platform verir ve yeniler. İzinleri yine sen tanımlarsın. || The platform provides and renews the identity. You still assign its permissions.
+
+q 3 Servis her çağrıdan önce yeni bir token alıyor. Bunun sorunu ne, çözümü ne? || A service gets a new token before each call. What is wrong and what is the fix?
+- Token'lar çakışır; tek sunucu kullanılır || Tokens collide; use a single server
+* Gereksiz yük; süresi dolana kadar saklanır || Needless load; keep the token until it expires
+- Güvenlik azalır; süresiz token alınır || It's less secure; get a token without expiry
+why: Kimlik sunucusu yavaşlarsa bütün çağrıların da yavaşlar. MSAL ve Azure.Identity token'ı senin için saklar. || When the identity server slows down, all your calls do. MSAL and Azure.Identity keep the token for you.
+
+q 3 Mutual TLS (mTLS) normal TLS'ten farklı olarak ne sağlar? || What does mutual TLS (mTLS) add to ordinary TLS?
+- Trafiği iki kez şifreler || It encrypts the traffic twice
+- Sertifika kullanmayı gereksiz kılar || It makes certificates unnecessary
+* İstemci de sertifikayla kimliğini kanıtlar || The client proves its identity with a certificate too
+why: Normal TLS'te genelde sadece sunucu kimliğini kanıtlar. mTLS'te sertifikaları dağıtma ve yenileme işi eklenir. || With ordinary TLS usually only the server does. mTLS adds the work of handing out and renewing certificates.
+
+q 4 Servis A, bir kullanıcının isteği için B'yi çağırıyor ama kendi geniş yetkisini kullanıyor. Risk nedir? || Service A calls B for a user's request, but with its own broad permissions. What is the risk?
+- B, kullanıcının dilini öğrenemez || B can't learn the user's language
+* Kullanıcı, A üzerinden izni olmayan işi yaptırabilir || Through A, the user can get something done they aren't allowed to do
+- A ile B birbirini sonsuza kadar çağırmaya başlar || A and B call each other forever
+why: Buna confused deputy denir. Kullanıcı adına yapılan işte kullanıcının kimliğini de taşı (on-behalf-of) ve B'de kontrol et. || This is the confused deputy. For work on a user's behalf, carry the user's identity too (on-behalf-of) and check it in B.
+
+i 2 Bir servis başka bir servisi çağırırken kendini nasıl tanıtabilir? Örnekler ver. || How can a service identify itself when it calls another? Give examples.
++ API anahtarı, OAuth token'ı ya da sertifika || An API key, an OAuth token or a certificate
++ Kullanıcı şifresi kullanılmaz || A person's password isn't used
++ Gizli bilgi kodda değil güvenli bir yerde durur || The secret is in a safe place, not in the code
+
+i 3 Servisler arası çağrıda API anahtarı ile client credentials token'ını karşılaştır. || Compare an API key with a client credentials token for calls between services.
++ API anahtarı basittir ama genelde uzun ömürlü ve geniş yetkilidir || An API key is simple, but usually long-lived and broad
++ Token kısa ömürlüdür, scope ve audience taşır || A token is short-lived and carries a scope and an audience
++ Bir kimlik sunucusu gerektiğini maliyet olarak sayar || Counts the need for an identity server as a cost
+
+# pdf 28
+i 4 Bir servis, kullanıcı adına değil kendi adına başka bir servisi çağıracak. Kimlik bilgisini seçerken güvenlik açısından nelere bakarsın? || A service will call another on its own behalf, not a user's. What do you look at for security when choosing its credentials?
++ Mümkünse gizlisiz kimlik (managed identity, workload identity), değilse kısa ömürlü token || An identity with no stored secret if possible (managed or workload identity), otherwise short-lived tokens
++ Servise özel kimlik, en az yetki ve audience kontrolü || An identity per service, least privilege and an audience check
++ Saklama, otomatik yenileme, iptal ve denetim kaydı || Storage, automatic renewal, revoking and an audit log

@@ -1,0 +1,365 @@
+@topic measuring-performance | Ölçme ve darboğaz bulma | Measuring and finding bottlenecks
+doc: https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-counters
+doc: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices
+match: Stopwatch, BenchmarkDotNet, Meter, Activity, dotnet-counters, dotnet-trace
+
+q 1 Yavaş bir endpoint'i hızlandırmaya nereden başlarsın? || Where do you start when an endpoint is slow?
+- En uzun metodu yeniden yazarım || By rewriting the longest method
+* Sürenin nerede geçtiğini ölçerim || By measuring where the time goes
+- Sunucuya daha çok RAM eklerim || By adding more RAM to the server
+why: Tahmin çoğu zaman yanlış yeri gösterir. Önce ölç, sonra değiştir, sonra yine ölç. || Guesses often point at the wrong place. Measure, change, then measure again.
+
+q 1 Web API'lerde yavaşlığın en sık görülen nedeni hangisidir? || What most often makes a web API slow?
+* Veritabanı ve dış servis çağrıları || Calls to the database and other services
+- if ve for gibi dil yapıları || Language constructs such as if and for
+- Class sayısının çok olması || Having a large number of classes
+why: Tek bir ağ çağrısı milisaniyeler sürer; bellekte yapılan bir işlem bunun binlerce kat altındadır. || One network call takes milliseconds; work in memory takes thousands of times less.
+
+q 2 İsteklerin %99'u 50 ms, %1'i 5 saniye sürüyor. Ortalama neyi gizler? || 99% of requests take 50 ms and 1% take 5 seconds. What does the average hide?
+- Hiçbir şeyi, yaklaşık 100 ms doğru özettir || Nothing, about 100 ms sums it up well
+* Her 100 istekten birinin çok yavaş olduğunu || That one request in 100 is very slow
+- Bazı isteklerin aynı anda gelmiş olduğunu || That some requests came at the same time
+why: Ortalama 99,5 ms çıkar ve sorunsuz görünür. Yavaş kısmı görmek için p95 ve p99'a bak. || The average is 99.5 ms and looks fine. Look at p95 and p99 to see the slow part.
+
+q 2 p95 = 300 ms ne anlatır? || What does p95 = 300 ms tell you?
+* İsteklerin %95'i 300 ms ya da altında sürmüştür || 95% of requests took 300 ms or less
+- İstekler ortalama 300 ms sürmüştür || Requests took 300 ms on average
+- İsteklerin %95'i 300 ms'den uzun sürmüştür || 95% of requests took longer than 300 ms
+why: Kalan %5 daha yavaştır. Yüzdelikler, kullanıcının yaşadığını ortalamadan iyi anlatır. || The other 5% were slower. Percentiles say more about what users feel than an average.
+
+q 2 Canlıda çalışan bir .NET process'inin GC ve thread pool sayılarını izlemek için hangisi uygundur? || Which one shows the GC and thread pool numbers of a running .NET process?
+- dotnet build || dotnet build
+* dotnet-counters || dotnet-counters
+- dotnet format || dotnet format
+why: dotnet-counters canlı sayıları düşük maliyetle gösterir. Ayrıntı için dotnet-trace ile devam edilir. || dotnet-counters shows live numbers cheaply. dotnet-trace is the next step for detail.
+
+q 3 Yük altında CPU %15'te ama yanıtlar çok yavaş. İlk şüphelin ne olur? || Under load the CPU is at 15% but responses are very slow. What do you suspect first?
+- CPU'yu yoran bir hesaplama || A computation that burns CPU
+* Bekleme: veritabanı, kilit, bağlantı havuzu || Waiting: the database, a lock, the connection pool
+- GC'nin sürekli Gen 2 toplaması yapması || The GC running Gen 2 collections all the time
+why: CPU boşsa thread'ler çalışmıyor, bekliyordur. Bekledikleri yeri trace ile bul. || With an idle CPU the threads aren't working, they're waiting. Use a trace to find on what.
+
+q 3 İki metodun hızını karşılaştırmak için BenchmarkDotNet neden Stopwatch'lı bir döngüden daha iyidir? || Why is BenchmarkDotNet better than a loop with a Stopwatch for comparing two methods?
+- Kodu canlı sunucuda çalıştırdığı için || Because it runs the code on the live server
+* Isınma, tekrar ve istatistiği kendisi yaptığı için || Because it handles warm-up, repeats and statistics
+- Yavaş metodu otomatik düzelttiği için || Because it fixes the slower method by itself
+why: JIT ilk çalışmaları yavaşlatır ve tek ölçüm gürültülüdür. Release derlemesi de şarttır. || The JIT slows the first runs, and a single reading is noisy. It also has to be a Release build.
+
+q 4 Değişiklikten sonra gecikme %20 düştü. Bunun değişiklikten geldiğini en iyi hangisi gösterir? || Latency fell by 20% after a change. What best shows that the change did it?
+- Ertesi gün de düşük kalması || It staying low the next day
+* Aynı yükün iki sürüme aynı anda verilmesi || Giving both versions the same load at the same time
+- Değişikliği yapanın kodu açıklaması || The author explaining the code
+why: Trafik, veri ve cache durumu güne göre değişir. Koşulları eşitlemezsen neyi ölçtüğünü bilemezsin. || Traffic, data and caches differ from day to day. Unless conditions match, you don't know what you measured.
+
+i 2 Kullanıcılar bir sayfanın yavaş olduğunu söylüyor. İlk adımların ne olur? || Users say a page is slow. What are your first steps?
++ Hangi isteğin yavaş olduğunu ölçer || Measures which request is slow
++ Süreyi veritabanı, dış servis ve kod olarak ayırır || Splits the time into database, other services and code
++ Değişiklikten sonra yeniden ölçer || Measures again after the change
+
+# pdf 46
+i 3 Yanıt süreleri sadece yoğun saatlerde artan bir .NET API'de asıl darboğazı nasıl bulursun? || A .NET API slows down only in busy hours. How do you find the real bottleneck?
++ p95/p99'u trafik, CPU, GC ve thread pool sayılarıyla yan yana koyar || Sets p95/p99 beside traffic, CPU, GC and thread pool numbers
++ Dağıtık izleme ya da profiler ile sürenin geçtiği yeri bulur || Finds where the time goes with tracing or a profiler
++ Yük testiyle tekrarlar, tek seferde bir şeyi değiştirir || Reproduces it with a load test and changes one thing at a time
+
+# pdf 54
+i 3 Ortalama yanıt süresi iyi görünürken kullanıcılar neden şikâyet edebilir? || Why might users complain when the average response time looks good?
++ Küçük bir yavaş grup ortalamada kaybolur || A small slow group disappears in the average
++ p95/p99 gibi yüzdeliklere bakar || Looks at percentiles such as p95/p99
++ Çok çağrı yapan sayfada yavaş isteğe denk gelme olasılığı artar || A page that makes many calls is likelier to hit a slow one
+
+# pdf 56
+i 4 Bir iyileştirmenin gerçekten işe yaradığını, yük farkından kaynaklanmadığını nasıl kanıtlarsın? || How do you prove that an optimization worked and it wasn't just a different load?
++ Önce ölçüt ve başlangıç değeri belirler || Sets the metric and the baseline first
++ Aynı veri ve yükle, tekrarlı karşılaştırma ya da canary yapar || Compares with the same data and load, repeatedly, or with a canary
++ Farkı ölçüm gürültüsüyle kıyaslar, yan etkilere de bakar || Weighs the difference against noise and looks for side effects
+
+@topic caching | Cache | Caching
+doc: https://learn.microsoft.com/en-us/aspnet/core/performance/caching/overview
+doc: https://learn.microsoft.com/en-us/aspnet/core/performance/caching/hybrid
+match: IMemoryCache, IDistributedCache, HybridCache, GetOrCreateAsync, Redis, OutputCache, AbsoluteExpiration
+
+q 1 Cache ne işe yarar? || What is a cache for?
+- Verinin kalıcı yedeğini tutar || Keeping a permanent backup of data
+* Sık istenen sonucu yakında ve hazır tutar || Keeping a result that's often asked for close and ready
+- Veriyi şifreleyerek saklar || Storing data encrypted
+why: Pahalı bir sorgu bir kez yapılır, sonraki istekler hazır sonucu kullanır. || An expensive query runs once and later requests use the ready result.
+
+q 1 Hangi veri cache için en uygundur? || Which data suits a cache best?
+* Ülke listesi || The list of countries
+- Hesap bakiyesi || An account's balance
+- Tek kullanımlık kod || A one-time code
+why: Sık okunan ve nadiren değişen veri uygundur. Bakiyenin eski görünmesi ise zarar verir. || Data that's read often and changes rarely fits. An outdated balance does harm.
+
+q 2 Üç sunuculu bir uygulamada IMemoryCache kullanıyorsun. Ne olabilir? || An app on three servers uses IMemoryCache. What can happen?
+- Cache sunucular arasında eşitlenir || The cache is synced between the servers
+* Sunucular farklı değerler gösterebilir || The servers may show different values
+- Uygulama açılışta hata verir || The app fails at startup
+why: IMemoryCache her process'in kendi belleğindedir. Ortak değer için Redis gibi bir dağıtık cache gerekir. || IMemoryCache lives in each process's own memory. A shared value needs a distributed cache such as Redis.
+
+q 2 Cache'e süre (expiration) koymazsan en olası sorun nedir? || What is the likeliest trouble if you set no expiration on a cache?
+- Cache her istekte boşalır || The cache empties on each request
+* Eski veri gösterilir ve bellek büyür || Old data is shown and memory grows
+- Veri veritabanından silinir || The data is deleted from the database
+why: Süre, eskiliğe üst sınır koyar. IMemoryCache kendiliğinden boyut sınırı da uygulamaz. || An expiration caps how old data can get. IMemoryCache doesn't limit its size by itself either.
+
+q 3 Cache stampede nedir? || What is a cache stampede?
+- Cache sunucusunun diskinin dolması || The cache server's disk filling up
+* Süre dolunca çok isteğin aynı veriyi birden üretmesi || Many requests rebuilding the same data at once when it expires
+- Cache dolunca en eski anahtarların sırayla silinmesi || The oldest keys being removed in turn when the cache is full
+why: Popüler bir anahtar düşünce yüzlerce istek aynı ağır sorguyu veritabanına gönderir. || When a popular key goes, hundreds of requests send the same heavy query to the database.
+
+q 3 HybridCache.GetOrCreateAsync, elle yazılan "yoksa sorgula, sonra ekle" koduna göre ne kazandırır? || What does HybridCache.GetOrCreateAsync add over a hand-written "if missing, query and store"?
+- Verinin değişince kendiliğinden yenilenmesini || Data that refreshes by itself when it changes
+* Aynı anahtar için tek üretim ve iki katmanlı cache || One rebuild per key and a cache in two layers
+- Sorguların SQL'e otomatik çevrilmesini || Queries turned into SQL by themselves
+why: Aynı process'teki eşzamanlı istekler tek üretimi bekler. Bellek ve dağıtık cache birlikte kullanılır. || Concurrent requests in a process wait for one rebuild. Memory and the distributed cache are used together.
+
+q 3 Bir ürün güncellenince cache'te eski fiyat kalıyor. En sade çözüm hangisi? || After a product is updated, the cache still has the old price. What is the simplest fix?
+* Güncellemeden sonra o anahtarı silmek || Removing that key after the update
+- Bütün cache'i her dakika boşaltmak || Emptying the whole cache every minute
+- Cache süresini bir yıla çıkarmak || Raising the expiration to a year
+why: Sonraki okuma taze veriyi getirir. Kısa bir süre sınırı da unutulan yerler için güvence olur. || The next read brings fresh data. A short expiration still covers the places you forget.
+
+q 4 Binlerce anahtar aynı anda doldurulup aynı süreyle ekleniyor. Riski azaltan yöntem hangisi? || Thousands of keys are filled together with the same expiration. What lowers the risk?
+- Bütün anahtarları tek anahtarda toplamak || Putting all the keys into one
+* Sürelere küçük rastgele farklar eklemek || Adding small random differences to the expirations
+- Süreyi bütün anahtarlardan kaldırmak || Removing the expiration from every key
+why: Aynı anda düşen anahtarlar veritabanına toplu yük bindirir. Rastgele fark (jitter) yükü zamana yayar. || Keys that expire together hit the database together. Random differences (jitter) spread the load.
+
+i 2 Cache nedir, hangi durumda kullanırsın, hangi durumda kullanmazsın? || What is a cache, when would you use one and when not?
++ Sık okunan, az değişen veri için kullanır || Uses it for data read often and changed rarely
++ Eski veri riskini söyler || Mentions the risk of old data
++ Kritik ve anlık veride kullanmaz || Doesn't use it for critical, live data
+
+# pdf 47
+i 3 Birden çok sunucuda çalışan bir uygulamada bellek içi ve dağıtık cache arasında nasıl seçersin? || How do you choose between an in-memory and a distributed cache for an app on several servers?
++ Bellek içi: en hızlı, ama her sunucuda ayrı || In-memory: fastest, but separate on each server
++ Dağıtık: ortak ve yeniden başlatmaya dayanıklı, ama ağ maliyeti var || Distributed: shared and survives restarts, but costs a network trip
++ Tutarlılık ihtiyacına bakar, ikisini birlikte kullanmayı da sayar || Goes by how consistent it has to be, and mentions using both
+
+# pdf 51
+i 4 Çok istenen bir verinin süresi dolunca veritabanı çöküyor. Neden olur, nasıl önlersin? || The database goes down when popular cached data expires. Why, and how do you prevent it?
++ Çok istek aynı anda cache'i boş bulup aynı sorguyu yapar || Many requests find the cache empty and run the same query
++ Anahtar başına tek üretim (kilit ya da HybridCache) || One rebuild per key (a lock or HybridCache)
++ Süreye rastgelelik ekler ya da süre dolmadan arka planda yeniler || Adds randomness to the expiration or refreshes in the background before it
+
+@topic memory-allocations | Bellek tahsisi | Memory allocations
+doc: https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/performance
+doc: https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/
+match: Span<, ReadOnlySpan<, Memory<, ArrayPool, stackalloc, StringBuilder, new byte[, ToArray(
+
+q 1 Allocation (bellek tahsisi) ne zaman olur? || When does an allocation happen?
+- Bir metot çağrıldığı her zaman || Every time a method is called
+* new ile bir class nesnesi oluşturunca || When you create a class instance with new
+- Bir değişken adı değişince || When a variable is renamed
+why: Nesneye heap'te yer ayrılır ve sonra GC'nin onu temizlemesi gerekir. || The object gets room on the heap, and later the GC has to clean it up.
+
+q 1 Hangisi her turda yeni bir string oluşturur? || Which one makes a new string on every pass?
+* text += "x"; || text += "x";
+- count += 1; || count += 1;
+- builder.Append('x'); || builder.Append('x');
+why: string değişmez olduğu için += her seferinde tamamını yeni bir nesneye kopyalar. || A string never changes, so += copies all of it into a new object each time.
+
+q 2 Bellek bol olsa bile çok tahsis neden gecikme yapar? || Why do many allocations cause latency even with plenty of memory?
+- Sunucu belleği diske yazdığı için || Because the server writes memory to disk
+* GC daha sık çalışıp thread'leri duraklattığı için || Because the GC runs more often and pauses threads
+- Her tahsis işletim sisteminden yeni sayfa istediği için || Because each allocation asks the operating system for a new page
+why: Gen 0 toplamaları kısadır ama sıklaşınca CPU yer. Duraklamalar en çok p99'da görünür. || Gen 0 collections are short but eat CPU when frequent. The pauses show most in p99.
+
+q 2 100 MB'lık bir dosyayı istemciye göndermek için hangisi belleği korur? || Which way of sending a 100 MB file to a client saves memory?
+- Tamamını byte[] olarak okuyup döndürmek || Reading it all into a byte[] and returning that
+* Dosyayı stream olarak parça parça aktarmak || Passing the file on as a stream, piece by piece
+- İçeriği önce string'e çevirmek || Turning the content into a string first
+why: Stream küçük bir tampon kullanır. byte[] ise her istekte 100 MB'lık bir nesne oluşturur. || A stream uses a small buffer. A byte[] makes a 100 MB object for each request.
+
+q 3 ArrayPool<byte>.Shared kullanırken neye dikkat etmelisin? || What do you have to mind when using ArrayPool<byte>.Shared?
+- Dizinin her zaman sıfırla dolu geldiğine || That the array always comes filled with zeros
+* İşin bitince geri verip sonra dokunmamaya || To return it when done and not touch it afterwards
+- Dizinin tam istediğin boyda geldiğine || That the array is exactly the size you asked for
+why: Dizi istenenden büyük ve eski veriyle dolu gelebilir. Geri verdikten sonra başkası kullanıyor olabilir. || It can be bigger than asked and hold old data. Once returned, someone else may be using it.
+
+q 3 Bu satırda gereksiz tahsisi ne yapar? || What allocates needlessly in this line?
+| if (items.Where(i => i.Active).ToList().Count > 0)
+- Active property'sinin okunması || Reading the Active property
+* Sadece saymak için liste oluşturulması || Building a list just to count it
+- if içinde > operatörünün kullanılması || Using the > operator in the if
+why: items.Any(i => i.Active) liste kurmaz ve ilk uyanda durur. || items.Any(i => i.Active) builds no list and stops at the first match.
+
+q 3 Span<T> neden class alanı olarak tutulamaz? || Why can't a Span<T> be kept as a field of a class?
+- Sadece okunabilir olduğu için || Because it's read-only
+* Sadece stack'te yaşayan bir ref struct olduğu için || Because it's a ref struct that lives only on the stack
+- Yalnızca string ile çalıştığı için || Because it works only with strings
+why: Span, stack'teki belleğe de bakabilir; ondan uzun yaşaması yasaktır. Saklamak için Memory<T> var. || A Span may look at stack memory, so it mustn't outlive it. Memory<T> is there for keeping.
+
+q 4 Belleği artan bir API'de tahsisi azaltmaya nereden başlarsın? || Where do you start reducing allocations in an API whose memory use is high?
+- Bütün class'ları struct'a çeviririm || I turn every class into a struct
+* En çok tahsis yapan yolu profiler ile bulurum || I find the path that allocates most with a profiler
+- Her isteğin sonunda GC.Collect çağırırım || I call GC.Collect at the end of each request
+why: Tahsisin çoğu genelde birkaç sıcak yoldan gelir. GC.Collect ise pahalı toplamaları zorlar. || Most allocations usually come from a few hot paths. GC.Collect only forces expensive collections.
+
+i 2 Döngü içinde string birleştirmek neden yavaşlayabilir? || Why can joining strings in a loop get slow?
++ Her birleştirme yeni bir string oluşturur || Each join makes a new string
++ Metin büyüdükçe kopyalama artar || The copying grows with the text
++ StringBuilder ya da string.Join önerir || Suggests StringBuilder or string.Join
+
+i 3 Büyük dosya yüklenen bir endpoint'te bellek kullanımını nasıl düşük tutarsın? || How do you keep memory use low in an endpoint that takes large uploads?
++ Dosyayı belleğe almadan stream eder || Streams the file instead of loading it
++ Boyut sınırı koyar || Sets a size limit
++ Tamponları yeniden kullanmayı ya da doğrudan depoya yazmayı sayar || Mentions reusing buffers or writing straight to storage
+
+# pdf 50
+i 4 Sunucuda boş bellek varken bile fazla tahsis gecikmeyi nasıl artırır, nasıl teşhis edersin? || How does heavy allocation raise latency even with free memory, and how do you diagnose it?
++ Sık GC, CPU kullanır ve thread'leri duraklatır || Frequent GCs use CPU and pause threads
++ Büyük nesneler LOH ve Gen 2 toplamalarını artırır || Large objects bring more LOH and Gen 2 collections
++ GC sayaçları ve allocation profili ile sıcak yolu bulur || Finds the hot path with GC counters and an allocation profile
+
+@topic concurrency-throughput | Eşzamanlılık ve verim | Concurrency and throughput
+doc: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices
+doc: https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation
+match: Task.WhenAll, Parallel.ForEachAsync, SemaphoreSlim, .Result, .Wait(), GetAwaiter().GetResult(), Task.Run, SaveChangesAsync
+
+q 1 Throughput (verim) neyi ölçer? || What does throughput measure?
+- Tek bir isteğin süresini || How long one request takes
+* Birim zamanda biten iş sayısını || How much work finishes per unit of time
+- Sunucudaki boş bellek miktarını || The free memory on the server
+why: Tek isteğin süresi latency'dir. Biri iyileşirken diğeri kötüleşebilir. || The time of one request is latency. One can get better while the other gets worse.
+
+q 1 Veritabanı bağlantı havuzu (connection pool) ne sağlar? || What does a database connection pool do?
+* Açık bağlantıların yeniden kullanılmasını || It lets open connections be used again
+- Her sorguya yeni bir kullanıcı açılmasını || It makes a new user for each query
+- Sorgu sonuçlarının cache'te tutulmasını || It keeps query results in a cache
+why: Bağlantı açmak pahalıdır. Havuz bağlantıları tutar ve sıradaki sorguya verir. || Opening a connection is expensive. The pool keeps them and hands them to the next query.
+
+q 2 1.000 sorguyu Task.WhenAll ile aynı anda başlatmak neden yavaşlatabilir? || Why can starting 1,000 queries at once with Task.WhenAll slow things down?
+- await sorguları sırayla, tek thread üzerinde çalıştırdığı için || Because await runs the queries one by one on a single thread
+* Hepsi sınırlı sayıda bağlantı ve kaynak için yarıştığı için || Because they all compete for limited connections and resources
+- Task nesneleri diske yazıldığı için || Because Task objects are written to disk
+why: async, thread'i serbest bırakır ama veritabanının kapasitesini artırmaz. Kuyruk uzar, zaman aşımı başlar. || async frees the thread but doesn't add database capacity. The queue grows and timeouts begin.
+
+q 2 Aynı anda en çok 10 kaydı işlemek için hangisi uygundur? || Which one processes at most 10 records at a time?
+- foreach içinde Task.Run || Task.Run inside a foreach
+* MaxDegreeOfParallelism = 10 ile Parallel.ForEachAsync || Parallel.ForEachAsync with MaxDegreeOfParallelism = 10
+- Bütün kayıtları tek seferde başlatan Task.WhenAll || A Task.WhenAll that starts all the records at once
+why: Diğer ikisi sınır koymaz, bütün işi hemen başlatır. || The other two set no limit and start all the work at once.
+
+q 3 Thread pool starvation belirtisi hangisidir? || Which one is a sign of thread pool starvation?
+- CPU %100'de, kuyruk boş || CPU at 100% with an empty queue
+* CPU düşük, kuyruk uzuyor, thread sayısı yavaşça artıyor || Low CPU, a growing queue, a thread count that climbs slowly
+- Bellek dolu, GC sürekli çalışıyor, istek sayısı azalıyor || Full memory, the GC always running, fewer requests
+why: Thread'ler .Result gibi çağrılarda boşa bekler. Havuz yeni thread'i yavaş eklediği için istekler birikir. || Threads sit waiting in calls such as .Result. The pool adds new ones slowly, so requests pile up.
+
+q 3 Aynı DbContext ile bu kod neden hata verir? || Why does this code fail with one DbContext?
+| var a = db.Users.ToListAsync();
+| var b = db.Orders.ToListAsync();
+| await Task.WhenAll(a, b);
+- ToListAsync aynı istekte bir kez çağrılabilir || ToListAsync can be called once per request
+* DbContext aynı anda tek işlemi destekler || A DbContext supports one operation at a time
+- Task.WhenAll farklı tipleri kabul etmez || Task.WhenAll doesn't take different types
+why: Sırayla await et ya da IDbContextFactory ile her işe ayrı context oluştur. || Await them in turn, or give each its own context with IDbContextFactory.
+
+q 3 Kayıtları tek tek yerine 100'lü gruplarla kaydetmek neden hızlıdır? || Why is saving records in groups of 100 faster than one by one?
+- Veritabanı kısıtları kapandığı için || Because the database's constraints are off
+* Daha az gidiş geliş ve commit olduğu için || Because there are fewer round trips and commits
+- Kayıtlar sıkıştırıldığı için || Because the records are compressed
+why: Her commit diske yazmayı bekler. Bedeli: gruptaki tek hata bütün grubu geri alabilir. || Each commit waits for the disk. The price: one failure can roll back the whole group.
+
+q 4 Bağlantı havuzu 100, her istek bağlantıyı 50 ms tutuyor. Teorik üst sınır nedir? || The pool has 100 connections and each request holds one for 50 ms. What is the theoretical ceiling?
+- Saniyede 500 istek || 500 requests a second
+* Saniyede 2.000 istek || 2,000 requests a second
+- Saniyede 5.000 istek || 5,000 requests a second
+why: Bir bağlantı saniyede 1000 / 50 = 20 istek taşır, 100 bağlantı 2.000 eder. Tutma süresini kısaltmak sınırı yükseltir. || One connection carries 1000 / 50 = 20 requests a second, so 100 carry 2,000. Holding them for less time raises the ceiling.
+
+i 2 Latency ve throughput arasındaki farkı bir örnekle anlat. || Explain the difference between latency and throughput with an example.
++ Latency: tek isteğin süresi || Latency: the time of one request
++ Throughput: birim zamanda biten istek || Throughput: requests finished per unit of time
++ İkisini ayıran bir örnek || An example that tells them apart
+
+# pdf 55
+i 3 Yük altındaki bir ASP.NET Core uygulamasında Task.Result neyi bozar? || What does Task.Result break in an ASP.NET Core app under load?
++ Thread, sonuç gelene kadar boşa bekler || The thread waits idle until the result comes
++ Havuz tükenir, alakasız istekler de yavaşlar || The pool runs out and unrelated requests slow down too
++ Çözüm: baştan sona await || The fix: await all the way
+
+# pdf 48
+i 4 Bütün çağrılar async olduğu halde çok sayıda eşzamanlı veritabanı işlemi verimi neden düşürür? || Why can many concurrent database operations lower throughput even when every call is async?
++ Sınır thread değil; bağlantı havuzu, kilitler ve disktir || The limit isn't threads but the connection pool, locks and disk
++ Yarış arttıkça bekleme ve zaman aşımı artar || More competition means more waiting and timeouts
++ Eşzamanlılığı sınırlar, gruplar ve ölçerek ayarlar || Limits concurrency, batches, and tunes by measuring
+
+# pdf 61
+i 4 Her kaydı ayrı transaction'da yazan bir serviste toplu yazmaya geçmeden önce neyi tartarsın? || A service writes each record in its own transaction. What do you weigh before batching?
++ Kazanç: daha az gidiş geliş ve commit || Gain: fewer round trips and commits
++ Bedel: bir hata grubu etkiler, kilitler uzar, çökmede bekleyen kayıt kaybolabilir || Cost: a failure hits the group, locks last longer, waiting records can be lost in a crash
++ Grup boyutu ve süre sınırı, tekrar denemede çift kaydı önleme || A size and time limit per batch, and no duplicates on retry
+
+@topic background-work | Arka plan işleri | Background work
+doc: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services
+doc: https://learn.microsoft.com/en-us/dotnet/core/extensions/channels
+match: BackgroundService, IHostedService, Channel, Channel.CreateBounded, ExecuteAsync, stoppingToken, PeriodicTimer
+
+q 1 Kayıttan sonra gönderilen "hoş geldin" e-postası neden arka plana alınabilir? || Why can a welcome e-mail after sign-up go to the background?
+- E-posta arka planda ücretsiz olduğu için || Because e-mail is free in the background
+* Kullanıcının yanıt için onu beklemesi gerekmediği için || Because the user needn't wait for it to get a response
+- Controller'lar e-posta gönderemediği için || Because controllers can't send e-mail
+why: Yanıt hemen döner. E-posta birkaç saniye sonra gitse de kullanıcı fark etmez. || The response comes at once, and nobody minds if the e-mail goes a few seconds later.
+
+q 1 ASP.NET Core'da sürekli çalışan bir arka plan işi hangi class'tan türetilir? || Which class do you derive from for a background job that keeps running in ASP.NET Core?
+- ControllerBase || ControllerBase
+* BackgroundService || BackgroundService
+- DbContext || DbContext
+why: İşi ExecuteAsync içine yazar, AddHostedService ile kaydedersin. || You write the work in ExecuteAsync and register it with AddHostedService.
+
+q 2 İstek içinde Task.Run ile başlatılıp beklenmeyen bir işin riski nedir? || What is the risk of starting work with Task.Run in a request and not awaiting it?
+- Yanıt, iş bitene kadar istemciye gönderilmez || The response isn't sent until the work is done
+* Uygulama kapanırsa iş yarıda kalır, hatası görünmez || If the app stops, the work is cut off and its error goes unseen
+- Task.Run ASP.NET Core'da derlenmez || Task.Run doesn't compile in ASP.NET Core
+why: İsteğin scoped servisleri de iş bitmeden dispose edilebilir. Kuyruk ve BackgroundService kullan. || The request's scoped services may also be disposed before it ends. Use a queue and a BackgroundService.
+
+q 2 Backpressure nedir? || What is backpressure?
+- Sunucunun otomatik yeniden başlatılması || The server restarting by itself
+* Tüketici yetişemeyince üreticinin yavaşlatılması || Slowing the producer when the consumer can't keep up
+- Mesajların şifrelenerek gönderilmesi || Messages being sent encrypted
+why: Yoksa kuyruk sınırsız büyür; sonunda bellek biter ve gecikme saatlere çıkar. || Without it the queue grows without limit, until memory runs out and delays reach hours.
+
+q 3 Bu kanal dolunca WriteAsync ne yapar? || What does WriteAsync do when this channel is full?
+| var channel = Channel.CreateBounded<Job>(100);
+- Yeni işi sessizce atar || Drops the new job silently
+* Yer açılana kadar bekler || Waits until there is room
+- Kapasiteyi iki katına çıkarır || Doubles the capacity
+why: Varsayılan davranış Wait'tir. Atmak istersen BoundedChannelFullMode ile DropOldest gibi bir seçenek verirsin. || Wait is the default. To drop instead, give a BoundedChannelFullMode such as DropOldest.
+
+q 3 BackgroundService içinde DbContext nasıl kullanılmalı? || How should a BackgroundService use a DbContext?
+- Constructor'dan alıp bütün işlerde aynısını kullanarak || By taking it in the constructor and using it for every job
+* Her iş için IServiceScopeFactory ile scope açarak || By opening a scope for each job with IServiceScopeFactory
+- static bir alanda tutarak || By keeping it in a static field
+why: Hosted service singleton'dır, DbContext scoped'dur. Tek context hem eskir hem de şişer. || A hosted service is a singleton and a DbContext is scoped. A single context gets stale and bloated.
+
+q 3 Mutlaka yapılması gereken bir iş için bellekteki Channel neden yetmez? || Why isn't an in-memory Channel enough for work that must be done?
+* Process kapanınca bekleyen işler kaybolur || Waiting jobs are lost when the process stops
+- Channel aynı anda tek iş tutabilir || A Channel can hold only one job
+- Channel sadece string taşıyabilir || A Channel can carry only strings
+why: Kaybolmaması gereken iş, veritabanı tablosu ya da RabbitMQ gibi kalıcı bir kuyrukta durmalı. || Work that mustn't be lost belongs in something durable: a database table or a queue such as RabbitMQ.
+
+q 4 İstek başına 3 saniye CPU kullanan rapor üretimi için en sağlam tasarım hangisi? || Which design is soundest for a report that takes 3 seconds of CPU per request?
+- Controller'da Task.Run ile üretip beklemek || Making it with Task.Run in the controller and awaiting it
+* İşi kuyruğa alıp ayrı worker'da üretmek || Queuing it and making it in a separate worker
+- Aynı metodu async olarak işaretlemek || Marking the same method async
+why: Task.Run aynı sunucunun CPU'sunu kullanır. Ayrı worker API'yi korur ve kendi başına ölçeklenir. || Task.Run uses the same server's CPU. A separate worker protects the API and scales by itself.
+
+i 2 Hangi işleri istek içinde değil arka planda yaparsın? Örnek ver. || Which work would you do in the background and not in the request? Give examples.
++ Kullanıcının sonucunu beklemediği işler || Work whose result the user doesn't wait for
++ E-posta, rapor, görsel işleme gibi örnekler || Examples such as e-mail, reports, image processing
++ Hata olursa yeniden denemeyi düşünür || Thinks about retrying when it fails
+
+# pdf 58
+i 3 CPU'yu yoran bir işin istek içinde mi, ayrı bir worker'da mı çalışacağına nasıl karar verirsin? || How do you decide whether CPU-heavy work runs in the request or in a separate worker?
++ Süreye ve yanıtın sonuca ihtiyacı olup olmadığına bakar || Goes by how long it takes and whether the response needs it
++ CPU işi diğer isteklerin thread ve CPU'sunu alır || CPU work takes threads and CPU from other requests
++ Worker'ın ek yükünü sayar: kuyruk, durum takibi, yeniden deneme || Names the worker's costs: a queue, tracking status, retries
+
+# pdf 53
+i 4 Worker'a işleyebileceğinden hızlı iş geliyor. Ne yaparsın? || Work reaches a worker faster than it can handle. What do you do?
++ Sınırlı kuyruk ve backpressure: beklet, reddet (429) ya da at || A bounded queue with backpressure: wait, refuse (429) or drop
++ Kuyruk uzunluğunu ve en eski işin yaşını izler || Watches the queue's length and the age of its oldest job
++ Worker sayısını ya da grup boyutunu artırırken alttaki sistemi hesaba katar || Minds the system below when adding workers or growing batches

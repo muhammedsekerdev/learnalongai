@@ -1,0 +1,283 @@
+@topic unit-tests | Birim testleri | Unit tests
+doc: dotnet/core/testing/unit-testing-best-practices
+match: [Fact], [Theory], [Test], [TestMethod], [InlineData, Assert., Xunit, NUnit, MSTest
+
+q 1 Birim testi neyi sınar? || What does a unit test check?
+- Bütün uygulamayı tarayıcıdan || The whole application from a browser
+* Küçük bir kod parçasını tek başına || A small piece of code on its own
+- Sunucunun ne kadar yük taşıdığını || How much load the server takes
+why: Örneğin indirim hesaplayan tek bir metodu, veritabanı olmadan sınarsın. || For example, a single method that works out a discount, with no database.
+
+q 1 Arrange, Act, Assert ne demektir? || What do Arrange, Act, Assert mean?
+* Hazırla, çalıştır, sonucu kontrol et || Set up, run, check the result
+- Kodu yaz, derle, sunucuya yayınla || Write the code, compile, publish it
+- Çalıştır, düzelt, tekrar çalıştır || Run, fix, run again
+why: Testi üç bölüme ayırmak, neyin sınandığını bir bakışta gösterir. || Three parts show at a glance what is being tested.
+
+q 1 Hangi test adı daha faydalıdır? || Which test name is more useful?
+- Test_Number_One_Works || Test_Number_One_Works
+- DiscountTest || DiscountTest
+* Total_EmptyCart_ReturnsZero || Total_EmptyCart_ReturnsZero
+why: Metot, durum ve beklenen sonuç adda olursa test kırılınca neyin bozulduğu hemen anlaşılır. || With the method, the case and the expected result in the name, a failing test says at once what broke.
+
+q 2 Aynı testi farklı girdilerle çalıştırmak için xUnit'te ne kullanılır? || What does xUnit use to run one test with different inputs?
+- [Fact] ve for döngüsü || [Fact] with a for loop
+* [Theory] ve [InlineData] || [Theory] with [InlineData]
+- [Repeat] ve [Random] || [Repeat] with [Random]
+why: Her girdi ayrı test olarak raporlanır. Döngüde ise ilk hata diğerlerini gizler. || Each input is reported as its own test. In a loop the first failure hides the rest.
+
+q 2 Testler neden birbirinden bağımsız olmalı? || Why should tests not depend on each other?
+* Sıra değişince ya da tek çalışınca sonuç bozulmasın diye || So the result holds in any order, or when run alone
+- Derleyici birbirine bağlı testlere hata verdiği için || Because the compiler refuses tests that are linked
+- Her test ayrı bir projede durduğu için || Because each test sits in its own project
+why: Ortak static durum ya da önceki testin verisi, bazen kırılan testlerin sık görülen nedenidir. || Shared static state or data left by another test is a common reason for tests that fail now and then.
+
+q 3 Bu testin sorunu nedir? || What is wrong with this test?
+| [Fact]
+| public void Total_AddsTax()
+| {
+|     var price = 100m;
+|     Assert.Equal(price * 1 + price * TaxRate.Value, Cart.Total(price));
+| }
+- Assert.Equal decimal kabul etmez || Assert.Equal doesn't take a decimal
+- Test async olmalıdır || The test has to be async
+* Beklenen değeri aynı formülle hesaplar || It works out the expected value with the same formula
+why: Formül yanlışsa test de aynı yanlışı yapar. Elle hesaplanmış sabit bir değer yaz: 120m gibi. || If the formula is wrong the test is wrong in the same way. Write a value worked out by hand, such as 120m.
+
+q 3 Kod kapsamı (coverage) %100 olan bir proje için hangisi doğru? || Which is true of a project with 100% code coverage?
+- İçinde hata kalmamıştır || It has no bugs left
+* Her satır çalışmıştır, doğru olduğu kesin değildir || Every line ran, which doesn't mean it's right
+- Artık başka hiçbir test yazmaya gerek yoktur || It no longer needs any other kind of test
+why: Hiç Assert yazmadan da %100'e ulaşabilirsin. Kapsam, test edilmemiş yeri bulmak için iyidir. || You can reach 100% without a single Assert. Coverage is good for finding what isn't tested.
+
+q 4 Davranışı değiştirmeyen bir refactor sonrası 40 test kırıldı. Bu en çok neyi gösterir? || After a refactor that didn't change behaviour, 40 tests broke. What does that mostly show?
+* Testlerin iç ayrıntılara bağlı olduğunu || The tests depend on internal details
+- Refactor'ün kesin hatalı olduğunu || The refactor is certainly wrong
+- Test sayısının az kaldığını || There are too few tests
+why: Testler sonucu sınamalı, sonuca hangi iç çağrılarla ulaşıldığını değil. || Tests should check the outcome, not the internal calls that lead to it.
+
+i 2 İyi bir birim testinin özellikleri nelerdir? || What makes a good unit test?
++ Hızlıdır, dış sisteme ihtiyaç duymaz || It's fast and needs no outside system
++ Her çalıştığında aynı sonucu verir || It gives the same result every time
++ Tek bir davranışı sınar ve adı bunu anlatır || It checks one behaviour, and its name says which
+
+i 3 Private bir metodu nasıl test edersin? || How do you test a private method?
++ Onu kullanan public metot üzerinden || Through the public method that uses it
++ Reflection ile çağırmanın testi kırılgan yaptığını söyler || Says calling it by reflection makes the test fragile
++ Çok karmaşıksa ayrı bir sınıfa almayı önerir || Suggests a class of its own when it's complex
+
+i 4 Testi olmayan eski bir projeye nereden başlayarak test eklersin? || Where do you start adding tests to an old project that has none?
++ En riskli ve en sık değişen yerden || With what is riskiest and changes most
++ Önce şu anki davranışı sabitleyen testler yazar || First writes tests that pin down the current behaviour
++ Her hata düzeltmesine bir test ekler, yüzde hedefi peşinde koşmaz || Adds a test with each bug fix and doesn't chase a percentage
+
+@topic mocking | Mock ve stub | Mocks and stubs
+doc: dotnet/core/testing/unit-testing-best-practices
+doc: ef/core/testing/choosing-a-testing-strategy
+match: Mock<, Substitute.For, Moq, NSubstitute, FakeItEasy, .Setup(, .Verify(, Returns, Received
+
+q 1 Testte neden sahte nesne kullanılır? || Why use a fake object in a test?
+- Test kodu daha uzun görünsün diye || To make the test code look longer
+- Gerçek servisi daha hızlı çalıştırmak için || To make the real service run faster
+* E-posta gibi dış sistemlere gitmemek için || To avoid reaching outside systems such as e-mail
+why: Test her çalıştığında müşteriye gerçekten e-posta gitmesini istemezsin. || You don't want customers to get a real e-mail each time the test runs.
+
+q 1 Bir sınıfın bağımlılığına sahte nesne verebilmek için en kolay yapı hangisi? || Which makes it easiest to give a class a fake dependency?
+* Constructor'da interface almak || Taking an interface in the constructor
+- Metot içinde new yazmak || Writing new inside a method
+- Static bir sınıfı çağırmak || Calling a static class
+why: Testte new OrderService(fakeSender) yazarsın, gerisi değişmez. || In the test you write new OrderService(fakeSender), and nothing else changes.
+
+q 2 Stub ile mock arasında yaygın kabul edilen fark nedir? || What is the usual difference between a stub and a mock?
+- Stub hızlı, mock yavaştır || A stub is fast, a mock is slow
+* Stub veri sağlar, mock çağrıyı doğrular || A stub supplies data, a mock checks a call
+- Stub sınıf, mock interface içindir || A stub is for classes, a mock for interfaces
+why: Terimler karışık kullanılır. Önemli olan, testin sonucu mu yoksa çağrıyı mı kontrol ettiğidir. || The terms get mixed. What matters is whether the test checks a result or a call.
+
+q 2 Bu NSubstitute satırı ne yapar? || What does this NSubstitute line do?
+| store.GetAsync(5).Returns(new Order { Id = 5 });
+* GetAsync(5) çağrılınca bu siparişi verdirir || Makes GetAsync(5) give this order
+- GetAsync'in 5 kez çağrıldığını doğrular || Checks that GetAsync was called 5 times
+- Siparişi gerçek veritabanına yeni kayıt olarak ekler || Adds the order to the real database as a new record
+why: store sahtedir; hangi çağrıya ne cevap vereceğini sen söylersin. || store is a fake, and you say what it answers to which call.
+
+q 2 Hangi durumda çağrının kendisini doğrulamak anlamlıdır? || When does it make sense to check the call itself?
+- Toplam fiyat hesaplanırken || When working out a total price
+- Liste sıralanırken || When sorting a list
+* Sipariş onay e-postası gönderilirken || When sending an order's confirmation e-mail
+why: E-postanın dönüş değeri yoktur, görünen etkisi çağrının kendisidir. Diğerlerinde sonucu kontrol et. || An e-mail returns nothing; the call is its visible effect. For the others, check the result.
+
+q 3 Bir testte 8 mock kuruluyor. En olası sorun nedir? || A test sets up 8 mocks. What is the likely problem?
+- Mock kütüphanesi eskimiştir || The mock library is out of date
+* Sınanan sınıf çok fazla iş yapıyordur || The class under test does too much
+- Testin adı yeterince uzun değildir || The test's name isn't long enough
+why: Zor yazılan test, tasarım hakkında bilgi verir. Sınıfı bölmeyi düşün. || A test that is hard to write tells you about the design. Think about splitting the class.
+
+q 3 DbContext'i mock'layıp LINQ sorgusunu test etmenin zayıf yanı nedir? || What is weak about mocking a DbContext to test a LINQ query?
+- DbContext sealed olduğu için derlenmez || It doesn't compile, as DbContext is sealed
+- Test her çalıştığında gerçek veritabanını siler || The test wipes the real database on every run
+* Sorgunun SQL'e çevrilip çevrilmediğini göstermez || It doesn't show if the query translates to SQL
+why: Bellekte çalışan sorgu gerçek veritabanında hata verebilir. Sorguyu gerçek veritabanına karşı sına. || A query that works in memory may fail on the real database. Test queries against the real one.
+
+q 4 Kendi yazmadığın bir ödeme SDK'sını doğrudan mock'lamak yerine ne önerilir? || What is advised over mocking a payment SDK you don't own?
+* Kendi interface'inle sarıp onu taklit etmek || Wrapping it in your own interface and faking that
+- SDK'nın bütün kaynak kodunu projeye kopyalamak || Copying all of the SDK's source into the project
+- Ödemeyi hiçbir şekilde test etmemek || Not testing payments in any way
+why: Mock, SDK'nın senin sandığın gibi davrandığını varsayar. İnce sarmalayıcıyı ayrıca sandbox'a karşı sınarsın. || A mock assumes the SDK behaves as you think. Test the thin wrapper separately against the sandbox.
+
+i 2 Mock nedir, ne zaman kullanırsın? || What is a mock, and when do you use one?
++ Gerçek bağımlılığın yerine geçen kontrollü nesnedir || It's a controlled object in place of the real dependency
++ Dış sistem, yavaş ya da belirsiz işlerde kullanılır || It's for outside systems and slow or unpredictable work
++ E-posta ya da ödeme gibi bir örnek || An example such as e-mail or payments
+
+i 3 Aşırı mock kullanımının zararları nelerdir? || What harm does too much mocking do?
++ Testler uygulamanın iç yapısına bağlanır || Tests become tied to the inner structure
++ Test geçer ama gerçek parçalar birlikte çalışmayabilir || Tests pass while the real parts may not work together
++ Basit nesneleri gerçek haliyle kullanmayı önerir || Suggests using simple objects as they are
+
+i 4 Neyi mock'lar, neyi gerçek kullanırsın? Sınırı nasıl çizersin? || What do you mock and what do you keep real? Where do you draw the line?
++ Kontrol etmediği dış sistemleri taklit eder || Fakes outside systems it doesn't control
++ Kendi iş mantığını ve değer nesnelerini gerçek kullanır || Keeps its own business logic and value objects real
++ Veritabanını integration testte gerçeğiyle sınar || Tests the database for real in integration tests
+
+@topic integration-tests | Integration testleri | Integration tests
+doc: aspnet/core/test/integration-tests
+doc: ef/core/testing/choosing-a-testing-strategy
+match: WebApplicationFactory, IClassFixture, ConfigureTestServices, CreateClient, Testcontainers, UseInMemoryDatabase, Microsoft.AspNetCore.Mvc.Testing
+
+q 1 Integration test birim testinden ne ile ayrılır? || How does an integration test differ from a unit test?
+* Parçaların birlikte çalıştığını sınar || It checks that parts work together
+- Sadece canlı ortamda çalıştırılır || It is run only in production
+- Assert içermez || It has no Assert
+why: Örneğin istek, controller, servis ve veritabanı birlikte denenir. || For example, a request, controller, service and database are tried together.
+
+q 1 Hangi test türü genelde daha yavaştır? || Which kind of test is usually slower?
+- Birim testi || Unit test
+* Integration test || Integration test
+- İkisi aynıdır || Both are the same
+why: Bu yüzden çok sayıda birim testi, daha az sayıda ama önemli yolları sınayan integration test yazılır. || That's why there are many unit tests and fewer integration tests, for the paths that matter.
+
+q 2 WebApplicationFactory<Program> ne sağlar? || What does WebApplicationFactory<Program> give you?
+- Yeni bir proje şablonu || A new project template
+- Uygulamayı her testte buluta yeniden yayınlar || It publishes the application to the cloud on each test
+* Uygulamayı test içinde bellekte çalıştırır || It runs the application in memory inside the test
+why: CreateClient() ile ona gerçek HTTP istekleri gibi istek atarsın; middleware ve routing de çalışır. || With CreateClient() you send it requests as over HTTP, and middleware and routing run too.
+
+q 2 Testte gerçek e-posta servisinin yerine sahtesini nereye koyarsın? || Where do you replace the real e-mail service with a fake in the test?
+* ConfigureTestServices içinde || In ConfigureTestServices
+- appsettings.json içinde || In appsettings.json
+- Controller'ın içinde || Inside the controller
+why: Uygulamanın kendi kayıtlarından sonra çalışır; son kayıt kazandığı için sahte servis kullanılır. || It runs after the application's own registrations, and as the last one wins, the fake is used.
+
+q 2 POST /orders için en değerli integration test hangisidir? || Which integration test of POST /orders is worth most?
+- Controller'ın adını kontrol etmek || Checking the controller's name
+* 201 dönüp siparişin kaydedildiğini görmek || Seeing a 201 and the order saved
+- Servis metodunun kaç kez çağrıldığını saymak || Counting how often the service method is called
+why: Kullanıcının göreceği sonucu uçtan uca sınar: durum kodu ve kalıcı veri. || It checks what the user would see from end to end: the status code and the stored data.
+
+q 3 Uygulama SQL Server kullanıyor, testler SQLite'a geçiyor. Hangi risk var? || The application uses SQL Server but the tests use SQLite. What is the risk?
+- SQLite testlerde çalışmaz || SQLite doesn't work in tests
+- Testler SQL Server'ı yavaşlatır || The tests slow SQL Server down
+* Aynı sorgu farklı sonuç verebilir || The same query may give another result
+why: Örneğin SQL Server varsayılan olarak büyük/küçük harfe bakmadan karşılaştırır, SQLite ise bakar. || For example, SQL Server ignores case in comparisons by default and SQLite doesn't.
+
+q 3 Integration testlerin birbirinin verisini bozmasını ne önler? || What keeps integration tests from spoiling each other's data?
+* Her testin kendi verisini hazırlaması ve temizlemesi || Each test preparing and cleaning up its own data
+- Testleri alfabetik sırayla çalıştırmak || Running the tests in alphabetical order
+- Testleri her seferinde Release modunda derlemek || Building the tests in Release mode every time
+why: Transaction'ı geri almak, veritabanını sıfırlamak ya da benzersiz veri kullanmak yaygın yollardır. || Rolling back a transaction, resetting the database or using unique data are common ways.
+
+q 4 Testcontainers kullanmanın asıl kazancı nedir? || What is the main gain of using Testcontainers?
+- Testler hiçbir veritabanı olmadan çalışır || Tests run without any database at all
+* Testler gerçek veritabanı motoruna karşı çalışır || Tests run against the real database engine
+- Birim testlerine ihtiyaç kalmaz || Unit tests are no longer needed
+why: Her çalıştırmada Docker'da temiz bir SQL Server ya da PostgreSQL açılır; CI'da da aynısı olur. || Each run starts a clean SQL Server or PostgreSQL in Docker, and CI does the same.
+
+i 2 Birim testi ile integration test arasındaki fark nedir? || What is the difference between a unit test and an integration test?
++ Birim testi tek parçayı, bağımlılıklar olmadan sınar || A unit test checks one part without its dependencies
++ Integration test parçaları birlikte sınar || An integration test checks parts together
++ Hız ve güven farkını söyler || Mentions the difference in speed and confidence
+
+i 3 Bir ASP.NET Core API'sinin endpoint'ini uçtan uca nasıl test edersin? || How do you test an ASP.NET Core API's endpoint end to end?
++ WebApplicationFactory ile uygulamayı bellekte açar || Starts the application in memory with WebApplicationFactory
++ HttpClient ile istek atıp durum kodunu ve gövdeyi kontrol eder || Sends a request with HttpClient and checks the status and body
++ Dış servisleri sahte, veritabanını gerçeğe yakın tutar || Fakes outside services and keeps the database close to the real one
+
+i 4 Integration testler CI'da 40 dakika sürüyor ve bazen boşuna kırılıyor. Ne yaparsın? || Integration tests take 40 minutes in CI and sometimes fail for nothing. What do you do?
++ Ortak veri, zaman ve sıra bağımlılığını bulup giderir || Finds and removes shared data, timing and order dependence
++ Uygulamayı ve container'ı testler arasında paylaşır, paralel çalıştırır || Shares the application and container between tests and runs in parallel
++ Tekrarlanan kontrolleri birim testine indirir, kırılganları izler || Moves repeated checks to unit tests and tracks the flaky ones
+
+@topic testable-design | Test edilebilir tasarım | Testable design
+doc: dotnet/core/testing/unit-testing-best-practices
+doc: dotnet/standard/datetime/timeprovider-overview
+match: TimeProvider, DateTime.Now, DateTime.UtcNow, FakeTimeProvider, Guid.NewGuid, static, Random
+
+q 1 Hangi metodu test etmek daha kolaydır? || Which method is easier to test?
+- Dosya okuyup sonucu ekrana yazan || One that reads a file and prints it
+* Parametre alıp sonuç döndüren || One that takes parameters and returns a result
+- Static değişkeni değiştiren || One that changes a static variable
+why: Aynı girdi hep aynı çıktıyı verirse hazırlık gerekmez; girdiyi ver, sonuca bak. || When the same input always gives the same output there's nothing to set up: pass it in and look at the result.
+
+q 1 Bu metodu test etmeyi zorlaştıran nedir? || What makes this method hard to test?
+| public bool IsWeekend() =>
+|     DateTime.Now.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+* Sonuç testin çalıştığı güne bağlı || The result depends on the day the test runs
+- bool döndürmesi || That it returns a bool
+- Metodun çok kısa yazılmış olması || That the method is written very short
+why: Test hafta içi geçer, hafta sonu kırılır. Zamanı dışarıdan almalısın. || The test passes on weekdays and fails at the weekend. Time should come from outside.
+
+q 2 .NET'te zamanı test edilebilir yapmanın hazır yolu nedir? || What is the built-in way to make time testable in .NET?
+- DateTime.Now yerine DateTime.Today || DateTime.Today, not DateTime.Now
+- Thread.Sleep ile beklemek || Waiting with Thread.Sleep
+* TimeProvider enjekte etmek || Injecting a TimeProvider
+why: Uygulamada TimeProvider.System, testte istediğin saati veren FakeTimeProvider kullanırsın. || The application uses TimeProvider.System, the test a FakeTimeProvider set to the time you want.
+
+q 2 Bu sınıfı birim testinde sınamak neden zordur? || Why is this class hard to unit test?
+| public class OrderService
+| {
+|     private readonly SmtpClient _smtp = new("mail.firma.com");
+| }
+- SmtpClient alanı private olduğu için || Because the SmtpClient field is private
+* Bağımlılığını kendisi oluşturduğu için || Because it creates its own dependency
+- Sınıfın constructor'ı olmadığı için || Because the class has no constructor
+why: Test gerçek sunucuya bağlanmaya çalışır. IEmailSender'ı constructor'dan alırsan sahtesini verebilirsin. || The test would try to reach the real server. Take an IEmailSender in the constructor and you can pass a fake.
+
+q 2 İndirim hesabı, veritabanından okuma ve e-posta tek metotta. Test için ilk adım ne olur? || Working out a discount, reading the database and e-mailing are in one method. What is the first step for testing?
+* İndirim hesabını ayrı bir metoda almak || Moving the discount into its own method
+- Metodun her satırına yorum eklemek || Adding a comment to each line of the method
+- Metodu static yapmak || Making the method static
+why: Saf hesap ayrılınca onlarca durumu veritabanı ve e-posta olmadan sınarsın. || With the pure calculation apart, you test dozens of cases with no database or e-mail.
+
+q 3 "Functional core, imperative shell" ne önerir? || What does "functional core, imperative shell" advise?
+- Bütün kodu F# ile yazmayı || Writing all the code in F#
+- Kullanıcı arayüzünü tamamen komut satırına taşımayı || Moving the whole user interface to the command line
+* Kararları saf kodda, yan etkileri dış kabukta tutmayı || Keeping decisions in pure code and side effects in an outer shell
+why: Kurallar kolay birim testlenir, ince kabuk birkaç integration test ile sınanır. || The rules are easy to unit test, and the thin shell takes a few integration tests.
+
+q 3 Bir testi geçirmek için public yaptığın yardımcı metot hakkında hangisi doğru? || Which is true of a helper method you made public just for a test?
+- Her zaman doğru yaklaşımdır || It's always the right approach
+* Dışarıya gereksiz bir söz vermiş olursun || You make the outside a promise it doesn't need
+- Metodun daha hızlı çalışmasını sağlarsın || You make the method run faster
+why: Başka kod onu kullanmaya başlar ve artık değiştiremezsin. Public davranış üzerinden sına ya da ayrı sınıfa al. || Other code starts using it and you can't change it any more. Test through public behaviour or move it to its own class.
+
+q 4 Kodda new Random() ile seçilen bir kazanan var. Testi nasıl kesin sonuçlu yaparsın? || The code picks a winner with new Random(). How do you give the test a certain result?
+* Rastgele üreteci dışarıdan alıp testte sabitlersin || Take the generator from outside and fix it in the test
+- Testi doğru sonuç çıkana kadar yinelersin || Repeat the test until the right result comes
+- Sonucu kontrol etmeyi bırakırsın || Stop checking the result
+why: Zaman, rastgelelik ve Guid aynı türden gizli girdilerdir. Onları açık bağımlılık yap. || Time, randomness and Guids are hidden inputs of the same kind. Make them explicit dependencies.
+
+i 2 Kodunu test etmeyi zorlaştıran şeylere örnek ver. || Give examples of what makes your code hard to test.
++ Metot içinde new ile oluşturulan bağımlılıklar || Dependencies created with new inside a method
++ DateTime.Now ve rastgelelik gibi gizli girdiler || Hidden inputs such as DateTime.Now and randomness
++ Static ve paylaşılan durum || Static and shared state
+
+i 3 30 gün sonra biten bir aboneliği beklemeden nasıl test edersin? || How do you test a subscription that ends after 30 days without waiting?
++ Zamanı TimeProvider ile dışarıdan alır || Takes time from outside with a TimeProvider
++ Testte sahte saati 30 gün ileri alır || Moves the fake clock 30 days ahead in the test
++ Sınır anlarını da dener (29. gün, tam 30. gün) || Also tries the edges (day 29, exactly day 30)
+
+i 4 Test edilebilirlik için tasarımı değiştirmek ne zaman fazla ileri gider? || When does changing the design for testability go too far?
++ Her sınıfa tek uygulamalı interface eklendiğinde || When every class gets an interface with one implementation
++ Kod okunamaz hale gelip akış parçalandığında || When the flow is broken up until the code is hard to read
++ Bazı kodu integration testle sınamanın daha ucuz olduğunu söyler || Says some code is cheaper to cover with an integration test

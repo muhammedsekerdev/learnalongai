@@ -1,0 +1,97 @@
+{
+  "id": "dotnet",
+  "version": "0.1.0",
+  "title": {
+    "tr": ".NET",
+    "en": ".NET"
+  },
+  "target": "C# 14 / .NET 10 (LTS)",
+  "checked": "2026-12-30",
+  "docs": "https://learn.microsoft.com/en-us/",
+  "files": [
+    "cs",
+    "csx",
+    "razor",
+    "cshtml",
+    "csproj",
+    "json"
+  ],
+  "branches": [
+    {
+      "id": "csharp-basics",
+      "tr": "C# temelleri",
+      "en": "C# basics",
+      "needs": []
+    },
+    {
+      "id": "oop",
+      "tr": "OOP",
+      "en": "OOP",
+      "needs": [
+        "csharp-basics"
+      ]
+    },
+    {
+      "id": "advanced-csharp",
+      "tr": "İleri C#",
+      "en": "Advanced C#",
+      "needs": [
+        "oop"
+      ]
+    },
+    {
+      "id": "aspnet-core",
+      "tr": "ASP.NET Core",
+      "en": "ASP.NET Core",
+      "needs": [
+        "csharp-basics"
+      ]
+    },
+    {
+      "id": "dependency-injection",
+      "tr": "Dependency Injection",
+      "en": "Dependency Injection",
+      "needs": [
+        "oop",
+        "aspnet-core"
+      ]
+    },
+    {
+      "id": "ef-core",
+      "tr": "EF Core",
+      "en": "EF Core",
+      "needs": [
+        "advanced-csharp"
+      ]
+    },
+    {
+      "id": "security",
+      "tr": "Güvenlik",
+      "en": "Security",
+      "needs": [
+        "aspnet-core"
+      ]
+    },
+    {
+      "id": "testing",
+      "tr": "Test",
+      "en": "Testing",
+      "needs": [
+        "dependency-injection"
+      ]
+    },
+    {
+      "id": "performance",
+      "tr": "Performans ve ölçekleme",
+      "en": "Performance and scaling",
+      "needs": [
+        "aspnet-core",
+        "ef-core"
+      ]
+    }
+  ],
+  "uses": [
+    "backend-common",
+    "mysql"
+  ]
+}

@@ -1,0 +1,358 @@
+@topic di-lifetimes | Servis ömürleri | Service lifetimes
+doc: dotnet/core/extensions/dependency-injection/service-lifetimes
+doc: aspnet/core/fundamentals/dependency-injection
+match: AddTransient, AddScoped, AddSingleton, AddDbContext, CreateScope, IServiceScopeFactory, ServiceLifetime
+
+q 1 AddSingleton ile kaydedilen servisten kaç tane oluşturulur? || How many instances are made of a service registered with AddSingleton?
+- Her HTTP isteği için bir tane || One for each HTTP request
+- Her istendiğinde yeni bir tane || A new one each time it's asked for
+* Uygulama boyunca tek bir tane || A single one for the whole application
+why: Singleton uygulama kapanana kadar yaşar ve bütün istekler aynı nesneyi paylaşır. || A singleton lives until the application stops, and all requests share it.
+
+q 1 ASP.NET Core'da scoped bir servis ne kadar yaşar? || How long does a scoped service live in ASP.NET Core?
+* Bir HTTP isteği boyunca || For one HTTP request
+- Kullanıcı çıkış yapana kadar || Until the user signs out
+- Uygulama kapanana kadar || Until the application stops
+why: ASP.NET Core her istek için bir scope açar, istek bitince kapatır. || ASP.NET Core opens a scope for each request and closes it when the request ends.
+
+q 1 Her istendiğinde yeni nesne veren ömür hangisidir? || Which lifetime gives a new instance each time?
+- Scoped || Scoped
+* Transient || Transient
+- Singleton || Singleton
+why: AddTransient hafif ve durum tutmayan servisler için uygundur. || AddTransient suits light services that hold no state.
+
+q 2 Clock scoped kayıtlı. Aynı istekte iki farklı servis Clock istiyor. Ne alırlar? || Clock is registered as scoped. Two services in the same request ask for it. What do they get?
+- İki ayrı Clock nesnesi || Two separate Clock objects
+* Aynı Clock nesnesi || The same Clock object
+- İkincisi hata alır || The second one gets an error
+why: Bir scope içinde scoped servis bir kez oluşturulur ve paylaşılır. || Within a scope a scoped service is created once and shared.
+
+q 2 AddDbContext, DbContext'i varsayılan olarak hangi ömürle kaydeder? || Which lifetime does AddDbContext use by default?
+* Scoped || Scoped
+- Singleton || Singleton
+- Transient || Transient
+why: Bir istekteki bütün servisler aynı DbContext'i, dolayısıyla aynı değişiklik takibini paylaşır. || All services in a request share one DbContext, and so one change tracker.
+
+q 3 Aynı interface iki kez kaydedildi. Constructor'da IMailer isteyen ne alır? || The same interface is registered twice. What does a constructor asking for IMailer get?
+| services.AddSingleton<IMailer, SmtpMailer>();
+| services.AddSingleton<IMailer, CloudMailer>();
+- İlk kayıt olan SmtpMailer'ı || SmtpMailer, the first one
+- Çift kayıt hatası alır || A duplicate registration error
+* Son kayıt olan CloudMailer'ı || CloudMailer, the last one
+why: Tek servis istenince son kayıt kazanır. IEnumerable<IMailer> istersen ikisi de gelir. || When one is asked for, the last registration wins. Ask for IEnumerable<IMailer> and you get both.
+
+q 3 Container'ın scope içinde oluşturduğu IDisposable bir transient servisi kim, ne zaman Dispose eder? || Who disposes an IDisposable transient that the container made in a scope, and when?
+- Onu kullanan sınıf, işi bitince || The class using it, when it's done
+* Container, scope kapanınca || The container, when the scope closes
+- Garbage collector, nesne ölünce || The garbage collector, when it dies
+why: Container kendi oluşturduğunu kendisi bırakır. Enjekte edilen servisi sen Dispose etme. || The container releases what it made. Don't dispose a service that was injected into you.
+
+q 4 Bu kayıttaki client uygulama kapanınca Dispose edilir mi? || Is the client in this registration disposed when the application stops?
+| services.AddSingleton(new CloudClient());
+- Evet, bütün singleton'lar edilir || Yes, every singleton is
+* Hayır, nesneyi container oluşturmadı || No, the container didn't create it
+- Sadece Development ortamında || Only in Development
+why: Hazır nesne verirsen sorumluluk sende kalır. AddSingleton(_ => new CloudClient()) yazarsan container oluşturur ve bırakır. || Hand in a ready object and it stays yours to release. With AddSingleton(_ => new CloudClient()) the container creates and releases it.
+
+i 2 Transient, scoped ve singleton arasındaki farkı birer örnekle anlat. || Explain transient, scoped and singleton with an example of each.
++ Transient: her istendiğinde yeni nesne || Transient: a new instance each time
++ Scoped: istek başına bir nesne, örneğin DbContext || Scoped: one per request, such as a DbContext
++ Singleton: uygulama boyunca tek nesne, örneğin bir cache || Singleton: one for the application, such as a cache
+
+i 3 DbContext'i neden singleton yapmazsın? || Why wouldn't you make a DbContext a singleton?
++ DbContext thread güvenli değildir, istekler aynı anda kullanır || A DbContext isn't thread-safe, and requests would use it at once
++ Takip edilen entity'ler birikir, bellek büyür || Tracked entities pile up and memory grows
++ İstekler birbirinin eski ya da yarım verisini görür || Requests see each other's stale or unfinished data
+
+i 4 Bir singleton arka plan servisinde veritabanına erişmen gerekiyor. Ömürleri nasıl kurarsın? || A singleton background service needs the database. How do you arrange the lifetimes?
++ IServiceScopeFactory ile her iş için ayrı scope açar || Opens a scope per unit of work with IServiceScopeFactory
++ DbContext'i o scope'tan alır ve scope'u iş bitince kapatır || Takes the DbContext from that scope and closes it when the work ends
++ Alternatif olarak IDbContextFactory'yi bilir || Knows IDbContextFactory as another way
+
+@topic constructor-injection | Constructor injection | Constructor injection
+doc: dotnet/core/extensions/dependency-injection
+doc: dotnet/architecture/modern-web-apps-azure/architectural-principles
+match: builder.Services, IServiceCollection, IServiceProvider, GetRequiredService, private readonly, ControllerBase, [FromServices]
+
+q 1 Dependency injection'da bir sınıf ihtiyaç duyduğu servisi nasıl alır? || How does a class get a service it needs with dependency injection?
+- Kendi içinde new ile oluşturur || It creates it with new
+* Dışarıdan, çoğunlukla constructor'dan || From outside, mostly the constructor
+- Static bir değişkenden okur || It reads it from a static variable
+why: Sınıf neye ihtiyacı olduğunu söyler, onu kimin nasıl oluşturduğunu bilmez. || The class says what it needs and doesn't know who made it or how.
+
+q 1 Servisler ASP.NET Core'da nereye kaydedilir? || Where are services registered in ASP.NET Core?
+* Program.cs'te builder.Services'e || In builder.Services, in Program.cs
+- appsettings.json dosyasına || In the appsettings.json file
+- Her controller'ın kendi içine || Inside each controller
+why: Örneğin builder.Services.AddScoped<IOrderService, OrderService>(); yazarsın. || For example: builder.Services.AddScoped<IOrderService, OrderService>();
+
+q 1 Bu controller'daki service nereden gelir? || Where does service come from in this controller?
+| public class OrdersController(IOrderService service) : ControllerBase
+- İstemcinin gönderdiği JSON'dan || From the JSON the client sent
+- Controller onu kendisi oluşturur || The controller creates it itself
+* DI container'ından || From the DI container
+why: İstek gelince framework controller'ı oluşturur ve parametreleri container'dan doldurur. || When a request comes the framework creates the controller and fills its parameters from the container.
+
+q 2 IOrderService'i kaydetmeyi unuttun ve controller onu constructor'da istiyor. Ne olur? || You forgot to register IOrderService and a controller asks for it. What happens?
+- service parametresi null gelir || The service parameter is null
+* O controller'a istek gelince hata çıkar || A request to that controller fails
+- Proje hiç derlenmez || The project doesn't compile
+why: Derleyici kayıtları bilmez. "Unable to resolve service for type..." hatasını görürsen önce kaydı kontrol et. || The compiler doesn't know registrations. When you see "Unable to resolve service for type...", check the registration first.
+
+q 2 Kayıtlı olmayan bir servis için GetService ile GetRequiredService farkı nedir? || How do GetService and GetRequiredService differ for a service that isn't registered?
+* İlki null döner, ikincisi hata fırlatır || The first returns null, the second throws
+- İlki hata fırlatır, ikincisi null döner || The first throws, the second returns null
+- İkisi de yeni bir nesne oluşturur || Both create a new instance
+why: Servis şartsa GetRequiredService kullan; hata, null'ın patladığı yerde değil eksik yerde çıkar. || When you must have it use GetRequiredService: the error comes at the gap, not where a null blows up.
+
+q 3 Bir sınıfın IServiceProvider alıp ihtiyacını GetRequiredService ile çekmesi neden önerilmez? || Why is it advised against for a class to take an IServiceProvider and pull what it needs?
+- Constructor'dan çok daha yavaştır || It's much slower than the constructor
+- Sadece singleton'larda çalışır || It works only in singletons
+* Gerçek bağımlılıklarını gizler || It hides what the class really depends on
+why: Buna service locator denir. Neye ihtiyaç olduğu imzadan anlaşılmaz, test yazmak da zorlaşır. || That's the service locator pattern. The signature no longer says what's needed, and testing gets harder.
+
+q 3 Bir constructor 11 servis alıyor. Bu çoğunlukla neyin işaretidir? || A constructor takes 11 services. What is that usually a sign of?
+- DI container'ının yanlış kurulduğunun || A DI container set up wrongly
+* Sınıfın çok fazla iş yaptığının || A class that does too many things
+- Servislerin singleton olması gerektiğinin || Services that should be singletons
+why: Çözüm parametreleri gizlemek değil, sınıfı sorumluluklarına göre bölmektir. || The answer isn't hiding the parameters but splitting the class by responsibility.
+
+q 4 A sınıfı B'yi, B de A'yı constructor'da istiyor. Container ne yapar? || Class A asks for B in its constructor and B asks for A. What does the container do?
+* Döngüsel bağımlılık hatası fırlatır || Throws a circular dependency error
+- Birine null vererek döngüyü kırar || Breaks the loop by passing one a null
+- İkisini de lazy olarak oluşturur || Creates both of them lazily
+why: "A circular dependency was detected" görürsün. Ortak işi üçüncü bir sınıfa almak çoğu zaman çözer. || You see "A circular dependency was detected". Moving the shared work to a third class usually solves it.
+
+# pdf 3
+i 2 Dependency injection, servisler arasındaki bağımlılıkları yönetmeye nasıl yardım eder? || How does dependency injection help manage what services depend on?
++ Sınıf bağımlılığını oluşturmaz, dışarıdan alır || A class receives what it needs instead of creating it
++ Oluşturma ve ömür tek yerde, container'da yönetilir || Creation and lifetime are managed in one place, the container
++ Interface sayesinde uygulama değişebilir, testte sahtesi verilir || Through an interface the implementation can change, or be faked in a test
+
+# pdf 4
+i 2 Bir controller'ın bir servisi DI ile alıp kullanmasını baştan sona örnekle anlat. || Walk through an example of a controller getting a service through DI and using it.
++ Interface ve sınıf Program.cs'te kaydedilir || The interface and class are registered in Program.cs
++ Controller interface'i constructor'da ister || The controller asks for the interface in its constructor
++ İstek gelince container nesneyi verir, action onu çağırır || On a request the container supplies it and the action calls it
+
+i 3 Service locator nedir, neden constructor injection tercih edilir? || What is a service locator, and why is constructor injection preferred?
++ Bağımlılığı kodun içinde container'dan çekmektir || It pulls dependencies from the container inside the code
++ Bağımlılıklar imzada görünmez, eksik kayıt geç fark edilir || Dependencies don't show in the signature, and a missing one is found late
++ Constructor'da test için sahtesini vermek kolaydır || With a constructor it's easy to pass a fake in a test
+
+i 4 Hangi sınıfları DI container'ına koymazsın? || Which classes would you not put in the DI container?
++ Entity, DTO ve değer nesnesi gibi veri taşıyanları || Those that carry data: entities, DTOs, value objects
++ Bağımlılığı ve değişen uygulaması olmayan saf hesapları || Pure calculations with no dependencies or alternatives
++ Gereksiz kaydın okumayı zorlaştırdığını belirtir || Says needless registrations make the code harder to follow
+
+@topic captive-dependency | Captive dependency | Captive dependencies
+doc: dotnet/core/extensions/dependency-injection/guidelines
+doc: dotnet/core/extensions/dependency-injection/service-lifetimes
+match: AddSingleton, AddScoped, ValidateScopes, ValidateOnBuild, IServiceScopeFactory, CreateAsyncScope, BackgroundService, IHostedService
+
+q 1 Hangi ömür en uzun yaşar? || Which lifetime lives longest?
+- Transient || Transient
+- Scoped || Scoped
+* Singleton || Singleton
+why: Sıra kısadan uzuna transient, scoped, singleton şeklindedir. || From short to long: transient, scoped, singleton.
+
+q 1 Captive dependency (tutsak bağımlılık) nedir? || What is a captive dependency?
+* Uzun ömürlü servisin kısa ömürlüyü elinde tutması || A long-lived service holding on to a short-lived one
+- Kısa ömürlü servisin uzun ömürlüyü kullanması || A short-lived service using a long-lived one
+- Bir servisin hiç kullanılmaması || A service that is never used
+why: Tutulan servis bırakılamaz ve sahibi kadar uzun yaşar. || The held service can't be released and lives as long as its holder.
+
+q 1 Scoped bir servis singleton bir servisi constructor'da alabilir mi? || Can a scoped service take a singleton in its constructor?
+- Hayır, hata verir || No, it fails
+* Evet, sorun olmaz || Yes, that's fine
+- Sadece testlerde || Only in tests
+why: Singleton zaten daha uzun yaşar. Sorun ters yöndedir. || The singleton lives longer anyway. The other direction is the problem.
+
+q 2 Singleton bir servis scoped AppDbContext'i elinde tutarsa ne olur? || What happens when a singleton holds on to a scoped AppDbContext?
+- Her istekte yeni AppDbContext alır || It gets a new AppDbContext on each request
+- AppDbContext kendini kopyalar || The AppDbContext copies itself
+* Tek AppDbContext bütün isteklerce paylaşılır || All requests share a single AppDbContext
+why: Scoped servis fiilen singleton olur: eski veri, eşzamanlı kullanım hatası ve büyüyen bellek getirir. || The scoped service in effect becomes a singleton: stale data, errors from use at the same time and growing memory.
+
+q 2 Development ortamında bu uygulama açılırken ne olur? || What happens when this application starts in Development?
+| builder.Services.AddScoped<Repo>();
+| builder.Services.AddSingleton<Cache>(); // constructor: Cache(Repo repo)
+* Build sırasında hata verir || It fails while building the host
+- Sorunsuz çalışır || It runs without trouble
+- Repo null gelir || Repo comes as null
+why: "Cannot consume scoped service 'Repo' from singleton 'Cache'" hatasını görürsün. Bu kontrol varsayılan olarak Development'ta açıktır. || You see "Cannot consume scoped service 'Repo' from singleton 'Cache'". The check is on by default in Development.
+
+q 3 Aynı hatalı kayıt Production ortamında varsayılan ayarlarla ne yapar? || What does the same faulty registration do in Production with default settings?
+- Uygulama açılışta durur || The application stops at startup
+* Hata vermeden yanlış çalışır || It works wrongly without an error
+- Scoped servis yok sayılır || The scoped service is ignored
+why: Scope doğrulaması orada kapalıdır. Bu yüzden Development'taki hatayı ciddiye al ya da doğrulamayı her ortamda aç. || Scope validation is off there. Take the error in Development seriously, or turn validation on everywhere.
+
+q 3 Bir BackgroundService içinde scoped bir servise nasıl doğru erişirsin? || How do you correctly reach a scoped service in a BackgroundService?
+- Constructor'da doğrudan isteyerek || By asking for it in the constructor
+- Onu da singleton'a çevirerek || By making it a singleton too
+* Her işte yeni bir scope açarak || By opening a new scope for each job
+why: IServiceScopeFactory.CreateAsyncScope() ile scope aç, servisi ondan al, iş bitince kapat. || Open one with IServiceScopeFactory.CreateAsyncScope(), take the service from it and close it afterwards.
+
+q 4 Singleton bir servis transient bir servis alıyor. Scope doğrulaması bunu yakalar mı? || A singleton takes a transient service. Does scope validation catch it?
+- Evet, aynı hatayı verir || Yes, with the same error
+* Hayır, transient de tutsak kalır || No, and the transient is held captive too
+- Sorun yok, her çağrıda yenilenir || No problem, it's renewed on each call
+why: Transient bir kez oluşturulur ve singleton'la yaşar. Durum tutuyorsa bunu senin fark etmen gerekir. || The transient is made once and lives with the singleton. If it holds state, you have to notice that yourself.
+
+i 2 Singleton bir servise neden scoped bir servis enjekte etmemelisin? || Why shouldn't you inject a scoped service into a singleton?
++ Scoped servis singleton kadar uzun yaşamaya başlar || The scoped service starts living as long as the singleton
++ İstekler aynı nesneyi paylaşır || Requests share the same object
++ DbContext gibi somut bir örnek verir || Gives a concrete example such as a DbContext
+
+i 3 "Cannot consume scoped service from singleton" hatasını nasıl çözersin? || How do you fix "Cannot consume scoped service from singleton"?
++ Önce singleton'ın gerçekten singleton olması gerekiyor mu diye bakar || First asks whether the singleton really has to be one
++ Gerekiyorsa IServiceScopeFactory ile scope açar || If so, opens a scope with IServiceScopeFactory
++ Doğrulamayı kapatmanın çözüm olmadığını söyler || Says turning validation off isn't a fix
+
+i 4 Canlıda kullanıcılar ara sıra başkasının verisini görüyor. Servis ömürlerinden nasıl şüphelenir ve doğrularsın? || In production users now and then see someone else's data. How would you suspect service lifetimes and confirm it?
++ Singleton'larda isteğe özel durum ya da scoped bağımlılık arar || Looks for request data or scoped dependencies in singletons
++ ValidateScopes ve ValidateOnBuild'i açıp uygulamayı başlatır || Starts the application with ValidateScopes and ValidateOnBuild on
++ Eşzamanlı isteklerle sorunu tekrarlayan bir test yazar || Writes a test that repeats it with requests at the same time
+
+@topic options-pattern | Options pattern | Options pattern
+doc: dotnet/core/extensions/options
+doc: aspnet/core/fundamentals/configuration/options
+match: IOptions<, IOptionsSnapshot<, IOptionsMonitor<, Configure<, ValidateOnStart, ValidateDataAnnotations, BindConfiguration, GetSection
+
+q 1 Options pattern ne işe yarar? || What is the options pattern for?
+- Kullanıcıya menü göstermeye || Showing the user a menu
+* Ayarları tipli bir sınıfla okumaya || Reading settings through a typed class
+- Metotlara isteğe bağlı parametre eklemeye || Adding optional parameters to methods
+why: configuration["Smtp:Port"] yerine options.Port yazarsın; yazım hatasını derleyici yakalar. || You write options.Port, not configuration["Smtp:Port"], and the compiler catches typos.
+
+q 1 IOptions<SmtpOptions> içindeki ayarlara nasıl ulaşırsın? || How do you reach the settings inside an IOptions<SmtpOptions>?
+* options.Value || options.Value
+- options.Get || options.Get
+- options.Settings || options.Settings
+why: Value, doldurulmuş SmtpOptions nesnesini verir. || Value gives the filled SmtpOptions object.
+
+q 1 Bu satır ne yapar? || What does this line do?
+| builder.Services.Configure<SmtpOptions>(
+|     builder.Configuration.GetSection("Smtp"));
+- "Smtp" bölümünü dosyaya yazar || Writes the "Smtp" section to a file
+- Bir SMTP sunucusu başlatır || Starts an SMTP server
+* "Smtp" bölümünü SmtpOptions'a bağlar || Binds the "Smtp" section to SmtpOptions
+why: Bölümdeki Host ve Port gibi anahtarlar aynı adlı property'lere yazılır. || Keys in the section such as Host and Port go to the properties with the same names.
+
+q 2 Uygulama çalışırken değişen ayarı her yeni istekte okumak istiyorsun. Hangisi uygun? || You want each new request to see a setting that changed while running. Which fits?
+- IOptions<T> || IOptions<T>
+* IOptionsSnapshot<T> || IOptionsSnapshot<T>
+- OptionsBuilder<T> || OptionsBuilder<T>
+why: IOptionsSnapshot istek başına bir kez hesaplanır. IOptions ise ilk değeri uygulama boyunca saklar. || IOptionsSnapshot is computed once per request. IOptions keeps its first value for the application's life.
+
+q 2 "Smtp" bölümü appsettings.json'da hiç yok ve doğrulama eklenmemiş. options.Value ne verir? || The "Smtp" section is missing from appsettings.json and there is no validation. What does options.Value give?
+- null || null
+- Açılışta hata || An error at startup
+* Varsayılan değerli bir SmtpOptions || A SmtpOptions with default values
+why: Port sessizce 0 olur. Bu yüzden önemli ayarlara doğrulama ekle. || Port is silently 0, which is why important settings need validation.
+
+q 3 Singleton bir servis güncel ayarı okumalı. Hangisini enjekte edersin? || A singleton has to read the current setting. Which do you inject?
+* IOptionsMonitor<T> || IOptionsMonitor<T>
+- IOptionsSnapshot<T> || IOptionsSnapshot<T>
+- Doğrudan T sınıfını || The class T itself
+why: IOptionsSnapshot scoped'dır, singleton'a verilemez. Monitor'de CurrentValue her zaman günceldir. || IOptionsSnapshot is scoped and can't go into a singleton. A monitor's CurrentValue is always current.
+
+q 3 Port aralık dışı ve kodda ValidateOnStart yok. Hata ne zaman çıkar? || Port is out of range and there is no ValidateOnStart. When does the error come?
+| builder.Services.AddOptions<SmtpOptions>()
+|     .BindConfiguration("Smtp")
+|     .ValidateDataAnnotations();
+- Uygulama açılırken || When the application starts
+* Value ilk kez okununca || When Value is first read
+- Hiçbir zaman || Never
+why: Belki saatler sonra, ilk e-postada patlar. ValidateOnStart eklersen uygulama yanlış ayarla hiç açılmaz. || It may fail hours later, on the first e-mail. With ValidateOnStart the application won't start with bad settings.
+
+q 4 İki ayrı SMTP hesabı için aynı SmtpOptions sınıfını nasıl kullanırsın? || How do you use the same SmtpOptions class for two SMTP accounts?
+- Sınıfı kopyalayıp adını değiştirerek || By copying the class under another name
+- Sınıfa iki kat property ekleyerek || By adding every property twice
+* Named options ile iki ad vererek || With named options, under two names
+why: Configure<SmtpOptions>("billing", ...) ile kaydet, IOptionsMonitor<SmtpOptions>.Get("billing") ile oku. || Register with Configure<SmtpOptions>("billing", ...) and read with IOptionsMonitor<SmtpOptions>.Get("billing").
+
+i 2 Ayarları IConfiguration'dan doğrudan okumak yerine neden options pattern kullanırsın? || Why use the options pattern rather than reading IConfiguration directly?
++ Tipli erişim sağlar, anahtar adları koda dağılmaz || Access is typed and key names aren't spread through the code
++ Sınıf sadece kendi ayarlarını görür || A class sees only its own settings
++ Doğrulama eklenebilir || Validation can be added
+
+i 3 IOptions, IOptionsSnapshot ve IOptionsMonitor arasında nasıl seçim yaparsın? || How do you choose between IOptions, IOptionsSnapshot and IOptionsMonitor?
++ IOptions: değer uygulama boyunca sabittir || IOptions: the value stays the same for the application's life
++ IOptionsSnapshot: scoped'dır, istek başına hesaplanır || IOptionsSnapshot: scoped, computed per request
++ IOptionsMonitor: singleton'da kullanılır, güncel değeri ve değişim bildirimini verir || IOptionsMonitor: works in singletons, gives the current value and change notices
+
+i 4 Yanlış ayarın canlıda geç fark edilmesini nasıl önlersin? || How do you keep a wrong setting from being noticed late in production?
++ Kuralları yazar ve ValidateOnStart ile açılışta kontrol eder || Writes the rules and checks them at startup with ValidateOnStart
++ Hatalı sürüm trafik almadan health check ya da dağıtım adımında durur || A bad release stops at a health check or deploy step, before traffic
++ Parola gibi gizli değerleri ayar dosyası dışında tutar || Keeps secrets such as passwords out of the settings files
+
+@topic keyed-services | Keyed services | Keyed services
+doc: aspnet/core/fundamentals/dependency-injection
+doc: dotnet/core/extensions/dependency-injection
+match: AddKeyedSingleton, AddKeyedScoped, AddKeyedTransient, FromKeyedServices, GetRequiredKeyedService, GetKeyedService, KeyedService.AnyKey
+
+q 1 Keyed services hangi ihtiyacı karşılar? || What need do keyed services meet?
+* Aynı interface'in birden çok uygulamasını ada göre seçmeyi || Choosing by name among several implementations of one interface
+- Servisleri şifreleyerek belleğe yazmayı || Storing services in memory encrypted
+- Servislere yalnızca yetkili kullanıcının ulaşmasını || Letting only authorized users reach services
+why: Örneğin IPayment'ın "card" ve "transfer" uygulamaları ayrı anahtarlarla kaydedilir. || For example, the "card" and "transfer" implementations of IPayment are registered under separate keys.
+
+q 1 Constructor'da "card" anahtarlı servisi nasıl istersin? || How do you ask for the service with the key "card" in a constructor?
+- [Key("card")] IPayment payment || [Key("card")] IPayment payment
+- [Inject("card")] IPayment payment || [Inject("card")] IPayment payment
+* [FromKeyedServices("card")] IPayment payment || [FromKeyedServices("card")] IPayment payment
+why: FromKeyedServices, container'a hangi kaydı vereceğini söyler. || FromKeyedServices tells the container which registration to give.
+
+q 2 Bu kayıttan sonra GetService<IPayment>() ne döndürür? || What does GetService<IPayment>() return after this registration?
+| services.AddKeyedSingleton<IPayment, CardPayment>("card");
+- CardPayment nesnesi || A CardPayment object
+* null || null
+- Anahtar hatası || A key error
+why: Anahtarlı kayıt, anahtarsız isteğe cevap vermez. İkisi ayrı tutulur. || A keyed registration doesn't answer a request without a key. The two are kept apart.
+
+q 2 GetRequiredKeyedService kayıtlı olmayan bir anahtarla çağrılırsa ne olur? || What if GetRequiredKeyedService is called with a key that isn't registered?
+- null döner || It returns null
+- İlk kaydı döner || It returns the first registration
+* InvalidOperationException fırlatır || It throws an InvalidOperationException
+why: null isteyen durumlar için GetKeyedService vardır. || For cases where null is fine there's GetKeyedService.
+
+q 2 Ödeme türü isteğin gövdesinden geliyor. Doğru servisi nasıl alırsın? || The payment type comes in the request's body. How do you get the right service?
+* provider.GetRequiredKeyedService<IPayment>(type) || provider.GetRequiredKeyedService<IPayment>(type)
+- [FromKeyedServices(type)] IPayment payment || [FromKeyedServices(type)] IPayment payment
+- new IPayment(type) || new IPayment(type)
+why: Attribute'a verilen anahtar derleme anında sabit olmalıdır. Çalışırken belli olan anahtar için provider gerekir. || A key in an attribute has to be a constant at compile time. For one known at run time you need the provider.
+
+q 3 Aynı sınıf iki anahtarla AddKeyedSingleton yapıldı. Kaç nesne oluşur? || One class is registered with AddKeyedSingleton under two keys. How many instances are made?
+- Bir || One
+* İki || Two
+- Her istekte iki || Two per request
+why: Singleton'lık anahtar başınadır. "a" ve "b" kendi nesnesini alır. || Being a singleton is per key: "a" and "b" each get their own.
+
+q 3 Bütün uygulamaları gezip hepsini çalıştırman gerekiyor. Hangisi daha uygundur? || You need to go through every implementation and run them all. Which fits better?
+- Her biri için ayrı anahtar || A separate key for each
+- Tek sınıfta uzun bir switch || A long switch in one class
+* IEnumerable<IRule> istemek || Asking for IEnumerable<IRule>
+why: Keyed services birini seçmek içindir. Hepsi gerekiyorsa normal kaydedip IEnumerable iste. || Keyed services are for choosing one. When you need them all, register them normally and ask for an IEnumerable.
+
+q 4 "b" anahtarı ayrıca kayıtlı. KeyedService.AnyKey kaydı "zzz" ve "b" isteklerinde nasıl davranır? || The key "b" is registered separately. How does a KeyedService.AnyKey registration act for "zzz" and "b"?
+* "zzz" ona düşer, "b" kendi kaydını alır || "zzz" falls to it, "b" gets its own
+- İkisi de AnyKey kaydını alır || Both get the AnyKey registration
+- İkisinde de belirsizlik hatası çıkar || Both fail as ambiguous
+why: AnyKey, tam eşleşme yoksa kullanılan varsayılandır. || AnyKey is the default used when no key matches exactly.
+
+i 2 Keyed services'i ne zaman kullanırsın? Örnek ver. || When do you use keyed services? Give an example.
++ Bir interface'in birden çok uygulaması olunca || When one interface has several implementations
++ Kullananın belirli birini seçmesi gerekince || When the user has to pick a certain one
++ Ödeme türü ya da farklı cache gibi bir örnek || An example such as payment types or different caches
+
+i 3 Keyed services ile factory sınıfı yazmak arasında nasıl karar verirsin? || How do you decide between keyed services and writing a factory class?
++ Anahtarla seçim yetiyorsa keyed services daha az kod ister || When a key is enough, keyed services take less code
++ Seçim kuralı karmaşıksa factory kuralı tek yerde toplar || When choosing follows complex rules, a factory keeps them in one place
++ İş kodunu IServiceProvider'a bağlamaktan kaçınır || Avoids tying business code to IServiceProvider
+
+i 4 İstemciden gelen metni doğrudan servis anahtarı olarak kullanmanın riskleri neler, ne yaparsın? || What are the risks of using a client's text directly as a service key, and what would you do?
++ Bilinmeyen anahtar 500 hatasına dönüşür || An unknown key turns into a 500 error
++ İstemci iç kullanıma ait bir uygulamayı seçebilir || The client could pick an implementation meant for internal use
++ Metni izin verilen değerlere (enum gibi) çevirir, geçersizse 400 döner || Maps the text to allowed values (such as an enum) and returns 400 otherwise

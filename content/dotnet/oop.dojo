@@ -1,0 +1,440 @@
+@topic encapsulation | Encapsulation | Encapsulation
+doc: dotnet/csharp/programming-guide/classes-and-structs/access-modifiers
+doc: dotnet/csharp/programming-guide/classes-and-structs/properties
+match: private, protected, internal, public, get;, set;, private set, init, readonly, field
+
+q 1 Encapsulation'ın amacı nedir? || What is encapsulation for?
+- Kodu daha hızlı çalıştırmak || Making code run faster
+* Nesnenin iç durumunu gizleyip kontrollü erişim vermek || Hiding an object's state and giving controlled access to it
+- Bir class'ın kodunu birden çok class'ta paylaşmak || Sharing one class's code among several classes
+why: Durumu sadece nesnenin kendisi değiştirirse kuralları da tek yerde korunur. || When only the object changes its own state, its rules are kept in one place.
+
+q 1 Sadece tanımlandığı class'ın içinden erişilen üye hangi belirteci alır? || Which modifier is for a member reached only from inside its own class?
+- internal || internal
+* private || private
+- protected || protected
+why: protected alt sınıflara, internal ise aynı assembly'ye de açıktır. || protected also opens it to subclasses, internal to the same assembly.
+
+q 1 Bir class üyesine erişim belirteci yazmazsan ne olur? || What if you write no access modifier on a class member?
+- public olur || It's public
+- internal olur || It's internal
+* private olur || It's private
+why: Üyelerin varsayılanı private'tır. Namespace içindeki tiplerin varsayılanı ise internal'dır. || Members are private by default. Types in a namespace are internal by default.
+
+q 2 Balance dışarıdan okunabilsin ama sadece class içinden değişsin. Hangisi doğru? || Balance should be readable from outside but changed only inside the class. Which is right?
+- public decimal Balance; || public decimal Balance;
+* public decimal Balance { get; private set; } || public decimal Balance { get; private set; }
+- private decimal Balance { get; set; } || private decimal Balance { get; set; }
+why: private set yazmayı class'ın içiyle sınırlar. Değişiklik Deposit gibi metotlardan geçer. || private set keeps writing inside the class, so changes go through methods such as Deposit.
+
+q 2 init erişimcisi ne sağlar? || What does the init accessor give you?
+- Property sadece class'ın içinden değiştirilebilir || The property can be changed only inside the class
+* Property sadece nesne oluşturulurken atanabilir || The property can be set only while the object is created
+- Property'ye varsayılan değer verilir || The property gets a default value
+why: Nesne başlatıcısında değer verirsin, sonrasında property salt okunur olur. || You give the value in the object initializer; after that the property is read-only.
+
+q 3 Bu class'ta encapsulation nerede bozuluyor? || Where does encapsulation break in this class?
+| public class Cart
+| {
+|     public List<Item> Items { get; } = new();
+| }
+- Items'ın set'i olmadığı için || Because Items has no setter
+* Dışarıdan herkes Items.Add çağırabildiği için || Because anyone outside can call Items.Add
+- Items constructor'da değil, tanımda oluştuğu için || Because Items is made where it's declared, not in the constructor
+why: Referans değişmese de liste değişir. private liste tutup IReadOnlyList döndür, eklemeyi AddItem metoduna al. || The reference is fixed but the list isn't. Keep a private list, return an IReadOnlyList and add through an AddItem method.
+
+q 3 C# 14'te bu property'deki field nedir? || In C# 14, what is field in this property?
+| public string Name
+| {
+|     get;
+|     set => field = value.Trim();
+| }
+- Class'ta tanımlı field adlı bir alan || A member named field declared in the class
+* Derleyicinin ürettiği gizli alan || The hidden backing field the compiler makes
+- Name'in önceki değeri || The previous value of Name
+since: C# 14
+why: Artık doğrulama eklemek için ayrıca _name alanı yazman gerekmez. || You no longer need to write a _name field just to add a check.
+
+q 4 Bir siparişin durumunu dışarıdan değiştirilen bir property yerine Ship() metoduyla değiştirmenin asıl faydası nedir? || What is the main gain of changing an order's state with Ship() rather than a property set from outside?
+- Metot çağrısı property'den hızlıdır ve daha az bellek kullanır || A method call is faster than a property and uses less memory
+* Geçiş kuralı tek yerde korunur, geçersiz durum oluşamaz || The rule is kept in one place, so no invalid state can arise
+- Property'ler veritabanına yazılamaz || Properties can't be written to a database
+why: Ship() "ödenmemiş sipariş kargolanamaz" gibi kuralı kontrol eder. Açık bir set ile her çağıran bunu hatırlamak zorundadır. || Ship() checks a rule such as "an unpaid order can't ship". With an open setter every caller has to remember it.
+
+i 2 Encapsulation nedir? Neden her alanı public yapmıyoruz? || What is encapsulation? Why don't we make every field public?
++ İç durum gizlenir, erişim kontrollüdür || The state is hidden and access controlled
++ Kurallar tek yerde korunur || The rules are kept in one place
++ İç yapı, çağıranları bozmadan değişebilir || The inside can change without breaking callers
+
+i 3 Bir BankAccount class'ında bakiyeyi nasıl korursun? || How would you protect the balance in a BankAccount class?
++ Bakiyeye dışarıdan doğrudan yazılamaz || The balance can't be written from outside
++ Deposit ve Withdraw gibi metotlar vardır || There are methods such as Deposit and Withdraw
++ Metotlar tutarı ve bakiyeyi kontrol eder || The methods check the amount and the balance
+
+i 4 Sadece get/set'lerden oluşan (anemic) modellerin sorunu nedir, nasıl iyileştirirsin? || What is wrong with models that are only getters and setters (anemic), and how do you improve them?
++ İş kuralları servislere dağılır ve tekrarlanır || Business rules spread and repeat across services
++ Durum değişikliğini anlamlı metotlara taşır || Moves state changes into meaningful methods
++ Basit CRUD'da bunun gerekmeyebileceğini söyler || Says plain CRUD may not need it
+
+@topic inheritance | Kalıtım | Inheritance
+doc: dotnet/csharp/fundamentals/object-oriented/inheritance
+match: base, sealed, protected, : base(, override
+
+q 1 class Dog : Animal ne demektir? || What does class Dog : Animal mean?
+* Dog, Animal'dan türer || Dog derives from Animal
+- Animal, Dog'dan türer || Animal derives from Dog
+- Dog, Animal'ı içinde alan olarak tutar || Dog holds an Animal as a field
+why: Dog, Animal'ın üyelerini alır ve bir Animal beklenen yerde kullanılabilir. || Dog gets Animal's members and can be used wherever an Animal is expected.
+
+q 1 C#'ta bir class kaç class'tan türeyebilir? || How many classes can a C# class derive from?
+* En fazla bir || One at most
+- En fazla iki || Two at most
+- Sınırsız || Any number
+why: Class kalıtımı tekildir, ama bir class birden çok interface uygulayabilir. || Class inheritance is single, though a class can implement many interfaces.
+
+q 1 Alt sınıfın constructor'ı üst sınıfınkine parametreyi nasıl geçirir? || How does a subclass's constructor pass a parameter to the parent's?
+- : this(name) || : this(name)
+* : base(name) || : base(name)
+- : super(name) || : super(name)
+why: base üst sınıfın constructor'ını, this aynı class'taki başka bir constructor'ı çağırır. || base calls the parent's constructor; this calls another one in the same class.
+
+q 2 Bu kod hangi sırayla yazar? || In what order does this code print?
+| class A { public A() => Console.Write("A"); }
+| class B : A { public B() => Console.Write("B"); }
+| new B();
+* AB || AB
+- BA || BA
+- B || B
+why: Önce üst sınıfın constructor'ı çalışır, çünkü alt sınıf hazır bir üst sınıfa dayanır. || The parent's constructor runs first, since the subclass relies on a ready parent.
+
+q 2 sealed bir class için hangisi doğru? || Which is true of a sealed class?
+- Nesnesi oluşturulamaz || You can't create an instance
+* Ondan başka class türetilemez || No class can derive from it
+- Metotları çağrılamaz || Its methods can't be called
+why: sealed kalıtımı kapatır. Nesnesi oluşturulamayan ise abstract class'tır. || sealed closes inheritance. The one you can't create is an abstract class.
+
+q 2 Kalıtım hangi ilişki için uygundur? || Which relation does inheritance fit?
+- "Sahiptir": araba motora sahiptir || "Has a": a car has an engine
+* "Bir türüdür": kare bir şekildir || "Is a": a square is a shape
+- "Kullanır": servis logger kullanır || "Uses": a service uses a logger
+why: "Sahiptir" ve "kullanır" ilişkilerinde nesneyi alan olarak tutmak (composition) daha uygundur. || For "has a" and "uses", keeping the object as a field (composition) fits better.
+
+q 3 Üst sınıfın constructor'ından virtual metot çağırmak neden risklidir? || Why is calling a virtual method from the parent's constructor risky?
+- Derleyici buna izin vermez || The compiler doesn't allow it
+* Alt sınıfın constructor'ı çalışmadan ezilmiş metot çalışır || The override runs before the subclass's constructor has
+- Metot hem üst hem alt sınıf için iki kez çalışır || The method runs twice, once for each class
+why: Ezilmiş metot, alt sınıfın constructor'da atanacak alanlarını henüz boş görür. || The override sees the fields that the subclass's constructor sets while they're still empty.
+
+q 4 Square, Rectangle'dan türüyor ve Width atanınca Height'ı da değiştiriyor. Sorun nedir? || Square derives from Rectangle and changes Height when Width is set. What is the problem?
+- Kare geometride dikdörtgen değildir || A square isn't a rectangle in geometry
+* Rectangle bekleyen kodun varsayımı bozulur || It breaks what code expecting a Rectangle assumes
+- İki property aynı anda değiştirilemez || Two properties can't change at once
+why: Liskov ilkesi: alt tip, üst tipin yerine geçince davranış sözünü bozmamalı. || The Liskov principle: a subtype in the parent's place mustn't break what the parent promises.
+
+i 2 Kalıtım nedir? virtual, override ve base'i bir örnekle anlat. || What is inheritance? Explain virtual, override and base with an example.
++ "Bir türüdür" ilişkisi || An "is a" relation
++ virtual ezilebilir, override ezer || virtual can be overridden, override does it
++ base üst sınıfın sürümünü çağırır || base calls the parent's version
+
+i 3 Kod tekrarını önlemek için kalıtım kullanmak neden her zaman iyi fikir değildir? || Why isn't inheritance always a good way to avoid repeating code?
++ Alt sınıfı üst sınıfın ayrıntılarına sıkı bağlar || It ties the subclass to the parent's details
++ Gerçek bir "bir türüdür" ilişkisi gerekir || It needs a real "is a" relation
++ Alternatif olarak composition'ı söyler || Names composition as the alternative
+
+i 4 Liskov ilkesini ihlal eden bir hiyerarşiyi nasıl fark eder ve düzeltirsin? || How do you notice and fix a hierarchy that breaks the Liskov principle?
++ Belirtiler: NotSupportedException, tipe göre if || Signs: NotSupportedException, ifs on the type
++ Alt tip, üst tipin sözünü bozmamalı || A subtype mustn't break the parent's promise
++ Arayüzü böler ya da composition'a geçer || Splits the interface or moves to composition
+
+@topic polymorphism | Polymorphism | Polymorphism
+doc: dotnet/csharp/fundamentals/object-oriented/polymorphism
+match: virtual, override, new , base.
+
+q 1 Üst sınıftaki bir metodun alt sınıfta değiştirilebilmesi için ne yazılır? || What lets a subclass change a method of its parent?
+* Üstte virtual, altta override || virtual in the parent, override in the subclass
+- Üstte static, altta new || static in the parent, new in the subclass
+- Üstte sealed, altta override || sealed in the parent, override in the subclass
+why: virtual "ezilebilir" demektir, override da onu ezer. || virtual says it can be overridden, and override does it.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| class Animal { public virtual string Speak() => "..."; }
+| class Cat : Animal { public override string Speak() => "Miyav"; }
+| Animal a = new Cat();
+| Console.WriteLine(a.Speak());
+- ... || ...
+* Miyav || Miyav
+- Derlenmez || It doesn't compile
+why: override edilen metotta değişkenin tipine değil, nesnenin gerçek tipine bakılır. || With an override, what counts is the object's real type, not the variable's.
+
+q 1 Polymorphism en çok neyi kolaylaştırır? || What does polymorphism make easiest?
+- Nesneleri dosyaya kaydetmeyi || Saving objects to a file
+* Farklı tipleri ortak bir tip üzerinden aynı kodla kullanmayı || Using different types with the same code through a common type
+- Bir class'ın alanlarını diğer class'lardan gizlemeyi || Hiding a class's fields from other classes
+why: Shape listesinde gezip Draw() çağırırsın; her şekil kendi çizimini yapar. || You go through a list of Shape calling Draw(), and each shape draws itself.
+
+q 2 override yerine new kullanılmış. Bu kod ne yazar? || new is used here instead of override. What does this print?
+| class A { public virtual string Name() => "A"; }
+| class B : A { public new string Name() => "B"; }
+| A x = new B();
+| Console.WriteLine(x.Name());
+* A || A
+- B || B
+- Derlenmez || It doesn't compile
+why: new metodu ezmez, gizler. A tipindeki değişken A'nın metodunu çağırır. || new hides the method rather than overriding it, so a variable of type A calls A's.
+
+q 2 Ezdiğin metotta üst sınıfın davranışını da çalıştırmak için ne yazarsın? || How do you also run the parent's behaviour in your override?
+- this.Save(); || this.Save();
+* base.Save(); || base.Save();
+- parent.Save(); || parent.Save();
+why: base üst sınıfın sürümünü çağırır. this.Save() yazarsan metot kendini sonsuza kadar çağırır. || base calls the parent's version. this.Save() would make the method call itself forever.
+
+q 2 Aynı class'ta Print(int) ve Print(string) olmasına ne denir? || What is having Print(int) and Print(string) in one class called?
+- Overriding || Overriding
+* Overloading || Overloading
+- Hiding || Hiding
+why: Overloading'de hangi metodun çağrılacağı derleme anında, override'da çalışma anında belli olur. || With overloading the method is chosen at compile time, with an override at run time.
+
+q 3 Bu kodu polymorphism ile düzeltmenin faydası nedir? || What do you gain by fixing this code with polymorphism?
+| if (payment.Type == "card") PayByCard(payment);
+| else if (payment.Type == "transfer") PayByTransfer(payment);
+- Program daha az bellek kullanır || The program uses less memory
+* Yeni ödeme türü, bu kod değişmeden yeni bir class ile eklenir || A new payment type comes as a new class, with this code unchanged
+- Metotlar derlenirken birleştirildiği için kod hızlanır || The code gets faster because the methods are merged when compiled
+why: payment.Pay() yazarsan her tür kendi davranışını taşır. Bu, open/closed ilkesidir. || With payment.Pay() each type carries its own behaviour. That is the open/closed principle.
+
+q 4 Alt sınıf hiç desteklemediği bir metodu NotSupportedException ile eziyor. Bu ne anlama gelir? || A subclass overrides a method it can't support with a NotSupportedException. What does that suggest?
+- Doğru ve önerilen kullanım || It's right and recommended
+* Hiyerarşi yanlış kurulmuş olabilir || The hierarchy may be wrong
+- Metot static olmalıydı || The method should have been static
+why: Üst tipi kullanan kod o metodun çalışacağına güvenir. Yeteneği ayrı bir interface'e almak genelde daha doğrudur. || Code using the parent relies on that method. Moving the ability to an interface of its own is usually better.
+
+i 2 Overloading ile overriding arasındaki fark nedir? || What is the difference between overloading and overriding?
++ Overloading: aynı ad, farklı parametreler || Overloading: the same name, different parameters
++ Overriding: üst sınıfın metodunu değiştirme || Overriding: changing the parent's method
++ Biri derleme, diğeri çalışma anında seçilir || One is chosen at compile time, the other at run time
+
+i 3 override ile new arasındaki farkı bir örnekle anlat. || Explain the difference between override and new with an example.
++ override'da nesnenin gerçek tipinin metodu çalışır || With override the method of the object's real type runs
++ new'da değişkenin tipinin metodu çalışır || With new the method of the variable's type runs
++ Üst tipte bir değişken üzerinden örnek verir || Gives an example through a variable of the parent type
+
+i 4 Ödeme sağlayıcısı sayısı artan bir sistemde if/switch'ten nasıl kurtulursun? || In a system with ever more payment providers, how do you get rid of the if/switch?
++ Ortak bir interface ve sağlayıcı başına class || A shared interface with a class per provider
++ Seçimi tek yere alır (factory, keyed services) || Puts the choice in one place (a factory, keyed services)
++ Hemen soyutlamanın maliyetini de tartar || Weighs the cost of abstracting too early
+
+@topic abstraction | Abstraction | Abstraction
+doc: dotnet/csharp/programming-guide/classes-and-structs/abstract-and-sealed-classes-and-class-members
+doc: dotnet/csharp/fundamentals/object-oriented/
+match: abstract, abstract class, protected abstract
+
+q 1 Abstract class'tan new ile nesne oluşturabilir misin? || Can you create an instance of an abstract class with new?
+- Evet || Yes
+* Hayır || No
+- Sadece aynı assembly içinde || Only in the same assembly
+why: Abstract class eksik bir taslaktır. Nesne, onu tamamlayan alt sınıftan oluşturulur. || An abstract class is an unfinished outline. You create a subclass that completes it.
+
+q 1 Abstract metodun gövdesi nerede yazılır? || Where is an abstract method's body written?
+- Abstract class'ın içinde || In the abstract class
+* Onu ezen alt sınıfta || In the subclass that overrides it
+- Main metodunda || In the Main method
+why: Abstract metot sadece imzadır. Abstract olmayan alt sınıf onu yazmak zorundadır. || An abstract method is only a signature. A subclass that isn't abstract has to write it.
+
+q 1 Günlük hayattan hangisi abstraction'a iyi bir örnektir? || Which everyday example shows abstraction well?
+* Motoru bilmeden direksiyon ve pedalla araba kullanmak || Driving with a wheel and pedals without knowing the engine
+- Arabanın motorunu söküp parçalarını incelemek || Taking the engine out to study its parts
+- Aynı arabadan iki tane almak || Buying two of the same car
+why: Abstraction, kullanana gerekeni gösterir ve ayrıntıyı arkada bırakır. || Abstraction shows the user what they need and leaves the details behind.
+
+q 2 Abstract class'ta gövdesi olan normal metotlar bulunabilir mi? || Can an abstract class have ordinary methods with a body?
+* Evet, ortak davranış için || Yes, for shared behaviour
+- Hayır, hepsi abstract olmalı || No, all of them must be abstract
+- Sadece static olanlar || Only static ones
+why: Abstract class ortak kodu ve alanları taşır, sadece değişen kısmı alt sınıfa bırakır. || An abstract class carries the shared code and fields and leaves only the part that varies.
+
+q 2 abstract ve virtual metot arasındaki fark nedir? || How do abstract and virtual methods differ?
+- Fark yoktur || They don't
+* abstract'ı ezmek zorunlu, virtual'ı ezmek isteğe bağlıdır || Overriding is required for abstract, optional for virtual
+- virtual'ı ezmek zorunlu, abstract'ı ezmek isteğe bağlıdır || Overriding is required for virtual, optional for abstract
+why: virtual metodun kullanılabilir bir varsayılanı vardır, abstract metodun yoktur. || A virtual method has a default to use; an abstract one has none.
+
+q 3 Bu yapı hangi tasarım desenidir? || Which design pattern is this?
+| abstract class Importer
+| {
+|     public void Run() { var rows = Read(); Save(rows); }
+|     protected abstract List<Row> Read();
+|     void Save(List<Row> rows) { /* ... */ }
+| }
+- Singleton || Singleton
+* Template Method || Template Method
+- Observer || Observer
+why: Akış üst sınıfta sabittir, değişen adımı alt sınıf doldurur. || The parent fixes the flow and the subclass fills in the step that varies.
+
+q 3 Ne zaman interface yerine abstract class seçersin? || When do you choose an abstract class over an interface?
+- Bir class'a birden çok yetenek eklemek için || To give a class several abilities
+* Yakın tipler ortak alan ve kod paylaşacaksa || When close types share fields and code
+- Test yazmayı kolaylaştırmak için || To make testing easier
+why: Interface nesne başına alan (instance field) tutamaz. Ortak durum gerekiyorsa abstract class uygundur. || An interface can't hold instance fields. When state is shared, an abstract class fits.
+
+q 4 "Sızan soyutlama" (leaky abstraction) hangisidir? || Which one is a leaky abstraction?
+- IOrderStore.GetAsync(int id) || IOrderStore.GetAsync(int id)
+* IOrderStore.GetAsync(SqlConnection connection, int id) || IOrderStore.GetAsync(SqlConnection connection, int id)
+- IOrderStore.SaveAsync(Order order, CancellationToken token) || IOrderStore.SaveAsync(Order order, CancellationToken token)
+why: SqlConnection, saklamanın nasıl yapıldığını dışarı verir. Saklama yöntemi değişince bütün çağıranlar değişir. || SqlConnection gives away how storing is done. Change the storage and every caller changes.
+
+i 2 Abstraction ile encapsulation arasındaki fark nedir? || What is the difference between abstraction and encapsulation?
++ Abstraction: ne yaptığını gösterir, ayrıntıyı saklar || Abstraction: shows what it does and leaves out the detail
++ Encapsulation: durumu korur, erişimi kısıtlar || Encapsulation: protects the state and limits access
++ Her birine örnek || An example of each
+
+i 3 Bir bildirim sisteminde (e-posta, SMS, push) neyi soyutlarsın, neyi alt sınıflara bırakırsın? || In a notification system (e-mail, SMS, push), what would you abstract and what would you leave to the subclasses?
++ Ortak "gönder" işlemini soyutlar || Abstracts the shared "send" operation
++ Kanala özel ayrıntıyı alt sınıfa bırakır || Leaves each channel's details to its own class
++ Çağıran kod kanalı bilmez || The calling code doesn't know the channel
+
+i 4 Yanlış bir soyutlamayı nasıl anlarsın ve ne yaparsın? || How do you recognise a wrong abstraction, and what do you do?
++ Belirtiler: artan parametreler, bayraklar, özel durumlar || Signs: growing parameters, flags, special cases
++ Gerekirse kodu yeniden çoğaltıp doğru ortak noktayı arar || Duplicates the code again if needed, and looks for the real common part
++ Soyutlamayı gerçek örnekler çıkınca kurar || Abstracts once there are real examples
+
+@topic interfaces | Interface'ler | Interfaces
+doc: dotnet/csharp/fundamentals/types/interfaces
+doc: dotnet/csharp/language-reference/keywords/interface
+match: interface, : I, IDisposable, IComparable, IEquatable
+
+q 1 Interface ne tanımlar? || What does an interface define?
+- Bir nesnenin verilerini || An object's data
+* Uygulayan tipin sağlaması gereken üyeleri || The members an implementing type has to provide
+- Bir class'ın private metotlarının gövdesini || The bodies of a class's private methods
+why: Interface bir sözleşmedir: "bunu uygulayan şu işleri yapabilir". || An interface is a contract: "whoever implements this can do these things".
+
+q 1 Bir class birden çok interface uygulayabilir mi? || Can a class implement several interfaces?
+* Evet || Yes
+- Hayır, en fazla bir || No, one at most
+- Sadece abstract ise || Only if it's abstract
+why: class Report : IPrintable, IExportable yazabilirsin. Tek olan class kalıtımıdır. || You can write class Report : IPrintable, IExportable. It's class inheritance that is single.
+
+q 1 .NET'te interface adları geleneksel olarak nasıl başlar? || How do interface names start by convention in .NET?
+* I harfiyle || With the letter I
+- Alt çizgiyle || With an underscore
+- Küçük harfle || With a small letter
+why: IOrderService gibi. Okuyan, tipin bir sözleşme olduğunu hemen anlar. || As in IOrderService. The reader sees at once that the type is a contract.
+
+q 2 Bu constructor'da interface kullanmak neyi sağlar? || What does using an interface in this constructor give you?
+| public OrderService(IEmailSender sender)
+- E-postalar daha hızlı gider || E-mails go out faster
+* Testte sahte bir gönderici verebilirsin || You can pass a fake sender in a test
+- OrderService'in nesnesi oluşturulamaz || OrderService can't be created
+why: OrderService somut class'ı bilmez. Gerçeği, sahtesi ya da yenisi aynı yere takılır. || OrderService doesn't know the concrete class. The real one, a fake or a new one fits the same place.
+
+q 2 IDisposable uygulayan bir nesne neyi bildirir? || What does an object that implements IDisposable tell you?
+- Kopyalanabildiğini || That it can be copied
+* İşi bitince bırakılması gereken kaynak tuttuğunu || That it holds something to release when you're done
+- Birden çok thread'de güvenle kullanılabildiğini || That it can be used safely from many threads
+why: Dosya ve bağlantı gibi kaynaklar Dispose ile bırakılır. using bunu senin için çağırır. || Things like files and connections are released with Dispose, which using calls for you.
+
+q 3 Yayınlanmış bir interface'e, uygulayanları bozmadan yeni metot eklemenin yolu nedir? || How do you add a method to a published interface without breaking those who implement it?
+- Metodu private yapmak || Making the method private
+* Metoda varsayılan gövde yazmak || Giving the method a default body
+- Interface'i sealed yapmak || Making the interface sealed
+why: Default interface member yazmayan class'lar varsayılanı kullanır ve derlenmeye devam eder. || Classes that don't write it use the default interface member and still compile.
+
+q 3 Interface segregation ilkesine en uygun hangisidir? || Which one follows the interface segregation principle?
+- 20 metotlu tek bir IRepository || One IRepository with 20 methods
+* İhtiyaca göre ayrılmış IReader ve IWriter || Separate IReader and IWriter, by need
+- Her class için birebir aynı interface || An identical interface for every class
+why: Kullanan, ihtiyacı olmayan metotlara bağımlı olmamalı. Küçük interface'in sahtesini yazmak da kolaydır. || A user shouldn't depend on methods it doesn't need. A small interface is also easy to fake.
+
+q 4 Tek uygulaması olan her class için otomatik olarak interface yazmak hakkında hangisi doğru? || Which is true of writing an interface for every class that has a single implementation?
+- Dependency injection interface olmadan çalışmadığı için şarttır || It's a must, since dependency injection doesn't work without interfaces
+* Bir değişim ya da test ihtiyacı yoksa sadece ek yük getirir || Without a need to swap or test it, it's only extra weight
+- .NET bunu zorunlu tutar || .NET requires it
+why: Interface dış sistem, değişen davranış ya da test sınırında değer üretir. Gerisinde okumayı zorlaştırır. || An interface pays off at an outside system, varying behaviour or a test boundary. Elsewhere it makes reading harder.
+
+# pdf 12
+i 2 Backend servislerinde interface ne işe yarar? Aynı işin farklı uygulamalarıyla bir örnek ver. || What is an interface for in backend services? Give an example with different implementations of the same job.
++ Çağıran, somut class'ı değil sözleşmeyi bilir || The caller knows the contract, not the concrete class
++ Uygulama değiştirilebilir (e-posta sağlayıcısı, ödeme) || The implementation can be swapped (an e-mail provider, payments)
++ Testte sahtesi verilebilir || A fake can be passed in tests
+
+i 3 Interface ile abstract class arasında nasıl seçim yaparsın? || How do you choose between an interface and an abstract class?
++ Interface: yetenek sözleşmesi, birden çok uygulanabilir || Interface: a contract for an ability, and a type can have many
++ Abstract class: ortak durum ve kod || Abstract class: shared state and code
++ Tekli kalıtım sınırını hesaba katar || Takes single inheritance into account
+
+i 4 Birçok takımın kullandığı bir interface'i, kimseyi bozmadan nasıl değiştirirsin? || How do you change an interface many teams use without breaking them?
++ Üye eklemek uygulayanları, silmek çağıranları bozar || Adding members breaks implementers, removing breaks callers
++ Yeni interface ya da varsayılan gövde ekler, eskiyi Obsolete yapar || Adds a new interface or a default body and marks the old Obsolete
++ Sürümleme ve geçiş süresi tanır || Versions it and gives time to move
+
+@topic composition | Composition | Composition
+doc: dotnet/csharp/fundamentals/object-oriented/
+doc: dotnet/architecture/modern-web-apps-azure/architectural-principles
+match: private readonly, decorator, strategy, wrapper
+
+q 1 Composition nedir? || What is composition?
+- Bir class'ı başka bir class'tan türetmek || Deriving one class from another
+* Bir nesneyi başka nesneleri içinde tutarak kurmak || Building an object out of other objects it holds
+- İki class'ı tek dosyada yazmak || Writing two classes in one file
+why: Car, Engine'den türemez; içinde bir Engine tutar. || Car doesn't derive from Engine; it holds one.
+
+q 1 Hangi ilişki composition ile kurulmalı? || Which relation should be built with composition?
+* Sipariş ve sipariş satırları || An order and its lines
+- Kedi ve hayvan || A cat and an animal
+- Yönetici ve çalışan || A manager and an employee
+why: Sipariş satırlara sahiptir. Diğer ikisi "bir türüdür" ilişkisidir. || An order has lines. The other two are "is a" relations.
+
+q 1 "Prefer composition over inheritance" ne önerir? || What does "prefer composition over inheritance" advise?
+- Kalıtımı hiç kullanmamayı || Never using inheritance
+* Uygun olduğunda önce nesneleri birleştirmeyi düşünmeyi || Thinking first of combining objects where it fits
+- Her class'ı sealed yapıp kodu kopyalamayı || Making every class sealed and copying the code
+why: Kalıtım yasak değildir. Ama birleştirme daha gevşek bağ kurar ve sonradan kolay değişir. || Inheritance isn't banned, but combining ties things more loosely and is easier to change later.
+
+q 2 Bu kodda davranış çalışma anında nasıl değiştirilebilir? || How can the behaviour change at run time here?
+| class Checkout(IDiscount discount)
+| {
+|     public decimal Total(decimal sum) => discount.Apply(sum);
+| }
+- Checkout'tan yeni class türeterek || By deriving a class from Checkout
+* Farklı bir IDiscount nesnesi vererek || By passing a different IDiscount object
+- Total'ı static yaparak || By making Total static
+why: Bu Strategy desenidir: davranış dışarıdan verilen bir parçadır. || This is the Strategy pattern: the behaviour is a part handed in from outside.
+
+q 2 Var olan bir servisi değiştirmeden önüne cache eklemek için hangi desen uygundur? || Which pattern fits adding a cache in front of a service without changing it?
+* Decorator || Decorator
+- Singleton || Singleton
+- Factory || Factory
+why: CachedStore da IStore'u uygular, içinde gerçek IStore'u tutar ve gerekirse ona sorar. || CachedStore implements IStore too, holds the real IStore and asks it when needed.
+
+q 3 Bildirim türü (e-posta, SMS) ile önem (normal, acil) kalıtımla modellenirse ne olur? || What happens if notification type (e-mail, SMS) and urgency (normal, urgent) are modelled with inheritance?
+- Derleyici hata verir || The compiler gives an error
+* Her birleşim için ayrı class gerekir, sayı hızla artar || Each combination needs its own class, and they multiply
+- Önem bilgisi çalışma anında kaybolur || The urgency gets lost at run time
+why: UrgentSms, NormalSms, UrgentEmail... İki boyutu ayrı nesneler yapıp birleştirirsen 2 x 2 yerine 2 + 2 class yeter. || UrgentSms, NormalSms, UrgentEmail... With each side its own object you need 2 + 2 classes, not 2 x 2.
+
+q 3 Composition'da çok görülen ama kötü olan kullanım hangisi? || Which use of composition is common but bad?
+* order.Customer.Address.City.Name gibi iç içe ulaşmak || Reaching deep, as in order.Customer.Address.City.Name
+- Parçaları constructor'dan almak || Taking the parts through the constructor
+- Parçayı private readonly alanda tutmak || Keeping a part in a private readonly field
+why: Zincirdeki her tipe bağımlı olursun (Law of Demeter). Order'a gerekeni soran bir metot ekle. || You depend on every type in the chain (the Law of Demeter). Give Order a method for what you need.
+
+q 4 Kalıtım ağacını composition'a çevirirken çoğu zaman ödenen bedel nedir? || What do you usually pay when turning an inheritance tree into composition?
+- Birim testi yazılamaz olur || Unit tests become impossible
+* Çağrıları içteki nesneye aktaran ek kod || Extra code that forwards calls to the inner object
+- Nesnelerin iki kez oluşturulması || Objects being created twice
+why: Kalıtımda üyeler hazır gelir. Composition'da istediğini elle açarsın; bu aynı zamanda neyi açtığını seçmeni sağlar. || Inheritance brings the members along. With composition you expose them by hand, which also lets you choose which.
+
+i 2 "Sahiptir" ve "bir türüdür" farkını iki örnekle anlat. || Explain "has a" and "is a" with two examples.
++ Sahiptir: composition (sipariş-satır) || Has a: composition (order and lines)
++ Bir türüdür: kalıtım (kedi-hayvan) || Is a: inheritance (cat and animal)
++ Kararsızsa composition'ı seçer || Picks composition when in doubt
+
+i 3 Loglama davranışını birçok servise eklemek istiyorsun. BaseService'ten türetmek yerine ne yaparsın, neden? || You want logging in many services. What would you do instead of deriving from a BaseService, and why?
++ ILogger'ı constructor'dan alır ya da decorator kullanır || Takes an ILogger in the constructor or uses a decorator
++ Tekli kalıtım hakkını harcamaz || Doesn't use up the single base class
++ Servisler ortak bir üst sınıfa bağlanmaz || The services aren't tied to a shared parent
+
+i 4 Bir servise loglama, cache ve yeniden deneme eklenecek. Servisi değiştirmeden nasıl tasarlarsın? || A service needs logging, caching and retries. How do you design it without changing the service?
++ Aynı interface'i uygulayan decorator'lar || Decorators that implement the same interface
++ Sıranın önemini açıklar (cache mi önce, retry mı) || Explains why the order matters (cache or retry first)
++ DI kaydını ve hata ayıklama maliyetini hesaba katar || Considers the DI registration and the cost of debugging

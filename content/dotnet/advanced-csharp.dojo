@@ -1,0 +1,440 @@
+@topic generics | Generics | Generics
+doc: dotnet/standard/generics/
+doc: dotnet/csharp/programming-guide/generics/constraints-on-type-parameters
+doc: dotnet/standard/generics/covariance-and-contravariance
+match: <T>, where T, <TKey, TValue>, <TResult>, default(T), typeof(
+
+q 1 List<string> içindeki string nedir? || What is string in List<string>?
+* Tip argümanı || A type argument
+- Listenin adı || The list's name
+- Varsayılan değer || A default value
+why: List<T> tanımındaki T yerine string geçer, liste sadece string kabul eder. || string takes the place of T in List<T>, so the list accepts only strings.
+
+q 1 Generics kullanmanın en önemli faydası nedir? || What is the main gain of generics?
+- Kodun daha kısa derlenmesi || Shorter compile times
+* Aynı kodu farklı tiplerle, tip güvenliğiyle kullanmak || Using the same code with different types, safely
+- Metotların çalışma anında tip seçip hızlanması || Methods picking a type at run time to go faster
+why: object kullansaydın cast gerekirdi ve yanlış tip ancak çalışırken fark edilirdi. || With object you'd need casts, and a wrong type would show up only at run time.
+
+q 1 Generic bir metot nasıl tanımlanır? || How is a generic method declared?
+- T First(List items) || T First(List items)
+* T First<T>(List<T> items) || T First<T>(List<T> items)
+- generic First(List<T> items) || generic First(List<T> items)
+why: Tip parametresi metot adından sonra < > içinde yazılır. || The type parameter goes in < > after the method's name.
+
+q 2 where T : class, new() ne ister? || What does where T : class, new() ask for?
+* Referans tipi ve parametresiz public constructor || A reference type with a public constructor without parameters
+- T adında bir class || A class named T
+- Interface uygulayan ve new ile gizlenen bir tip || A type that implements an interface and is hidden with new
+why: new() kısıtı sayesinde metodun içinde new T() yazabilirsin. || The new() constraint lets you write new T() in the method.
+
+q 2 T'nin CompareTo metodunu çağırabilmek için ne gerekir? || What do you need to call CompareTo on a T?
+- where T : struct || where T : struct
+* where T : IComparable<T> || where T : IComparable<T>
+- Hiçbir şey, her tipte vardır || Nothing, every type has it
+why: Derleyici T hakkında sadece kısıtların söylediğini bilir. || The compiler knows about T only what the constraints say.
+
+q 2 default(T), T = int ve T = string için ne verir? || What does default(T) give for T = int and T = string?
+* 0 ve null || 0 and null
+- 0 ve "" || 0 and ""
+- null ve null || null and null
+why: Değer tiplerinde sıfırlanmış değer, referans tiplerinde null verir. || It gives the zeroed value for value types and null for reference types.
+
+q 3 Bu atamalardan hangisi derlenir? || Which of these assignments compiles?
+- List<object> a = new List<string>(); || List<object> a = new List<string>();
+* IEnumerable<object> b = new List<string>(); || IEnumerable<object> b = new List<string>();
+- IList<object> c = new List<string>(); || IList<object> c = new List<string>();
+why: IEnumerable<out T> sadece okur (covariant). List'e izin verilseydi string listesine int eklenebilirdi. || IEnumerable<out T> only reads (it's covariant). If List were allowed, you could add an int to a list of strings.
+
+q 4 INumber<T> kısıtı neyi mümkün kılar? || What does the INumber<T> constraint make possible?
+- Sayıları otomatik olarak decimal'a çevirmeyi || Turning numbers into decimal by itself
+* int, double, decimal için tek bir toplama metodu yazmayı || Writing one sum method for int, double and decimal
+- T yerine string kullanmayı || Using string for T
+why: Generic math: interface'teki static abstract üyeler sayesinde T üzerinde + ve T.Zero kullanılır. || Generic math: static abstract members in the interface let you use + and T.Zero on a T.
+
+i 2 Generics olmasaydı List nasıl çalışırdı, ne sorun çıkardı? || How would List work without generics, and what would go wrong?
++ object tutardı, her okumada cast gerekirdi || It would hold object and need a cast on each read
++ Yanlış tip çalışırken patlardı || A wrong type would fail at run time
++ Değer tiplerinde boxing olurdu || Value types would be boxed
+
+i 3 Generic kısıtlar (where) ne işe yarar? Bir örnek ver. || What are generic constraints (where) for? Give an example.
++ T olarak hangi tiplerin verilebileceğini sınırlar || They limit which types can be given for T
++ T üzerinde hangi üyelerin kullanılabileceğini belirler || They decide which members can be used on T
++ Geçerli bir where örneği || A valid where example
+
+i 4 Covariance ve contravariance nedir? Neden List<T> covariant değildir? || What are covariance and contravariance? Why isn't List<T> covariant?
++ out: sadece dönen T, daha genel tipe atanabilir || out: T is only returned, assignable to a more general type
++ in: sadece alınan T, daha özel tipe atanabilir || in: T is only taken, assignable to a more specific type
++ List hem okur hem yazar, yanlış tip eklenebilirdi || List reads and writes, so a wrong type could be added
+
+@topic delegates-events | Delegate ve event | Delegates and events
+doc: dotnet/csharp/programming-guide/delegates/
+doc: dotnet/csharp/programming-guide/events/
+match: delegate, event, Action, Func<, EventHandler, Predicate<, +=, Invoke
+
+q 1 Delegate nedir? || What is a delegate?
+- Bir class'ın kopyası || A copy of a class
+* Bir metodu gösteren, değişkende tutulabilen tip || A type that refers to a method and can be kept in a variable
+- Bir class'ın bütün metotlarını tutan liste || A list that holds all of a class's methods
+why: Delegate sayesinde bir metodu başka bir metoda parametre olarak verebilirsin. || A delegate lets you pass a method to another method.
+
+q 1 Func<int, string> ne anlatır? || What does Func<int, string> describe?
+* int alıp string döndüren metot || A method that takes an int and returns a string
+- string alıp int döndüren metot || A method that takes a string and returns an int
+- int ve string alıp değer döndürmeyen metot || A method that takes an int and a string and returns nothing
+why: Func'ta son tip dönüş tipidir. Değer döndürmeyenler için Action kullanılır. || In a Func the last type is the return type. For no return value there's Action.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| Func<int, int> twice = x => x * 2;
+| Console.WriteLine(twice(4));
+- 4 || 4
+* 8 || 8
+- x * 2 || x * 2
+why: x => x * 2 bir lambda ifadesidir ve metot gibi çağrılır. || x => x * 2 is a lambda expression, called like a method.
+
+q 2 changed?.Invoke(this, args) yazımındaki ?. neyi önler? || What does ?. prevent in changed?.Invoke(this, args)?
+- Event'in iki kez çalışmasını || The event running twice
+* Abone yokken NullReferenceException'ı || A NullReferenceException with no subscribers
+- Bir abonenin hata fırlatmasını || A subscriber throwing an error
+why: Hiç abonesi olmayan event null'dır. || An event with no subscribers is null.
+
+q 2 event anahtar kelimesi, public bir delegate alanına göre neyi sağlar? || What does the event keyword add over a public delegate field?
+- Olayları arka planda çalıştırır || It runs the events in the background
+* Dışarıdan sadece += ve -= yapılabilir || From outside only += and -= are possible
+- Abone sayısını sınırlar || It limits the number of subscribers
+why: Dışarıdan kimse event'i tetikleyemez ya da diğer aboneleri = null ile silemez. || Nobody outside can raise the event, or wipe the other subscribers with = null.
+
+q 3 Uzun yaşayan bir servisin event'ine abone olan kısa ömürlü nesneler bellekten silinmiyor. Neden? || Short-lived objects that subscribe to a long-lived service's event stay in memory. Why?
+- GC event kullanan nesneleri temizlemez || The GC doesn't collect objects that use events
+* Servis, delegate üzerinden nesneye referans tutar || The service holds a reference to the object through the delegate
+- Event'ler unmanaged bellek kullanır || Events use unmanaged memory
+why: İşin bitince -= ile aboneliği kaldır. Bu, .NET'te sık görülen bellek sızıntısıdır. || Unsubscribe with -= when done. It's a common memory leak in .NET.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| var actions = new List<Action>();
+| for (int i = 0; i < 3; i++) actions.Add(() => Console.Write(i));
+| foreach (var a in actions) a();
+- 012 || 012
+* 333 || 333
+- 222 || 222
+why: Lambda i'nin değerini değil kendisini yakalar ve for'da tek bir i vardır. Döngü içinde kopyasını al. || The lambda captures i itself, not its value, and a for loop has one i. Copy it inside the loop.
+
+q 4 Üç aboneli bir event'te ikinci abone hata fırlatırsa ne olur? || An event has three subscribers and the second one throws. What happens?
+- Üçüncü abone yine de çalışır || The third one still runs
+* Üçüncü çalışmaz, hata event'i tetikleyene gider || The third doesn't run, and the error goes to whoever raised the event
+- Üçüncü yine çalışır, hata sonunda toplu fırlatılır || The third still runs, and the errors are thrown together at the end
+why: Aboneler sırayla, aynı çağrı içinde çalışır. Ayrı tutmak için GetInvocationList ile tek tek çağırabilirsin. || Subscribers run in turn within one call. To keep them apart, call them one by one through GetInvocationList.
+
+i 2 Action, Func ve Predicate arasındaki fark nedir? || What is the difference between Action, Func and Predicate?
++ Action değer döndürmez || Action returns nothing
++ Func son tip parametresini döndürür || Func returns its last type parameter
++ Predicate bool döndürür || Predicate returns a bool
+
+i 3 Event ile doğrudan metot çağırmak arasındaki farkı bir örnekle anlat. || Explain the difference between an event and calling a method directly, with an example.
++ Yayınlayan, abonelerin kim olduğunu bilmez || The publisher doesn't know who its subscribers are
++ Sıfır ya da çok abone olabilir || There can be none or many subscribers
++ Sipariş oluşunca bildirim gibi uygun bir örnek || A fitting example, such as a notice when an order is placed
+
+i 4 Bir process içindeki event ile mesaj kuyruğu arasında nasıl seçim yaparsın? || How do you choose between an in-process event and a message queue?
++ Event aynı process'te ve çağrı sırasında çalışır || An event runs in the same process, during the call
++ Kuyruk kalıcılık, yeniden deneme ve servis ayrımı sağlar || A queue brings durability, retries and separate services
++ Kuyruğun bedeli: gecikme, tekrar eden mesaj, işletim || A queue costs delay, duplicate messages and operations
+
+@topic linq | LINQ | LINQ
+doc: dotnet/csharp/linq/
+doc: dotnet/csharp/linq/get-started/introduction-to-linq-queries
+match: .Where(, .Select(, .GroupBy(, .OrderBy(, .FirstOrDefault(, .Any(, .ToList(, .SelectMany(, .Join(, System.Linq
+
+q 1 Where ne yapar? || What does Where do?
+- Elemanları sıralar || Sorts the elements
+* Koşula uyan elemanları seçer || Keeps the elements that meet a condition
+- Elemanları dönüştürür || Transforms the elements
+why: Dönüştüren Select, sıralayan OrderBy'dır. || Select transforms and OrderBy sorts.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| int[] n = [1, 2, 3, 4];
+| Console.WriteLine(n.Where(x => x % 2 == 0).Sum());
+- 4 || 4
+* 6 || 6
+- 10 || 10
+why: Çift sayılar 2 ve 4'tür, toplamı 6 eder. || The even numbers are 2 and 4, and they add up to 6.
+
+q 1 Koşula uyan eleman yoksa FirstOrDefault ne döndürür? || What does FirstOrDefault return when nothing meets the condition?
+- Hata fırlatır || It throws
+* Tipin varsayılan değerini || The type's default value
+- Koleksiyonun ilk elemanını || The collection's first element
+why: Referans tiplerinde null, int'te 0 döner. First ise InvalidOperationException fırlatır. || That's null for reference types and 0 for int. First throws an InvalidOperationException.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| var list = new List<int> { 1, 2 };
+| var query = list.Where(x => x > 0);
+| list.Add(3);
+| Console.WriteLine(query.Count());
+- 2 || 2
+* 3 || 3
+- Hata fırlatır || It throws
+why: Sorgu tanımlandığında değil, sonucu istendiğinde çalışır (deferred execution). || The query runs when its result is asked for, not when it's defined (deferred execution).
+
+q 2 En az bir ödenmemiş sipariş var mı diye bakmanın en iyi yolu hangisi? || Which is the best way to see if there is an unpaid order?
+- orders.Where(o => !o.Paid).Count() > 0 || orders.Where(o => !o.Paid).Count() > 0
+* orders.Any(o => !o.Paid) || orders.Any(o => !o.Paid)
+- orders.Where(o => !o.Paid).ToList() != null || orders.Where(o => !o.Paid).ToList() != null
+why: Any ilk uyanı bulunca durur. ToList hiç null dönmediği için son seçenek hep true verir. || Any stops at the first match. ToList never returns null, so the last one is always true.
+
+q 2 Her siparişin satır listesini tek bir düz listeye çevirmek için ne kullanılır? || What turns the line lists of all orders into one flat list?
+- Select || Select
+* SelectMany || SelectMany
+- GroupBy || GroupBy
+why: Select liste listesi verir, SelectMany iç listeleri birleştirir. || Select gives a list of lists; SelectMany joins the inner lists.
+
+q 3 Veritabanından gelen bu sorgunun sorunu nedir? || What is wrong with this query from the database?
+| var active = db.Users.ToList().Where(u => u.IsActive);
+- Derlenmez || It doesn't compile
+* Bütün kullanıcılar belleğe çekilir, filtre sonra uygulanır || All users are loaded into memory and filtered afterwards
+- Where, ToList'ten sonra geldiği için hiç uygulanmaz || Where is never applied because it comes after ToList
+why: Where'i ToList'ten önce yaz: filtre SQL'e çevrilir ve sadece gereken satırlar gelir. || Put Where before ToList: the filter becomes SQL and only the rows you need come back.
+
+q 4 Bir IEnumerable sorgusunu iki kez foreach ile gezmenin riski nedir? || What is the risk of going through an IEnumerable query with foreach twice?
+- İkinci seferde hep boş gelir || It's always empty the second time
+* Sorgu baştan çalışır: iş iki kez yapılır, sonuç değişebilir || The query runs again: the work is done twice and the result may differ
+- İkinci gezinme ilk sonucu cache'ten okur, yenileri görmez || The second pass reads the first result from a cache and misses new ones
+why: Sonucu birden çok kez kullanacaksan ToList ya da ToArray ile bir kez al. || If you use the result more than once, take it once with ToList or ToArray.
+
+i 2 First, FirstOrDefault ve Single arasındaki fark nedir? || What is the difference between First, FirstOrDefault and Single?
++ First: ilk uyan, yoksa hata || First: the first match, or an error
++ FirstOrDefault: yoksa varsayılan değer || FirstOrDefault: a default value if there's none
++ Single: tam bir tane olmalı, yoksa hata || Single: exactly one, or an error
+
+i 3 Deferred execution nedir ve ne zaman sorun çıkarır? || What is deferred execution, and when does it cause trouble?
++ Sorgu, sonucu istendiğinde çalışır || The query runs when its result is asked for
++ ToList, Count ve foreach gibi çalıştıran işlemleri sayar || Names what runs it: ToList, Count, foreach
++ Tekrar çalışma ya da değişen kaynak gibi bir sorun || A problem such as running again or a source that changed
+
+i 4 IEnumerable ile IQueryable farkı, veritabanı sorgularının performansını nasıl etkiler? || How does IEnumerable versus IQueryable affect the performance of database queries?
++ IQueryable ifadeyi SQL'e çevirir, IEnumerable bellekte çalışır || IQueryable becomes SQL, IEnumerable runs in memory
++ Erken ToList/AsEnumerable gereksiz satır çeker || An early ToList/AsEnumerable loads rows you don't need
++ Üretilen SQL'i loglayıp kontrol eder || Logs the generated SQL and checks it
+
+@topic async-await | async/await | async/await
+doc: dotnet/csharp/asynchronous-programming/
+doc: dotnet/csharp/asynchronous-programming/async-scenarios
+match: async, await, Task, Task<, ValueTask, CancellationToken, Task.WhenAll, ConfigureAwait, .Result, .Wait()
+
+q 1 Web API'de await kullanmanın asıl faydası nedir? || What is the main gain of await in a web API?
+- Tek bir sorgu daha hızlı çalışır || A single query runs faster
+* Beklerken thread başka isteklere hizmet eder || The thread serves other requests while waiting
+- Kod otomatik olarak birçok thread'de çalışır || The code runs on many threads by itself
+why: Veritabanı cevabını beklemek thread gerektirmez. Aynı sunucu daha çok isteği karşılar. || Waiting for the database needs no thread, so the same server handles more requests.
+
+q 1 int döndüren bir async metodun dönüş tipi ne olur? || What is the return type of an async method that gives an int?
+- int || int
+* Task<int> || Task<int>
+- async<int> || async<int>
+why: Task<int> "ileride bir int gelecek" demektir, await ile değerini alırsın. || Task<int> means "an int will come later"; await gets it.
+
+q 1 Değer döndürmeyen bir async metot genelde ne döndürmeli? || What should an async method without a result usually return?
+- void || void
+* Task || Task
+- null || null
+why: Task döndürürse çağıran bekleyebilir ve hatayı yakalayabilir. async void sadece event handler'lar içindir. || With a Task the caller can wait and catch errors. async void is only for event handlers.
+
+q 2 Birbirinden bağımsız iki HTTP isteğini birlikte beklemenin yolu hangisi? || How do you wait for two independent HTTP requests together?
+| var a = client.GetStringAsync(url1);
+| var b = client.GetStringAsync(url2);
+- a.Wait(); b.Wait(); || a.Wait(); b.Wait();
+* await Task.WhenAll(a, b); || await Task.WhenAll(a, b);
+- await Task.Run(a, b); || await Task.Run(a, b);
+why: İki istek aynı anda sürer, toplam süre yavaş olanınki kadardır. Wait ise thread'i boşa bekletir. || Both run at once, so it takes as long as the slower one. Wait would hold a thread for nothing.
+
+q 2 GetAsync().Result neden sakıncalıdır? || Why is GetAsync().Result a bad idea?
+- Sonucu yanlış döndürür || It returns a wrong result
+* Thread'i bloke eder, bazı ortamlarda kilitlenmeye yol açar || It blocks the thread, and in some environments deadlocks
+- Metodu iki kez çalıştırır ve sonuncuyu döndürür || It runs the method twice and returns the last result
+why: ASP.NET Core'da thread havuzunu tüketir. WPF gibi SynchronizationContext olan yerlerde deadlock yapabilir. || In ASP.NET Core it starves the thread pool. Where there's a SynchronizationContext, as in WPF, it can deadlock.
+
+q 2 CancellationToken ne işe yarar? || What is a CancellationToken for?
+- İşlemi zorla öldürür || It kills the operation by force
+* İşleme "artık gerek yok" bilgisini taşır || It tells the operation it's no longer needed
+- İşleme ne kadar süre kaldığını bildirir || It tells the operation how much time is left
+why: İptal iş birliğiyle olur: metot token'ı kontrol eder ya da alttaki çağrıya geçirir. || Cancelling is cooperative: the method checks the token or passes it to the call below.
+
+q 3 İstemci bağlantıyı kapatınca veritabanı sorgusunun da durması için ne yaparsın? || How do you make the database query stop when the client disconnects?
+- Sorguyu Task.Run içine alırsın || Put the query in a Task.Run
+* Endpoint'e CancellationToken ekleyip ToListAsync'e geçirirsin || Add a CancellationToken to the endpoint and pass it to ToListAsync
+- DbContext'i singleton yapıp istek sonunda Dispose edersin || Make the DbContext a singleton and dispose it when the request ends
+why: ASP.NET Core, parametredeki token'ı isteğin iptaline (RequestAborted) bağlar. || ASP.NET Core ties the token parameter to the request being aborted (RequestAborted).
+
+q 4 Task.WhenAll içindeki iki iş de hata verdi. await ne fırlatır? || Both tasks in a Task.WhenAll failed. What does await throw?
+- İkisini içeren AggregateException || An AggregateException with both
+* Hatalardan yalnızca birini || Only one of the errors
+- Hiçbir şey || Nothing
+why: await ilk hatayı fırlatır. Hepsini görmek için WhenAll'un döndürdüğü Task'ın Exception'ına bak. || await throws the first one. To see them all, look at the Exception of the Task that WhenAll returned.
+
+# pdf 5
+i 2 Bir endpoint veritabanını await ederken isteği işleyen thread'e ne olur? || What happens to the thread handling a request while the endpoint awaits the database?
++ Thread havuza döner ve başka isteğe bakar || The thread goes back to the pool and serves another request
++ Sonuç gelince metot kaldığı yerden devam eder || The method goes on from there when the result comes
++ Devam eden thread farklı olabilir || It may go on with a different thread
+
+i 3 async/await bir işi hızlandırır mı? Açıkla. || Does async/await make a job faster? Explain.
++ Tek bir işi hızlandırmaz || It doesn't speed up a single job
++ Beklerken thread serbest kalır, daha çok istek karşılanır || The thread is free while waiting, so more requests are handled
++ CPU yoğun iş için çözüm olmadığını belirtir || Says it isn't the answer for CPU-heavy work
+
+# pdf 60
+i 3 CancellationToken'ı endpoint'ten veritabanına kadar iletmek neyi korur? || What does passing a CancellationToken from the endpoint down to the database protect?
++ İstemci gidince ya da süre dolunca iş durur || The work stops when the client leaves or time runs out
++ Bağlantı, CPU ve bellek boşa harcanmaz || No connection, CPU or memory is wasted
++ Yarım kalmaması gereken yazmada dikkatli davranır || Is careful with writes that mustn't stop halfway
+
+i 4 Üretimde thread pool starvation'dan şüpheleniyorsun. Nasıl doğrular ve düzeltirsin? || You suspect thread pool starvation in production. How do you confirm and fix it?
++ Düşük CPU, artan kuyruk ve thread sayısını sayaçlarla görür || Sees low CPU with a growing queue and thread count in the counters
++ Stack'lerde .Result/.Wait gibi bloke eden çağrıyı bulur || Finds the blocking call (.Result/.Wait) in the stacks
++ Baştan sona async yapar; MinThreads'i geçici önlem sayar || Makes it async all the way; treats MinThreads as a stopgap
+
+@topic thread-safety | Thread güvenliği | Thread safety
+doc: dotnet/standard/threading/managed-threading-best-practices
+doc: dotnet/csharp/language-reference/statements/lock
+match: lock, Lock , Monitor, Interlocked, SemaphoreSlim, ConcurrentDictionary, Parallel., volatile, static
+
+q 1 Race condition nedir? || What is a race condition?
+- Kodun çok hızlı çalışması || Code running very fast
+* Sonucun thread'lerin çalışma sırasına göre değişmesi || The result depending on the order the threads run in
+- İki thread'in birbirini sonsuza kadar beklemesi || Two threads waiting for each other forever
+why: Çoğu zaman doğru çalışır, bazen bozulur. Bu yüzden bulması zordur. || It works most of the time and breaks sometimes, which makes it hard to find.
+
+q 1 lock ne sağlar? || What does lock give you?
+* Bloğu aynı anda sadece bir thread çalıştırır || Only one thread runs the block at a time
+- Blok daha hızlı çalışır || The block runs faster
+- Bloktaki hatalar diğer thread'lere geçmez || Errors in the block don't reach other threads
+why: Diğer thread'ler kilit bırakılana kadar bekler. || The other threads wait until the lock is released.
+
+q 1 ASP.NET Core'da static bir List'e birden çok istek yazarsa ne olabilir? || Several requests write to a static List in ASP.NET Core. What can happen?
+- Her istek kendi kopyasını alır || Each request gets its own copy
+* Veri kaybolabilir ya da hata çıkabilir || Data can be lost or errors can come up
+- Framework yazmaları sıraya koyar || The framework puts the writes in line
+why: İstekler farklı thread'lerde çalışır, List ise eşzamanlı yazmaya karşı güvenli değildir. || Requests run on different threads, and List isn't safe for writes at the same time.
+
+q 2 count++ birden çok thread'de neden güvenli değildir? || Why isn't count++ safe across threads?
+- int 32 bit olduğu için || Because int is 32 bits
+* Oku, artır, yaz diye üç adım olduğu için || Because it's three steps: read, add, write
+- Derleyici onu lock ile sardığı için || Because the compiler wraps it in a lock
+why: İki thread aynı değeri okursa bir artış kaybolur. Interlocked.Increment tek adımda yapar. || If two threads read the same value, one increment is lost. Interlocked.Increment does it in one step.
+
+q 2 .NET 9 ve sonrasında kilit nesnesi için önerilen hangisi? || Which lock object is recommended on .NET 9 and later?
+- lock (this) || lock (this)
+- public static readonly string Gate = "orders"; || public static readonly string Gate = "orders";
+* private readonly Lock _gate = new(); || private readonly Lock _gate = new();
+since: C# 13
+why: System.Threading.Lock bu iş içindir. this ve string'i başka kod da kilitleyebilir. || System.Threading.Lock is made for this. Other code could lock on this or on the string too.
+
+q 2 Neden lock bloğunun içinde await kullanamazsın? || Why can't you use await inside a lock block?
+- await sadece Main'de çalışır || await works only in Main
+* Kilidi alan thread bırakmalıdır, await sonrası thread değişebilir || The thread that took it must release it, and after await it may be another
+- await, bloktaki değişkenleri sıfırladığı için sonuç kaybolur || await resets the block's variables, so the result is lost
+why: Derleyici izin vermez. Async kodda SemaphoreSlim(1, 1) ve WaitAsync kullanılır. || The compiler refuses. In async code use a SemaphoreSlim(1, 1) with WaitAsync.
+
+q 3 Bu kod ConcurrentDictionary kullandığı halde neden hatalı olabilir? || Why can this code be wrong even with a ConcurrentDictionary?
+| if (!stock.ContainsKey(id)) stock[id] = 0;
+| stock[id] = stock[id] + 1;
+- ConcurrentDictionary indexer'ı desteklemez || ConcurrentDictionary has no indexer
+* Her çağrı güvenlidir ama aradaki adımlar bir bütün değildir || Each call is safe, but the steps together aren't one
+- ContainsKey bütün sözlüğü kilitlediği için ikinci satır çalışmaz || ContainsKey locks the whole dictionary, so the second line can't run
+why: Okuma ile yazma arasına başka thread girebilir. AddOrUpdate(id, 1, (_, n) => n + 1) kullan. || Another thread can get in between the read and the write. Use AddOrUpdate(id, 1, (_, n) => n + 1).
+
+q 4 İki thread iki kilidi ters sırayla alıyor. Ne olabilir ve nasıl önlenir? || Two threads take two locks in opposite order. What can happen, and how is it prevented?
+- Veri iki kez yazılır; kilitler static yapılır || Data is written twice; make the locks static
+* Deadlock; kilitler her yerde aynı sırayla alınır || A deadlock; take the locks in the same order everywhere
+- Hiçbir şey; .NET bunu çözer || Nothing; .NET sorts it out
+why: Her biri diğerinin tuttuğu kilidi bekler ve ikisi de ilerleyemez. || Each waits for the lock the other holds, and neither moves on.
+
+i 2 Race condition nedir? lock ile nasıl önlersin? || What is a race condition, and how do you prevent it with lock?
++ Sonuç thread sırasına bağlıdır || The result depends on the threads' order
++ lock aynı anda tek thread'e izin verir || lock lets one thread in at a time
++ Ortak veriye her erişim aynı kilidi kullanır || Every access to the shared data uses the same lock
+
+i 3 Birden çok sunucuda çalışan bir API'de stok düşmek için lock yeterli mi? Neden? || Is lock enough for reducing stock in an API that runs on several servers? Why?
++ Hayır, lock tek bir process içinde geçerlidir || No, lock works only within one process
++ Veritabanı düzeyinde koruma önerir (concurrency token, atomik update) || Suggests protection in the database (a concurrency token, an atomic update)
++ Yarış durumunu doğru tarif eder || Describes the race correctly
+
+# pdf 59
+i 3 Singleton bir serviste birden çok istek aynı alanı değiştirirse ne olur? || What happens when several requests change the same field in a singleton service?
++ Kayıp güncelleme ya da bozuk koleksiyon || Lost updates or a corrupted collection
++ Bir kullanıcının verisi diğerine sızabilir || One user's data can leak to another
++ Durumu isteğe taşır ya da thread-safe yapı kullanır || Moves the state to the request or uses a thread-safe type
+
+i 4 Çok beklenen bir kilidin verimi düşürdüğünü nasıl anlar ve azaltırsın? || How do you find that a contended lock hurts throughput, and how do you reduce it?
++ Kilit bekleme sayacı ya da trace ile görür || Sees it with the lock contention counter or a trace
++ Kilit altındaki işi kısaltır, I/O'yu dışarı alır || Shortens the work under the lock and moves I/O out
++ Kilidi böler, Interlocked ya da değişmez veri kullanır || Splits the lock, or uses Interlocked or immutable data
+
+@topic gc-disposable | GC ve IDisposable | GC and IDisposable
+doc: dotnet/standard/garbage-collection/fundamentals
+doc: dotnet/standard/garbage-collection/implementing-dispose
+match: IDisposable, IAsyncDisposable, using , await using, Dispose, GC., ~, HttpClient, FileStream
+
+q 1 Garbage collector ne yapar? || What does the garbage collector do?
+- Kullanılmayan kodu siler || Deletes code that isn't used
+* Artık ulaşılamayan nesnelerin belleğini geri alır || Takes back the memory of objects that can't be reached any more
+- Kapsamı biten değişkenlerin belleğini anında siler || Frees variables the moment their scope ends
+why: Bir nesneyi gösteren referans kalmadığında GC onu uygun bir zamanda temizler. || Once nothing refers to an object, the GC cleans it up at a time that suits it.
+
+q 1 using bildirimi neyi garanti eder? || What does a using declaration guarantee?
+| using var file = File.OpenRead(path);
+- Dosyanın var olduğunu || That the file exists
+* Kapsam bitince Dispose'un çağrılacağını || That Dispose is called at the end of the scope
+- Dosyanın metot bitince silineceğini || That the file is deleted when the method ends
+why: Hata çıksa bile Dispose çalışır ve dosya kapanır. || Dispose runs and the file closes even if there's an error.
+
+q 1 Hangisi Dispose edilmesi gereken bir kaynaktır? || Which one is something you have to dispose?
+- int || int
+- string || string
+* FileStream || FileStream
+why: FileStream işletim sisteminden bir dosya tutar. int ve string sadece bellektir. || A FileStream holds a file from the operating system. An int and a string are only memory.
+
+q 2 Dispose çağırmak nesnenin belleğini hemen boşaltır mı? || Does calling Dispose free the object's memory right away?
+- Evet || Yes
+* Hayır, kaynağı bırakır; belleği GC sonra alır || No, it releases the resource; the GC takes the memory later
+- Evet, GC'yi o nesne için hemen çalıştırır || Yes, it runs the GC for that object at once
+why: Dispose bağlantı ve dosya gibi kaynaklar içindir, GC'nin yerine geçmez. || Dispose is for resources such as connections and files; it doesn't replace the GC.
+
+q 2 GC'de nesil (generation) mantığı neye dayanır? || What are the GC's generations based on?
+* Yeni nesnelerin çoğu kısa yaşar || Most new objects live a short time
+- Büyük nesneler önce silinir || Big objects go first
+- Her class'ın kendi nesli vardır || Each class has its own generation
+why: Gen 0 sık ve ucuz toplanır. Hayatta kalanlar Gen 1'e, sonra Gen 2'ye geçer. || Gen 0 is collected often and cheaply. What survives moves to Gen 1, then Gen 2.
+
+q 3 Her istekte new HttpClient() oluşturup Dispose etmenin riski nedir? || What is the risk of creating and disposing a new HttpClient() on each request?
+- HttpClient Dispose edilemez || An HttpClient can't be disposed
+* Kapanan bağlantılar bir süre bekler, portlar tükenebilir || Closed connections linger for a while, and ports can run out
+- Her yeni HttpClient DNS'i tekrar sorduğu için yavaşlar || Each new HttpClient asks the DNS again, which slows it
+why: IHttpClientFactory ya da uzun ömürlü tek bir HttpClient (PooledConnectionLifetime ile) kullan. || Use IHttpClientFactory, or one long-lived HttpClient with PooledConnectionLifetime.
+
+q 3 Sadece managed ve disposable bir alan tutan sealed class'ta ne yeterlidir? || What is enough in a sealed class that only holds a managed, disposable field?
+- Finalizer ve GC.Collect || A finalizer and GC.Collect
+* Dispose içinde alanın Dispose'unu çağırmak || Calling the field's Dispose in your own Dispose
+- Dispose içinde GC.Collect çağırmak || Calling GC.Collect in Dispose
+why: Finalizer sadece unmanaged kaynağı doğrudan tutan tipler içindir ve toplama maliyetini artırır. || A finalizer is only for types that hold an unmanaged resource directly, and makes collecting cost more.
+
+q 4 85.000 byte ve üzerindeki nesneler nereye gider, bunun etkisi nedir? || Where do objects of 85,000 bytes or more go, and what follows?
+- Stack'e gider, hızlı silinir || To the stack, and they go quickly
+* Large Object Heap'e gider, Gen 2 ile toplanır || To the large object heap, collected with Gen 2
+- Gen 0'a gider, her toplamada kopyalanır || To Gen 0, copied on each collection
+why: Sık büyük dizi oluşturmak pahalı Gen 2 toplamalarını artırır. ArrayPool ile dizileri yeniden kullan. || Making large arrays often brings more of the expensive Gen 2 collections. Reuse arrays with ArrayPool.
+
+# pdf 9
+i 2 IDisposable dosya ve veritabanı bağlantılarında nasıl yardımcı olur? || How does IDisposable help with files and database connections?
++ GC'nin zamanında bırakmayacağı kaynağı bırakır || Releases what the GC wouldn't release in time
++ using, hata olsa da Dispose'u çağırır || using calls Dispose even on an error
++ Bağlantı kapanınca havuza döner || A closed connection goes back to the pool
+
+i 3 .NET'te GC varken bellek sızıntısı nasıl olur? Bir örnek ver. || How can a .NET program leak memory when it has a GC? Give an example.
++ Hâlâ referans verilen nesne toplanmaz || An object still referred to isn't collected
++ Static koleksiyon, event aboneliği ya da sınırsız cache örneği || An example: a static collection, an event subscription or a cache without limits
++ Çözümünü söyler || Says how to fix it
+
+i 4 GC'nin nesilleri, LOH ve Server GC'nin bir API'nin gecikmesine etkisini anlat. || Explain how the GC's generations, the LOH and Server GC affect an API's latency.
++ Gen 0 ucuz, Gen 2 pahalıdır || Gen 0 is cheap, Gen 2 is expensive
++ Büyük nesneler LOH'a gider, Gen 2 ile toplanır || Large objects go to the LOH, collected with Gen 2
++ Server GC verim için daha çok bellek kullanır || Server GC uses more memory for throughput
