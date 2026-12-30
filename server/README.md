@@ -57,7 +57,9 @@ certificate by itself, so ports 80 and 443 must be open.
 
 ```bash
 cp .env.example .env      # fill it in; never commit it
-docker compose up -d --build
+docker compose --profile https up -d --build
 ```
+
+If nginx already runs there, leave out `--profile https` and use [nginx.conf.example](nginx.conf.example).
 
 The ranking page is then at `https://<SITE>/`.

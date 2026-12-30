@@ -23,6 +23,8 @@ public sealed class GitHubClient(HttpClient http, IOptions<GitHubOptions> option
 {
     private readonly GitHubOptions _app = options.Value;
 
+    public bool Ready => _app is { ClientId.Length: > 0, ClientSecret.Length: > 0 };
+
     public Uri SignInPage(string state) =>
         new($"https://github.com/login/oauth/authorize?client_id={Uri.EscapeDataString(_app.ClientId)}&state={Uri.EscapeDataString(state)}");
 

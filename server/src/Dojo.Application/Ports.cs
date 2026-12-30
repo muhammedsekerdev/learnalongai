@@ -20,6 +20,9 @@ public interface ICatalog
 
 public interface IGitHub
 {
+    /// <summary>False until the server has the keys of its GitHub app.</summary>
+    bool Ready { get; }
+
     /// <summary>Where the browser goes to sign in. Asks for no permissions.</summary>
     Uri SignInPage(string state);
 

@@ -36,6 +36,8 @@ public sealed class Server : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The code GitHub "sends back" is the user: "7:ada".</summary>
     private sealed class FakeGitHub : IGitHub
     {
+        public bool Ready => true;
+
         public Uri SignInPage(string state) => new($"https://github.test/authorize?state={state}");
 
         public Task<GitHubUser?> WhoIs(string code, CancellationToken stop) =>

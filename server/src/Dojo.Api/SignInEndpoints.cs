@@ -13,8 +13,9 @@ public static class SignInEndpoints
     public static void MapSignIn(this IEndpointRouteBuilder app)
     {
         // The editor's side.
-        app.MapPost("/sign-in", async (SignInService signIns, HttpRequest request, IConfiguration settings, CancellationToken stop) =>
+        app.MapPost("/sign-in", async (SignInService signIns, IGitHub gitHub, HttpRequest request, IConfiguration settings, CancellationToken stop) =>
         {
+            if (!gitHub.Ready) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             var started = await signIns.Start(stop);
             var site = settings["PublicUrl"]?.TrimEnd('/') ?? $"{request.Scheme}://{request.Host}";
             return Results.Ok(new { started.Id, started.Secret, started.Code, started.ExpiresAt, Url = $"{site}/sign-in/{started.Id}" });

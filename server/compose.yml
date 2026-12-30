@@ -1,4 +1,5 @@
-# The whole server: the ranking, its database, and Caddy for HTTPS.
+# The ranking and its database, for a proxy on the same computer (127.0.0.1:5090); see nginx.conf.example.
+# Without one, `--profile https` adds Caddy, which gets the HTTPS certificate itself.
 # Copy .env.example to .env, fill it in, then: docker compose up -d --build
 name: code-dojo
 
@@ -6,6 +7,7 @@ services:
   database:
     image: postgres:16-alpine
     restart: unless-stopped
+    mem_limit: 256m
     environment:
       POSTGRES_USER: dojo
       POSTGRES_DB: dojo
@@ -18,23 +20,27 @@ services:
       retries: 12
 
   api:
+    image: code-dojo-api
     build:
       context: ..
       dockerfile: server/Dockerfile
     restart: unless-stopped
+    mem_limit: 300m
+    ports: ["127.0.0.1:5090:8080"]
     depends_on:
       database:
         condition: service_healthy
     environment:
       ConnectionStrings__Dojo: Host=database;Database=dojo;Username=dojo;Password=${DATABASE_PASSWORD}
-      GitHub__ClientId: ${GITHUB_CLIENT_ID:?}
-      GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET:?}
+      GitHub__ClientId: ${GITHUB_CLIENT_ID:-}
+      GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET:-}
       PublicUrl: https://${SITE:?}
-      # Only Caddy reaches this port: what it says of the caller's address is true.
+      # Only the proxy reaches the port: what it says of the caller's address is true.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
 
   caddy:
     image: caddy:2-alpine
+    profiles: [https]
     restart: unless-stopped
     depends_on: [api]
     command: caddy reverse-proxy --from ${SITE} --to api:8080
