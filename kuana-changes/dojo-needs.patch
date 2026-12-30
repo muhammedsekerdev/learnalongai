@@ -1,0 +1,2151 @@
+diff --git a/docs/extension-ui.md b/docs/extension-ui.md
+index 5b5c43b..74a4cf9 100644
+--- a/docs/extension-ui.md
++++ b/docs/extension-ui.md
+@@ -275,7 +275,7 @@ Everything is under `[kuana]` in `extension.toml`.
+ | Key | Meaning |
+ | --- | --- |
+ | `api` | The interface version the code is built for: `"0.1"` (the default) or `"0.2"`. See [Versions](#versions). |
+-| `permissions` | What the code may do beyond its own folder: `"process"`, `"network"`, `"workspace-files"`, `"workspace-write"` (0.2). See [Permissions](#permissions). |
++| `permissions` | What the code may do beyond its own folder: `"process"`, `"network"`, `"workspace-files"`, `"workspace-write"` and `"agent-sessions"` (0.2). See [Permissions](#permissions). |
+ | `[kuana.allow]` | Narrows `process` to the programs and `network` to the hosts it lists: `process = ["docker"]`, `network = ["api.github.com", "*.example.com"]`. See [Narrowing permissions](#narrowing-permissions). |
+ | `events` | 0.2: what the code's `on-event` hears about. See [Events](#events). |
+ | `[kuana.views.<id>]` | A view. `title`; `icon`; `when`: `"always"` (the default), `"file:<name>"` (shown when the project has that file or folder, such as `compose.yaml`) or `"language:<name>"` (shown while a file in that language is open, such as `Go`). |
+@@ -371,6 +371,8 @@ is a small extension that uses them: it transforms the selection and counts word
+ | `set-status(item, status)` | What a `[kuana.status.<id>]` item shows in this window: text (up to 40 characters), an icon, a tone, a tooltip. None hides it. | |
+ | `set-timer(name, seconds, repeat)`, `clear-timer(name)` | Tells `on-event` in `seconds` (1 at least), again and again with `repeat`. | |
+ | `spawn-process(name, program, args, cwd, panel)` | Starts a program and comes back at once. Its output goes to `panel` as it comes, when one is named. | `process`, trusted project |
++| `show-card(session, card)` | Shows a card under an agent session's transcript; none takes it away. See [Cards](#cards-in-agent-sessions). | `agent-sessions` |
++| `show-map(shown, open)` | Shows a map (meters, and groups of items drawn as a tree) in a tab. See [Maps](#maps). | |
+ | `kill-process(name)` | Ends a program `spawn-process` started, and what it started. The name is free when it returns, and nothing more of that program arrives. | |
+ | `append-panel(panel, lines)` | Adds lines to the end of a panel's text, where `show-panel` replaces it. | |
+ | `show-results(title, nodes)` | Shows a tree in the Find panel, like Find Usages' results: rows with a label, detail, icon, tone and a place to go (a file, line and column). Same title again: that tab is filled in place. | `workspace-files` for places in project files |
+@@ -429,15 +431,65 @@ events = ["file-saved", "editor-changed"]
+ | `file-saved` | An explicit Save (not auto-save) | the file | yes |
+ | `editor-changed` | The user moved to another file's tab and stayed 200 ms; also for the tab a window opens with | the file | yes |
+ | `settings-changed` | The extension's own settings changed | | |
++| `agent-started` | A prompt goes to an agent; `data` is JSON | | |
++| `agent-edited` | An agent's edit of a file is done; `data` is JSON | the file | yes |
++| `agent-finished` | An agent's turn ended; `data` is JSON | | |
+ | `timer` | A timer is due (never listed); its name is in `data` | | |
+ | `process-output` | A program started with `spawn-process` printed lines; `data` is JSON | | |
+ | `process-exited` | Such a program ended (never listed); `data` is JSON | | |
++| `card-answered` | A choice was clicked on the extension's card (never listed); `data` is `{"session": "…", "choice": "…"}` | | |
++| `card-closed` | The user closed the card (never listed); `data` is `{"session": "…"}` | | |
+ 
+ File events come only for files the code can reach: ones in its own folder, and project files when it has
+ `workspace-files` (the user is asked before the first one). A save of a file in the extension's own folder always
+ arrives, listed or not. There are no events for typing or moving the caret: a command asks for the selection when it
+ runs. An error from `on-event` shows as a notification.
+ 
++#### What agents do
++
++The `agent-…` events follow [agent sessions](ai.md) of the window, whichever agent runs them. They need the
++`agent-sessions` permission, which the user is asked for before the first one. `data` always has `session` (the same
++for every event of one session) and `agent` (its name), and:
++
++| Event | Also in `data` |
++| --- | --- |
++| `agent-started` | `prompt`: what the user asked |
++| `agent-edited` | `old` and `new`: the text before (null in a new file) and after the edit, as the agent reports them: some give the changed part, others (Kuana's own) the whole file |
++| `agent-finished` | `answer`: the agent's closing words. `files`: what the turn changed, each `{ "path", "change", "before", "after" }`, where `change` is `added`, `changed` or `removed` and the texts are the whole file |
++
++`agent-edited` comes while the agent still works, one per edit, when the agent reports the edit's text. Only files in
++the project (or in the session's own worktree) are told. A text is null where there's no file, where it isn't text, or
++where the event would hold over 1 MB of text. The events only tell: an extension can't answer an agent or stop it.
++
++#### Maps
++
++`show-map(shown, open)` draws groups of items as a tree in a tab: a roadmap, a build's stages, what depends on what.
++You say what's on it and Kuana places it: each group goes under the groups in its `needs` and is joined to them. Each
++item has a ring of `total` parts with `done` of them filled in, in its tone's color, and a check mark once all are.
++Meters go across the top as bars; the one that's `selected` is outlined. Clicking an item or a meter runs its
++`command` with its `id` as the target.
++
++With `open`, the map gets a tab, or its tab comes forward; without it, only a map that's already open changes, so
++call it that way whenever your data does. A map is known by its `id`, so its title can change. It isn't kept when the project is reopened.
++A map has at most 8 meters, 100 groups and 1000 items.
++
++#### Cards in agent sessions
++
++`show-card(session, card)` puts a card between a session's transcript and its composer, for something to read or
++answer while the agent works. `session` is the one an `agent-…` event named, open in the same window. From top to
++bottom a card has a title (with a dim detail after it), Markdown text, lines of code (each unchanged, added or
++removed, under a title such as the file's name), choices, a Markdown note and small buttons in a row (`actions`, for
++what isn't an answer: "Later", "Next"). The choices and buttons stay in sight; a long text or code scrolls.
++
++A click on a choice or button tells `on-event` `card-answered` with its id. The card stays until the code shows the
++next one, so an answer can be marked by showing the same card with `success` and `error` tones on its choices and a
++note that explains it. The close button takes the card away and tells `card-closed`; `show-card` with no card takes
++it away from code.
++
++A card carries the extension's name, never takes the keyboard and isn't saved with the session. A session shows one
++at a time: `show-card` fails while another extension's is there. The text and the note may be 16 KB each, with at most
++8 choices and 6 buttons; code past 60 lines is left out.
++
+ Kuana doesn't load an extension's code while it starts: the first events are handed over two seconds after the
+ first window opens, in order.
+ 
+@@ -458,6 +510,7 @@ The code can only use what the manifest declares, and Kuana asks the user the fi
+ | `network` | make HTTP requests (`http-request`) |
+ | `workspace-files` | read the open project's files and open them (`read-project-file`, project paths in `open-file`, `editor`, file events) |
+ | `workspace-write` | change the open project's files (`write-project-file`, `apply-edits` on a project file); 0.2 |
++| `agent-sessions` | see what the user asks agents, what they answer and the code they change (the `agent-…` events), and show cards in their sessions (`show-card`); 0.2 |
+ 
+ An allowed permission is remembered; a refused one is asked again after Kuana restarts. Settings → Extensions lists an
+ extension's permissions with a **Revoke** link. A call without its permission returns an error saying so.
+diff --git a/src/agents.rs b/src/agents.rs
+index c6049d6..bd9236e 100644
+--- a/src/agents.rs
++++ b/src/agents.rs
+@@ -1,6 +1,7 @@
+ //! Agent sessions: Kuana's UI for coding agents (Claude, Codex, Gemini CLI,
+ //! GitHub Copilot… over ACP, and Kuana's own agent), see `plans/ai.md`.
+ 
++pub mod card;
+ pub mod checkpoints;
+ pub mod history;
+ pub mod kuana_agent;
+diff --git a/src/agents/card.rs b/src/agents/card.rs
+new file mode 100644
+index 0000000..52b4bb8
+--- /dev/null
++++ b/src/agents/card.rs
+@@ -0,0 +1,265 @@
++//! A card an extension shows under an agent session's transcript
++//! (`show-card`): a title, Markdown, a few lines of code with what was added
++//! and removed marked, choices to click and a note after them. Kuana draws
++//! it; the extension only says what's on it, hears which choice was clicked
++//! (`card-answered`) or that the user closed it (`card-closed`), and answers
++//! with another card or none. It never takes the keyboard: the user may be
++//! typing their next prompt.
++
++use std::{collections::HashSet, rc::Rc};
++
++use gpui::{
++    AnyElement, App, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
++    prelude::FluentBuilder as _, px,
++};
++
++use crate::{
++    assets::Icon,
++    extensions::ui_host::Tone,
++    markdown_preview::{self, Block, Draw},
++    theme::Theme,
++    ui::{HoverFill as _, icon_button, icon_el, tooltip_view},
++};
++
++/// The most lines of code and choices a card shows; the rest is left out.
++pub const MAX_LINES: usize = 60;
++pub const MAX_CHOICES: usize = 8;
++pub const MAX_ACTIONS: usize = 6;
++/// The most text (in bytes) one of its Markdown parts may be.
++pub const MAX_TEXT: usize = 16 << 10;
++/// How tall a card gets, in pixels and as a part of the window, so the
++/// transcript stays in sight. In a taller one the text and code scroll, and
++/// the choices stay where they can be seen and clicked.
++const MAX_HEIGHT: f32 = 460.;
++const MAX_PART: f32 = 0.55;
++/// The most of a card its choices and note take, before they scroll too.
++const MAX_ANSWERS: f32 = 0.7;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum LineChange {
++    Same,
++    Added,
++    Removed,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct Choice {
++    pub id: String,
++    pub label: String,
++    /// `Success` and `Error` show an answer's right and wrong choices.
++    pub tone: Tone,
++}
++
++/// What an extension puts on a card (`show-card`).
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct Card {
++    pub title: String,
++    /// Dim text after the title.
++    pub detail: Option<String>,
++    /// Markdown.
++    pub text: String,
++    /// What the code is (a file's name), over its lines.
++    pub code_title: Option<String>,
++    pub code: Vec<(LineChange, String)>,
++    pub choices: Vec<Choice>,
++    /// Markdown after the choices.
++    pub note: Option<String>,
++    /// Small buttons in a row at the end.
++    pub actions: Vec<Choice>,
++}
++
++impl Card {
++    /// Refuses a card that couldn't be shown whole where that matters (its
++    /// text, two choices by one id), and cuts its code to `MAX_LINES`.
++    pub fn checked(mut self) -> Result<Card, String> {
++        if self.title.trim().is_empty() {
++            return Err("the card needs a title".into());
++        }
++        if self.text.len() > MAX_TEXT || self.note.as_ref().is_some_and(|n| n.len() > MAX_TEXT) {
++            return Err(format!("the card's text is over {} KB", MAX_TEXT >> 10));
++        }
++        if self.choices.len() > MAX_CHOICES {
++            return Err(format!("a card has at most {MAX_CHOICES} choices"));
++        }
++        if self.actions.len() > MAX_ACTIONS {
++            return Err(format!("a card has at most {MAX_ACTIONS} actions"));
++        }
++        let mut ids = HashSet::new();
++        if let Some(twice) = self.choices.iter().chain(&self.actions).find(|c| !ids.insert(&c.id)) {
++            return Err(format!("two of the card's choices have the id {}", twice.id));
++        }
++        self.code.truncate(MAX_LINES);
++        Ok(self)
++    }
++}
++
++/// A card as a session shows it: whose it is, and its Markdown read once.
++pub struct ShownCard {
++    pub extension: String,
++    /// The extension's name, shown on the card: the words are its, not Kuana's.
++    pub from: SharedString,
++    pub card: Card,
++    text: Vec<Block>,
++    note: Vec<Block>,
++}
++
++impl ShownCard {
++    pub fn new(extension: String, from: SharedString, card: Card) -> Self {
++        let text = markdown_preview::parse(&card.text, None);
++        let note = card.note.as_deref().map(|n| markdown_preview::parse(n, None)).unwrap_or_default();
++        ShownCard { extension, from, card, text, note }
++    }
++
++    /// `answer` hears the id of a clicked choice, or None for the close button.
++    /// `zoom` is the Markdown's (`Draw`), `scale` the smaller labels', as in
++    /// the transcript; `window_height` in pixels.
++    pub fn render(&self, zoom: f32, scale: f32, window_height: f32, answer: Rc<dyn Fn(Option<String>, &mut Window, &mut App)>, cx: &App) -> AnyElement {
++        let theme = Theme::get(cx);
++        let draw = Draw { zoom, on_code: None, copied: None, selection: None, pieces: Default::default(), wrap_code: true };
++        let (close, act) = (answer.clone(), answer.clone());
++        let height = (window_height * MAX_PART).min(MAX_HEIGHT);
++        div()
++            .debug_selector(|| "agent-card".into())
++            .max_h(px(height))
++            .overflow_hidden()
++            .flex()
++            .flex_col()
++            .gap_2()
++            .p_3()
++            .rounded(px(12.))
++            .bg(theme.elevated)
++            .border_1()
++            .border_color(theme.border_subtle)
++            .child(
++                div()
++                    .flex_shrink_0()
++                    .flex()
++                    .items_center()
++                    .gap_1p5()
++                    .text_size(px(12.5 * scale))
++                    .child(icon_el(Icon::Puzzle, px(14.), theme.accent.into()))
++                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(theme.text).child(self.card.title.clone()))
++                    .children(self.card.detail.clone().map(|d| div().text_color(theme.text_dim).child(d)))
++                    .child(div().flex_1())
++                    .child(div().text_size(px(11. * scale)).text_color(theme.text_dim).child(self.from.clone()))
++                    .child(div().debug_selector(|| "card-close".into()).child(
++                        icon_button("agent-card-close", Icon::X, theme.text_dim.into(), cx)
++                            .tooltip(|_, cx| tooltip_view("Close", cx))
++                            .on_click(move |_, window, cx| close(None, window, cx)),
++                    )),
++            )
++            .when(!self.text.is_empty() || !self.card.code.is_empty(), |el| {
++                el.child(
++                    div()
++                        .id("agent-card-text")
++                        .min_h_0()
++                        .overflow_y_scroll()
++                        .flex()
++                        .flex_col()
++                        .gap_2()
++                        .when(!self.text.is_empty(), |el| el.child(div().flex_shrink_0().child(markdown_preview::render(&self.text, &draw, cx))))
++                        .when(!self.card.code.is_empty(), |el| el.child(div().flex_shrink_0().child(self.render_code(scale, theme)))),
++                )
++            })
++            .when(!self.card.choices.is_empty() || !self.note.is_empty(), |el| {
++                let answers = div().id("agent-card-answers").flex_shrink_0().max_h(px(height * MAX_ANSWERS)).overflow_y_scroll().flex().flex_col().gap_2();
++                el.child(answers.child(div().flex_shrink_0().flex().flex_col().gap_1p5().children(self.card.choices.iter().enumerate().map(|(ix, choice)| {
++                    let (id, answer) = (choice.id.clone(), answer.clone());
++                    let (color, fill) = match choice.tone {
++                        Tone::Normal => (Hsla::from(theme.text), Hsla::from(theme.hover)),
++                        Tone::Muted => (theme.text_dim.into(), theme.hover.into()),
++                        Tone::Success => (theme.success.into(), Hsla::from(theme.success).alpha(0.14)),
++                        Tone::Warning => (theme.warning.into(), Hsla::from(theme.warning).alpha(0.14)),
++                        Tone::Error => (theme.error.into(), Hsla::from(theme.error).alpha(0.14)),
++                    };
++                    div()
++                        .id(("agent-card-choice", ix))
++                        .debug_selector(move || format!("card-choice-{ix}"))
++                        .px_2p5()
++                        .py_1p5()
++                        .rounded(px(8.))
++                        .cursor_pointer()
++                        .text_size(px(12.5 * scale))
++                        .text_color(color)
++                        .whitespace_normal()
++                        .child(choice.label.clone())
++                        .hover_fill(fill, theme.active)
++                        .on_click(move |_, window, cx| answer(Some(id.clone()), window, cx))
++                })))
++                .when(!self.note.is_empty(), |el| el.child(div().flex_shrink_0().child(markdown_preview::render(&self.note, &draw, cx)))))
++            })
++            .when(!self.card.actions.is_empty(), |el| el.child(self.render_actions(scale, act, theme)))
++            .into_any_element()
++    }
++
++    fn render_actions(&self, scale: f32, answer: Rc<dyn Fn(Option<String>, &mut Window, &mut App)>, theme: &Theme) -> AnyElement {
++        let actions = self.card.actions.iter().enumerate().map(|(ix, action)| {
++            let (id, answer) = (action.id.clone(), answer.clone());
++            let color = match action.tone {
++                Tone::Normal => theme.accent,
++                Tone::Muted => theme.text_muted,
++                Tone::Success => theme.success,
++                Tone::Warning => theme.warning,
++                Tone::Error => theme.error,
++            };
++            div()
++                .id(("agent-card-action", ix))
++                .debug_selector(move || format!("card-action-{ix}"))
++                .px_2()
++                .py_1()
++                .rounded(px(6.))
++                .cursor_pointer()
++                .text_size(px(12. * scale))
++                .text_color(color)
++                .child(action.label.clone())
++                .hover_bg(theme.hover)
++                .on_click(move |_, window, cx| answer(Some(id.clone()), window, cx))
++        });
++        div().flex_shrink_0().flex().flex_wrap().gap_1().children(actions).into_any_element()
++    }
++
++    fn render_code(&self, scale: f32, theme: &Theme) -> AnyElement {
++        div()
++            .rounded(px(8.))
++            .border_1()
++            .border_color(theme.border_subtle)
++            .children(self.card.code_title.clone().map(|title| {
++                div().px_2().py_1().border_b_1().border_color(theme.border_subtle).text_size(px(11.5 * scale)).text_color(theme.text_muted).child(title)
++            }))
++            .child(
++                div().px_2().py_1().font_family(theme.mono_font.clone()).text_size(px(11.5 * scale)).flex().flex_col().children(self.card.code.iter().map(|(change, line)| {
++                    let (sign, color, bg): (char, Hsla, Hsla) = match change {
++                        LineChange::Added => ('+', theme.git_added.into(), Hsla::from(theme.git_added).alpha(0.08)),
++                        LineChange::Removed => ('-', theme.git_deleted.into(), Hsla::from(theme.git_deleted).alpha(0.08)),
++                        LineChange::Same => (' ', theme.text_muted.into(), Hsla::transparent_black()),
++                    };
++                    div().bg(bg).text_color(color).whitespace_normal().child(format!("{sign} {line}"))
++                })),
++            )
++            .into_any_element()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn choice(id: &str) -> Choice {
++        Choice { id: id.into(), label: id.to_uppercase(), tone: Tone::Normal }
++    }
++
++    #[test]
++    fn a_card_is_checked_before_it_shows() {
++        let card = Card { title: "Which one?".into(), choices: vec![choice("a"), choice("b")], ..Default::default() };
++        assert_eq!(card.clone().checked(), Ok(card.clone()));
++        assert!(Card { title: " ".into(), ..card.clone() }.checked().unwrap_err().contains("title"));
++        assert!(Card { text: "x".repeat(MAX_TEXT + 1), ..card.clone() }.checked().unwrap_err().contains("over 16 KB"));
++        assert!(Card { note: Some("x".repeat(MAX_TEXT + 1)), ..card.clone() }.checked().is_err());
++        assert!(Card { choices: vec![choice("a"), choice("a")], ..card.clone() }.checked().unwrap_err().contains("the id a"));
++        assert!(Card { actions: vec![choice("b")], ..card.clone() }.checked().unwrap_err().contains("the id b"), "clicks are told apart by id");
++        let many = (0..=MAX_CHOICES).map(|i| choice(&i.to_string())).collect();
++        assert!(Card { choices: many, ..card.clone() }.checked().is_err());
++        let long = Card { code: vec![(LineChange::Added, "x".into()); MAX_LINES + 5], ..card };
++        assert_eq!(long.checked().unwrap().code.len(), MAX_LINES);
++    }
++}
+diff --git a/src/agents/session.rs b/src/agents/session.rs
+index 0bb6b3e..67beabc 100644
+--- a/src/agents/session.rs
++++ b/src/agents/session.rs
+@@ -8,7 +8,7 @@
+ //! session's own ([`super::terminals`]).
+ 
+ use std::{
+-    collections::HashMap,
++    collections::{HashMap, HashSet},
+     path::{Path, PathBuf},
+     sync::{Arc, atomic::Ordering},
+     time::Duration,
+@@ -23,7 +23,7 @@ use super::{
+     checkpoints::Checkpoints,
+     history, kuana_agent,
+     terminals::Terminals,
+-    transcript::{Entry, Kind, Level, Permission, PermissionOption, Tool, ToolContent, Transcript},
++    transcript::{Entry, Kind, Level, Permission, PermissionOption, Status, Tool, ToolContent, Transcript},
+ };
+ use crate::acp::{self, Agent, FromAgent, Responder, RpcError, schema};
+ 
+@@ -183,6 +183,12 @@ impl ContextItem {
+ pub enum SessionEvent {
+     /// The agent asked for permission (the user should know if they're elsewhere).
+     NeedsYou,
++    /// A prompt went to the agent: its text.
++    Started { prompt: String },
++    /// A tool call that changed `path` is done: the text before (`old` None:
++    /// a new file) and after, as its diff has them (the changed part, or the
++    /// whole file, as Kuana's own agent gives it).
++    Edited { path: PathBuf, old: Option<String>, new: String },
+     /// A turn ended.
+     Finished,
+     TitleChanged,
+@@ -225,6 +231,9 @@ pub struct Session {
+     /// The Git worktree of its own it works in (`worktree.rs`), if any.
+     pub worktree: Option<super::worktree::Worktree>,
+     pub terminals: Terminals,
++    /// The card an extension shows under the transcript (`show_card`); it
++    /// isn't saved.
++    pub card: Option<super::card::ShownCard>,
+     /// Prompts sent while a turn ran, sent after it.
+     pub queued: Vec<(String, Vec<ContextItem>)>,
+     launcher: Launcher,
+@@ -237,6 +246,11 @@ pub struct Session {
+     /// transcript already holds.
+     replaying: bool,
+     turn: usize,
++    /// The turn that ended last and its answer. `Finished` is heard once a
++    /// queued prompt may have begun the next one.
++    ended: (usize, String),
++    /// This turn's tool calls whose edits were told (`SessionEvent::Edited`).
++    told_edits: HashSet<String>,
+     /// A prompt sent before the agent was ready: made into content blocks
+     /// once it's connected, when it's known whether it takes embedded files.
+     pending_prompt: Option<(String, Vec<ContextItem>)>,
+@@ -319,6 +333,8 @@ impl Session {
+             replaying: false,
+             // Turns go on from the saved transcript's (`turn_of` counts them).
+             turn: user_messages,
++            ended: (0, String::new()),
++            told_edits: HashSet::new(),
+             pending_prompt: None,
+             mcp_servers: Vec::new(),
+             pending_rewind: None,
+@@ -331,9 +347,24 @@ impl Session {
+             connecting: None,
+             ticker: None,
+             saving: None,
++            card: None,
+         }
+     }
+ 
++    /// Shows an extension's card, or takes it away: only its own, never
++    /// another extension's.
++    pub fn show_card(&mut self, extension: String, from: gpui::SharedString, card: Option<super::card::Card>, cx: &mut Context<Self>) -> Result<(), String> {
++        let others = self.card.as_ref().is_some_and(|shown| shown.extension != extension);
++        match card {
++            Some(_) if others => return Err("another extension's card is shown there".into()),
++            Some(card) => self.card = Some(super::card::ShownCard::new(extension, from, card)),
++            None if others => {}
++            None => self.card = None,
++        }
++        cx.notify();
++        Ok(())
++    }
++
+     pub fn summary(&self) -> history::Summary {
+         history::Summary {
+             id: self.id.clone(),
+@@ -785,6 +816,7 @@ impl Session {
+     fn run_prompt(&mut self, rewind: Option<usize>, blocks: Vec<Value>, cx: &mut Context<Self>) {
+         let (Some(agent), Some(id)) = (self.agent.clone(), self.acp_session.clone()) else { return };
+         self.state = State::Running;
++        self.tell_started(cx);
+         self.turn_task = Some(cx.spawn(async move |this, cx| {
+             if let Some(turn) = rewind
+                 && let Err(error) = agent.ext::<Value>("_kuana/rewind", json!({ "sessionId": id, "turn": turn })).await
+@@ -801,6 +833,16 @@ impl Session {
+         cx.notify();
+     }
+ 
++    /// A turn begins: tells the prompt it answers, the last one sent.
++    fn tell_started(&mut self, cx: &mut Context<Self>) {
++        self.told_edits.clear();
++        let prompt = self.transcript.entries.iter().rev().find_map(|e| match e {
++            Entry::User { text, .. } => Some(text.clone()),
++            _ => None,
++        });
++        cx.emit(SessionEvent::Started { prompt: prompt.unwrap_or_default() });
++    }
++
+     /// Whether the agent can go back in the conversation: Kuana's own (the
+     /// others have no way to in ACP).
+     pub fn can_rewind(&self) -> bool {
+@@ -844,6 +886,7 @@ impl Session {
+         let Some(at) = self.user_entry(turn) else { return };
+         self.transcript.truncate(at + 1);
+         self.state = State::Running;
++        self.tell_started(cx);
+         self.updated = history::now();
+         self.turn_task = Some(cx.spawn(async move |this, cx| {
+             let result = agent.ext::<schema::PromptResponse>("_kuana/retry", json!({ "sessionId": id, "turn": turn })).await;
+@@ -891,6 +934,7 @@ impl Session {
+         }
+         self.updated = history::now();
+         self.save(cx);
++        self.ended = (self.turn, self.transcript.last_answer());
+         cx.emit(SessionEvent::Finished);
+         if !self.queued.is_empty() && self.state == State::Idle {
+             let (text, context) = self.queued.remove(0);
+@@ -1013,6 +1057,13 @@ impl Session {
+         self.checkpoints.of_turn(self.turn)
+     }
+ 
++    /// The answer of the turn that ended last, and the files noted in it
++    /// with what they were before it.
++    pub fn last_turn(&self) -> (&str, Vec<(PathBuf, Before)>) {
++        let (turn, answer) = &self.ended;
++        (answer, self.checkpoints.of_turn(*turn))
++    }
++
+     /// `path` ended the turn as it began it (an edit refused): it didn't change.
+     pub fn unchanged(&mut self, path: &std::path::Path) {
+         self.checkpoints.forget(self.turn, path);
+@@ -1044,6 +1095,26 @@ impl Session {
+         }
+     }
+ 
++    /// The edits of a tool call that's done, told once: `SessionEvent::Edited`.
++    fn tell_edits(&mut self, tool_id: &str, cx: &mut Context<Self>) {
++        let Some(tool) = self.transcript.tool(tool_id).filter(|t| t.status == Status::Done) else { return };
++        let edits: Vec<SessionEvent> = tool
++            .content
++            .iter()
++            .filter_map(|content| match content {
++                ToolContent::Diff { path, old, new } if path.is_absolute() => {
++                    Some(SessionEvent::Edited { path: path.clone(), old: old.clone(), new: new.clone() })
++                }
++                _ => None,
++            })
++            .collect();
++        if !edits.is_empty() && self.told_edits.insert(tool_id.to_string()) {
++            for edit in edits {
++                cx.emit(edit);
++            }
++        }
++    }
++
+     /// Every file the agent changed, with what it was before the session.
+     pub fn changes(&self) -> Vec<(PathBuf, Before)> {
+         self.checkpoints.files()
+@@ -1157,6 +1228,7 @@ impl Session {
+                 if self.transcript.apply(update) {
+                     if let Some(id) = tool_id {
+                         self.announce_edits(&id, cx);
++                        self.tell_edits(&id, cx);
+                     }
+                     self.save_soon(cx);
+                 } else {
+@@ -1421,12 +1493,32 @@ mod tests {
+         assert!(auth_method(json!({ "id": "key", "name": "API key" })).unwrap().terminal.is_none());
+     }
+ 
++    /// A session shows one extension's card at a time, and only that
++    /// extension changes it or takes it away.
++    #[gpui::test]
++    fn a_card_is_its_extensions_alone(cx: &mut gpui::TestAppContext) {
++        use crate::agents::card::Card;
++        use gpui::AppContext as _;
++        let choose: crate::agents::kuana_agent::Chooser = Arc::new(|| Err("no model".into()));
++        let session = cx.new(|_| Session::new("kuana".into(), "Kuana Agent".into(), PathBuf::from("/p"), Launcher::Kuana(choose)));
++        session.update(cx, |s, cx| {
++            let card = |title: &str| Some(Card { title: title.into(), ..Default::default() });
++            let shown = |s: &Session| s.card.as_ref().map(|c| (c.extension.clone(), c.card.title.clone()));
++            s.show_card("quiz".into(), "Quiz".into(), card("One"), cx).unwrap();
++            s.show_card("quiz".into(), "Quiz".into(), card("Two"), cx).unwrap();
++            assert!(s.show_card("other".into(), "Other".into(), card("Mine"), cx).is_err());
++            s.show_card("other".into(), "Other".into(), None, cx).unwrap();
++            assert_eq!(shown(s), Some(("quiz".into(), "Two".into())));
++            s.show_card("quiz".into(), "Quiz".into(), None, cx).unwrap();
++            assert_eq!(shown(s), None);
++        });
++    }
++
+     /// A whole session with Kuana's agent against a fake provider: the
+     /// prompt, a read, an edit and a command the user allows, the file
+     /// written through the workspace's side, the answer, and the save.
+     #[gpui::test]
+     fn a_session_runs_a_turn_with_permissions_and_saves(cx: &mut gpui::TestAppContext) {
+-        use crate::agents::transcript::Status;
+         use crate::ai::stream::test_server;
+         use gpui::AppContext as _;
+ 
+@@ -1474,8 +1566,16 @@ mod tests {
+         // The workspace's part: files read and written, as `on_session_event` does.
+         let needs_you = std::rc::Rc::new(std::cell::Cell::new(0));
+         let asked = needs_you.clone();
++        let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
++        let tell = told.clone();
+         cx.update(|cx| {
+             cx.subscribe(&session, move |session, event: &SessionEvent, cx| match event {
++                SessionEvent::Started { prompt } => tell.borrow_mut().push(format!("started: {prompt}")),
++                SessionEvent::Edited { path, old, new } => {
++                    let name = path.file_name().unwrap().to_string_lossy();
++                    tell.borrow_mut().push(format!("edited {name}: {} -> {}", old.as_deref().unwrap_or("(new)").trim(), new.trim()));
++                }
++                SessionEvent::Finished => tell.borrow_mut().push("finished".into()),
+                 SessionEvent::ReadFile { id, path, .. } => {
+                     let content = std::fs::read_to_string(path).unwrap();
+                     session.update(cx, |s, _| s.answer(*id, Ok(json!({ "content": content }))));
+@@ -1552,6 +1652,12 @@ mod tests {
+         let embedded = parts.iter().filter_map(|p| p["text"].as_str()).find(|t| t.ends_with("notes.md\">\nbe brief\n</context>"));
+         assert!(embedded.is_some_and(|t| !t.contains("file://")), "{first}");
+         assert_eq!(needs_you.get(), 2, "the edit and the command asked");
++        session.read_with(cx, |s, _| {
++            let (answer, files) = s.last_turn();
++            assert_eq!(answer, "Done.", "its closing words only");
++            assert_eq!(files.iter().map(|(_, before)| before.text()).collect::<Vec<_>>(), [Some("hello world\n".to_string())]);
++        });
++        assert_eq!(*told.borrow(), ["started: Say goodbye and check it", "edited a.txt: hello world -> goodbye world", "finished"]);
+         assert!(from_notification);
+         let (finished, asked) = session.read_with(cx, |s, _| s.notification(false));
+         assert_eq!((finished.title.as_ref(), finished.actions.len(), asked), ("Kuana Agent finished", 0, None));
+diff --git a/src/agents/transcript.rs b/src/agents/transcript.rs
+index 9edf71b..c6f436f 100644
+--- a/src/agents/transcript.rs
++++ b/src/agents/transcript.rs
+@@ -296,6 +296,15 @@ impl Transcript {
+         })
+     }
+ 
++    /// What the agent said last in this turn: its closing words, after its
++    /// last tool call. Empty when it said nothing.
++    pub fn last_answer(&self) -> String {
++        let said = self.entries.iter().rev().take_while(|e| !matches!(e, Entry::User { .. } | Entry::Tool(_)));
++        let mut parts: Vec<&str> = said.filter_map(|e| if let Entry::Assistant { text } = e { Some(text.as_str()) } else { None }).collect();
++        parts.reverse();
++        parts.join("\n\n")
++    }
++
+     /// The conversation as Markdown (Copy as Markdown, export).
+     pub fn markdown(&self) -> String {
+         let mut out = String::new();
+diff --git a/src/agents/view.rs b/src/agents/view.rs
+index adb8c40..68c6275 100644
+--- a/src/agents/view.rs
++++ b/src/agents/view.rs
+@@ -139,6 +139,8 @@ pub enum SessionViewEvent {
+     /// (the workspace asks about the files changed since, then
+     /// `Session::edit_and_send`).
+     Resend { turn: usize, text: String, context: Vec<ContextItem> },
++    /// A choice clicked on the card an extension shows here, or None: closed.
++    CardAnswer(Option<String>),
+ }
+ 
+ pub struct SessionView {
+@@ -1530,6 +1532,17 @@ impl SessionView {
+         col.into_any_element()
+     }
+ 
++    /// The card an extension shows, over the composer so it stays in sight.
++    fn render_card(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
++        let view = cx.entity().downgrade();
++        let answer = move |choice: Option<String>, _: &mut Window, cx: &mut App| {
++            view.update(cx, |_, cx| cx.emit(SessionViewEvent::CardAnswer(choice))).ok();
++        };
++        let height = f32::from(window.viewport_size().height);
++        let card = self.session.read(cx).card.as_ref()?.render(self.chat_size / (Theme::get(cx).ui_font_size + 1.), self.scale, height, Rc::new(answer), cx);
++        Some(div().flex_shrink_0().mx_3().mb_2().child(card).into_any_element())
++    }
++
+     // ---- Header, changes, composer -----------------------------------------------------
+ 
+     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+@@ -1963,6 +1976,7 @@ impl Render for SessionView {
+                         )
+                     }),
+             )
++            .children(self.render_card(window, cx))
+             .child(self.render_composer(window, cx))
+     }
+ }
+@@ -2367,6 +2381,75 @@ mod tests {
+         assert_eq!(mentioned_text(b"plain", 5), "plain");
+     }
+ 
++    /// The card shows whole over the composer, and its clicks go out.
++    #[gpui::test]
++    fn a_card_shows_and_tells_what_was_clicked(cx: &mut gpui::TestAppContext) {
++        use crate::{
++            agents::{
++                card::{Card, Choice, LineChange},
++                session::Launcher,
++            },
++            extensions::ui_host::Tone,
++        };
++        use gpui::{Modifiers, VisualTestContext};
++        cx.update(|cx| {
++            cx.set_global(Theme::blank_for_tests());
++            crate::keymap::install(cx);
++        });
++        let session = cx.new(|_| Session::new("kuana".into(), "Kuana Agent".into(), PathBuf::from("/p"), Launcher::Kuana(Arc::new(|| Err("no model".into())))));
++        let window = cx.add_window(|_, cx| SessionView::new(session.clone(), cx));
++        let view = window.root(cx).unwrap();
++        let clicked = Rc::new(std::cell::RefCell::new(Vec::new()));
++        let heard = clicked.clone();
++        cx.update(|cx| {
++            cx.subscribe(&view, move |_, event: &SessionViewEvent, _| {
++                if let SessionViewEvent::CardAnswer(choice) = event {
++                    heard.borrow_mut().push(choice.clone());
++                }
++            })
++            .detach();
++        });
++        let cx = &mut VisualTestContext::from_window(window.into(), cx);
++        cx.simulate_resize(gpui::size(px(700.), px(800.)));
++        cx.run_until_parked();
++        assert!(cx.debug_bounds("agent-card").is_none(), "no card yet");
++
++        let choice = |id: &str| Choice { id: id.into(), label: format!("Answer {id}"), tone: Tone::Normal };
++        let card = Card {
++            title: "What does this change?".into(),
++            text: "Read the **code**.".into(),
++            code_title: Some("a.cs".into()),
++            code: vec![(LineChange::Removed, "a();".into()), (LineChange::Added, "await a();".into())],
++            choices: vec![choice("one"), choice("two")],
++            note: Some("Because.".into()),
++            actions: vec![choice("later")],
++            ..Default::default()
++        };
++        session.update(cx, |s, cx| s.show_card("quiz".into(), "Quiz".into(), Some(card.clone()), cx).unwrap());
++        cx.run_until_parked();
++        let shown = cx.debug_bounds("agent-card").expect("the card shows");
++        for selector in ["card-choice-1", "card-action-0", "card-close"] {
++            let at = cx.debug_bounds(selector).unwrap_or_else(|| panic!("no {selector}"));
++            assert!(shown.contains(&at.center()), "{selector} is on the card");
++            cx.simulate_mouse_move(at.center(), None, Modifiers::default());
++            cx.simulate_click(at.center(), Modifiers::default());
++            cx.run_until_parked();
++        }
++        assert_eq!(*clicked.borrow(), [Some("two".to_string()), Some("later".to_string()), None]);
++
++        // However long the code, the choices are in sight without scrolling.
++        let long = Card { code: vec![(LineChange::Added, "await a();".into()); 50], note: None, ..card };
++        session.update(cx, |s, cx| s.show_card("quiz".into(), "Quiz".into(), Some(long), cx).unwrap());
++        for height in [800., 500.] {
++            cx.simulate_resize(gpui::size(px(700.), px(height)));
++            cx.run_until_parked();
++            let shown = cx.debug_bounds("agent-card").expect("the card shows");
++            assert!(shown.size.height <= px(height * 0.55 + 1.), "{shown:?} leaves room for the transcript");
++            let last = cx.debug_bounds("card-action-0").expect("the last button shows");
++            assert!(last.bottom() <= shown.bottom() && last.top() > shown.top(), "{last:?} is within {shown:?}");
++        }
++    }
++
+     #[test]
+     fn diff_previews_count_and_show_changed_lines() {
+         let (added, removed, lines) = diff_preview("a\nb\nc\nd\n", "a\nB\nc\nd\ne\n");
+diff --git a/src/extension_map.rs b/src/extension_map.rs
+new file mode 100644
+index 0000000..2d9b510
+--- /dev/null
++++ b/src/extension_map.rs
+@@ -0,0 +1,555 @@
++//! A map an extension shows in a tab (`show-map`): meters across the top,
++//! then groups of items drawn as a tree from the top down, each under the
++//! groups it needs and joined to them, each item with a ring of how far it
++//! is. Kuana places and draws all of it; the extension says what's on it,
++//! and a click on an item or a meter runs one of its commands. The same extension's
++//! next map with this id takes this one's place.
++
++use std::{collections::HashSet, path::PathBuf};
++
++use gpui::{
++    AnyElement, App, Bounds, Context, EventEmitter, FocusHandle, Focusable, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, PathBuilder, Pixels, Render,
++    SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, prelude::FluentBuilder as _, px,
++};
++use ropey::Rope;
++
++use crate::{
++    assets::Icon,
++    extensions::ui_host::Tone,
++    pane_item::{Item, Saving, TabIcon},
++    state::TabSession,
++    theme::Theme,
++    ui::{HoverFill as _, icon_el, one_line, tooltip_view},
++};
++
++const MAX_METERS: usize = 8;
++const MAX_GROUPS: usize = 100;
++const MAX_ITEMS: usize = 1000;
++/// Rings with more parts than this are drawn as one arc.
++const MAX_PARTS: u32 = 16;
++
++const GROUP_WIDTH: f32 = 250.;
++const GROUP_HEADER: f32 = 40.;
++const ITEM_HEIGHT: f32 = 30.;
++const GROUP_PADDING: f32 = 6.;
++const GAP_X: f32 = 32.;
++const GAP_Y: f32 = 52.;
++const RING: f32 = 18.;
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct Meter {
++    pub id: String,
++    pub label: String,
++    pub detail: Option<String>,
++    pub done: u32,
++    pub total: u32,
++    pub tone: Tone,
++    /// The chosen one.
++    pub selected: bool,
++    pub command: Option<String>,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct MapItem {
++    pub id: String,
++    pub label: String,
++    pub detail: Option<String>,
++    pub tone: Tone,
++    pub done: u32,
++    pub total: u32,
++    pub command: Option<String>,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct Group {
++    pub id: String,
++    pub label: String,
++    pub detail: Option<String>,
++    pub tone: Tone,
++    /// Groups it's drawn under.
++    pub needs: Vec<String>,
++    pub items: Vec<MapItem>,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct Map {
++    pub id: String,
++    pub title: String,
++    pub text: Option<String>,
++    pub meters: Vec<Meter>,
++    pub groups: Vec<Group>,
++}
++
++impl Map {
++    pub fn checked(self) -> Result<Map, String> {
++        if self.title.trim().is_empty() {
++            return Err("the map needs a title".into());
++        }
++        if self.meters.len() > MAX_METERS || self.groups.len() > MAX_GROUPS || self.groups.iter().map(|g| g.items.len()).sum::<usize>() > MAX_ITEMS {
++            return Err(format!("a map has at most {MAX_METERS} meters, {MAX_GROUPS} groups and {MAX_ITEMS} items"));
++        }
++        let mut ids = HashSet::new();
++        if let Some(group) = self.groups.iter().find(|g| !ids.insert(&g.id)) {
++            return Err(format!("two groups have the id {}", group.id));
++        }
++        Ok(self)
++    }
++}
++
++/// Where a group is drawn.
++#[derive(Clone, Copy, Debug, PartialEq)]
++struct Place {
++    x: f32,
++    y: f32,
++    height: f32,
++}
++
++/// Each group's row: one below the lowest group it needs. Needs that aren't
++/// on the map don't count, nor do ones that go round in a circle.
++fn rows(groups: &[Group]) -> Vec<usize> {
++    let needs: Vec<Vec<usize>> =
++        groups.iter().enumerate().map(|(ix, g)| g.needs.iter().filter_map(|id| groups.iter().position(|o| o.id == *id)).filter(|n| *n != ix).collect()).collect();
++    let mut rows = vec![0; groups.len()];
++    // As many rounds as there can be rows; a circle stops there.
++    for _ in 1..groups.len() {
++        let before = rows.clone();
++        for (ix, needs) in needs.iter().enumerate() {
++            rows[ix] = needs.iter().map(|n| rows[*n] + 1).max().unwrap_or(0).min(groups.len() - 1);
++        }
++        if rows == before {
++            break;
++        }
++    }
++    rows
++}
++
++/// Places every group; returns the places, and the width and height of all.
++fn layout(groups: &[Group]) -> (Vec<Place>, f32, f32) {
++    let row_of = rows(groups);
++    let mut in_rows: Vec<Vec<usize>> = Vec::new();
++    let mut used: Vec<usize> = row_of.clone();
++    used.sort_unstable();
++    used.dedup();
++    for row in used {
++        let mut row: Vec<usize> = (0..groups.len()).filter(|ix| row_of[*ix] == row).collect();
++        // Near the ones above it that it needs, so fewer lines cross.
++        if let Some(above) = in_rows.last() {
++            let spot = |ix: &usize| {
++                let spots: Vec<f32> =
++                    groups[*ix].needs.iter().filter_map(|id| above.iter().position(|a| groups[*a].id == *id)).map(|at| (at as f32 + 0.5) / above.len() as f32).collect();
++                if spots.is_empty() { 0.5 } else { spots.iter().sum::<f32>() / spots.len() as f32 }
++            };
++            row.sort_by(|a, b| spot(a).total_cmp(&spot(b)));
++        }
++        in_rows.push(row);
++    }
++    let width_of = |n: usize| n as f32 * (GROUP_WIDTH + GAP_X) - GAP_X;
++    let width = in_rows.iter().map(|r| width_of(r.len())).fold(0., f32::max);
++    let mut places = vec![Place { x: 0., y: 0., height: 0. }; groups.len()];
++    let mut y = 0.;
++    for row in &in_rows {
++        let left = (width - width_of(row.len())) / 2.;
++        let mut tallest: f32 = 0.;
++        for (at, ix) in row.iter().enumerate() {
++            let height = GROUP_HEADER + groups[*ix].items.len() as f32 * ITEM_HEIGHT + GROUP_PADDING;
++            places[*ix] = Place { x: left + at as f32 * (GROUP_WIDTH + GAP_X), y, height };
++            tallest = tallest.max(height);
++        }
++        y += tallest + GAP_Y;
++    }
++    (places, width, (y - GAP_Y).max(0.))
++}
++
++/// Where the line from a group down to one that needs it goes: from under the
++/// first, through a gap in every row between them (a line behind a group
++/// would look like that group's own), to the top of the other.
++fn route(from: Place, to: Place, places: &[Place]) -> Vec<(f32, f32)> {
++    let (start, end) = ((from.x + GROUP_WIDTH / 2., from.y + from.height), (to.x + GROUP_WIDTH / 2., to.y));
++    let mut route = vec![start];
++    let mut between: Vec<f32> = places.iter().map(|p| p.y).filter(|y| *y > from.y && *y < to.y).collect();
++    between.sort_by(f32::total_cmp);
++    between.dedup();
++    for top in between {
++        let row = places.iter().filter(|p| p.y == top);
++        let bottom = row.clone().map(|p| p.y + p.height).fold(top, f32::max);
++        let straight = start.0 + (end.0 - start.0) * (top - start.1) / (end.1 - start.1);
++        let blocked = row.clone().any(|p| straight > p.x - GAP_X / 4. && straight < p.x + GROUP_WIDTH + GAP_X / 4.);
++        let gaps = row.flat_map(|p| [p.x - GAP_X / 2., p.x + GROUP_WIDTH + GAP_X / 2.]);
++        let x = if blocked { gaps.min_by(|a, b| (a - straight).abs().total_cmp(&(b - straight).abs())).unwrap_or(straight) } else { straight };
++        route.extend([(x, top), (x, bottom)]);
++    }
++    route.push(end);
++    route
++}
++
++pub enum MapEvent {
++    Run { command: String, target: String },
++}
++
++pub struct ExtensionMap {
++    extension: String,
++    map: Map,
++    focus_handle: FocusHandle,
++}
++
++impl EventEmitter<MapEvent> for ExtensionMap {}
++
++impl ExtensionMap {
++    pub fn new(extension: String, map: Map, cx: &mut Context<Self>) -> Self {
++        Self { extension, map, focus_handle: cx.focus_handle() }
++    }
++
++    /// Whose map it is and what's on it, for a second view of it.
++    pub fn shown(&self) -> (String, Map) {
++        (self.extension.clone(), self.map.clone())
++    }
++
++    pub fn extension(&self) -> &str {
++        &self.extension
++    }
++
++    pub fn is(&self, extension: &str, id: &str) -> bool {
++        self.extension == extension && self.map.id == id
++    }
++
++    pub fn set(&mut self, map: Map, cx: &mut Context<Self>) {
++        if self.map != map {
++            self.map = map;
++            cx.notify();
++        }
++    }
++}
++
++fn color(tone: Tone, theme: &Theme) -> Hsla {
++    match tone {
++        Tone::Normal => theme.text_muted.into(),
++        Tone::Muted => theme.text_dim.into(),
++        Tone::Success => theme.success.into(),
++        Tone::Warning => theme.warning.into(),
++        Tone::Error => theme.error.into(),
++    }
++}
++
++/// A ring of `total` parts, `done` of them filled in, clockwise from the top;
++/// a full one is a disc with a check mark.
++fn ring(done: u32, total: u32, tone: Tone, theme: &Theme) -> AnyElement {
++    let (on, off) = (color(tone, theme), Hsla::from(theme.text_dim).alpha(0.35));
++    if total > 0 && done >= total {
++        let check = icon_el(Icon::Check, px(RING - 6.), theme.background.into());
++        return div().flex_shrink_0().size(px(RING)).rounded_full().bg(on).flex().items_center().justify_center().child(check).into_any_element();
++    }
++    canvas(
++        |_, _, _| (),
++        move |bounds: Bounds<Pixels>, _, window, _| {
++            let (center, radius) = (bounds.center(), RING / 2. - 1.5);
++            let at = |part: f32| {
++                let angle = part * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
++                point(center.x + px(radius * angle.cos()), center.y + px(radius * angle.sin()))
++            };
++            let mut arc = |from: f32, to: f32, color: Hsla| {
++                let mut path = PathBuilder::stroke(px(2.5));
++                path.move_to(at(from));
++                path.arc_to(point(px(radius), px(radius)), px(0.), to - from > 0.5, true, at(to));
++                if let Ok(path) = path.build() {
++                    window.paint_path(path, color);
++                }
++            };
++            if (2..=MAX_PARTS).contains(&total) {
++                let (part, gap) = (1. / total as f32, 0.018);
++                for ix in 0..total {
++                    arc(ix as f32 * part + gap, (ix + 1) as f32 * part - gap, if ix < done { on } else { off });
++                }
++            } else {
++                let part = if total == 0 { 0. } else { done as f32 / total as f32 };
++                // Not quite round, or its two ends would be one point.
++                arc(part, 0.999, off);
++                if part > 0. {
++                    arc(0., part, on);
++                }
++            }
++        },
++    )
++    .flex_shrink_0()
++    .size(px(RING))
++    .into_any_element()
++}
++
++fn render_meter(ix: usize, meter: &Meter, theme: &Theme, cx: &mut Context<ExtensionMap>) -> AnyElement {
++    let part = if meter.total == 0 { 0. } else { (meter.done as f32 / meter.total as f32).min(1.) };
++    let shown = div()
++        .id(("map-meter", ix))
++        .debug_selector(move || format!("map-meter-{ix}"))
++        .flex_1()
++        .min_w(px(150.))
++        .flex()
++        .flex_col()
++        .gap_1p5()
++        .p_3()
++        .rounded(px(10.))
++        .border_1()
++        .border_color(if meter.selected { theme.accent } else { theme.border_subtle })
++        .child(
++            div()
++                .flex()
++                .items_center()
++                .gap_1p5()
++                .when(part >= 1., |el| el.child(ring(1, 1, meter.tone, theme)))
++                .child(one_line(div().flex_1().min_w_0()).font_weight(FontWeight::SEMIBOLD).text_color(theme.text).child(meter.label.clone())),
++        )
++        .child(div().h(px(6.)).rounded_full().bg(Hsla::from(theme.text_dim).alpha(0.25)).child(div().h_full().rounded_full().w(gpui::relative(part)).bg(color(meter.tone, theme))))
++        .children(meter.detail.clone().map(|d| one_line(div()).text_size(px(11.5)).text_color(if meter.selected { theme.text } else { theme.text_dim }).child(d)));
++    let Some(command) = meter.command.clone() else { return shown.bg(theme.elevated).into_any_element() };
++    let target = meter.id.clone();
++    shown
++        .cursor_pointer()
++        .hover_fill(theme.elevated, theme.active)
++        .on_click(cx.listener(move |_, _, _, cx| cx.emit(MapEvent::Run { command: command.clone(), target: target.clone() })))
++        .into_any_element()
++}
++
++fn render_item(group: usize, ix: usize, item: &MapItem, theme: &Theme, cx: &mut Context<ExtensionMap>) -> AnyElement {
++    let tip: SharedString = item.detail.as_ref().map_or_else(|| item.label.clone(), |d| format!("{} · {d}", item.label)).into();
++    let text = if item.tone == Tone::Muted { theme.text_dim } else { theme.text };
++    let run = item.command.clone().map(|command| (command, item.id.clone()));
++    let row = div()
++        .id(("map-item", group * MAX_ITEMS + ix))
++        .debug_selector(move || format!("map-item-{group}-{ix}"))
++        .h(px(ITEM_HEIGHT))
++        .mx_1()
++        .px_2()
++        .rounded(px(6.))
++        .flex()
++        .items_center()
++        .gap_2()
++        .child(ring(item.done, item.total, item.tone, theme))
++        .child(one_line(div().flex_1().min_w_0()).text_size(px(12.5)).text_color(text).child(item.label.clone()))
++        .children(item.detail.clone().map(|d| div().flex_shrink_0().text_size(px(11.)).text_color(theme.text_dim).child(d)))
++        .tooltip(move |_, cx| tooltip_view(tip.clone(), cx));
++    let Some((command, target)) = run else { return row.into_any_element() };
++    row.cursor_pointer()
++        .row_hover(theme.hover)
++        .on_click(cx.listener(move |_, _, _, cx| cx.emit(MapEvent::Run { command: command.clone(), target: target.clone() })))
++        .into_any_element()
++}
++
++/// The lines from each group down to the ones that need it, green once it's done.
++fn render_lines(groups: &[Group], places: &[Place], theme: &Theme) -> impl IntoElement + use<> {
++    let mut lines = Vec::new();
++    for (group, to) in groups.iter().zip(places) {
++        for (need, from) in groups.iter().zip(places).filter(|(need, from)| group.needs.contains(&need.id) && from.y < to.y) {
++            let line = if need.tone == Tone::Success { Hsla::from(theme.success) } else { Hsla::from(theme.text_dim).alpha(0.6) };
++            lines.push((route(*from, *to, places), line));
++        }
++    }
++    canvas(
++        |_, _, _| (),
++        move |bounds: Bounds<Pixels>, _, window, _| {
++            for (route, color) in lines {
++                let at = |x: f32, y: f32| point(bounds.left() + px(x), bounds.top() + px(y));
++                let mut path = PathBuilder::stroke(px(2.));
++                path.move_to(at(route[0].0, route[0].1));
++                for ends in route.windows(2) {
++                    let ((x0, y0), (x1, y1)) = (ends[0], ends[1]);
++                    if x0 == x1 {
++                        path.line_to(at(x1, y1));
++                    } else {
++                        let bend = (y1 - y0) / 2.;
++                        path.cubic_bezier_to(at(x1, y1), at(x0, y0 + bend), at(x1, y1 - bend));
++                    }
++                }
++                if let Ok(path) = path.build() {
++                    window.paint_path(path, color);
++                }
++            }
++        },
++    )
++    .absolute()
++    .top_0()
++    .left_0()
++    .size_full()
++}
++
++impl Focusable for ExtensionMap {
++    fn focus_handle(&self, _: &App) -> FocusHandle {
++        self.focus_handle.clone()
++    }
++}
++
++impl Render for ExtensionMap {
++    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
++        let theme = Theme::get(cx).clone();
++        let (places, width, height) = layout(&self.map.groups);
++        let mut tree = div().relative().flex_shrink_0().mx_auto().w(px(width)).h(px(height)).child(render_lines(&self.map.groups, &places, &theme));
++        for (at, (group, place)) in self.map.groups.iter().zip(&places).enumerate() {
++            let border = match group.tone {
++                Tone::Normal | Tone::Muted => Hsla::from(theme.border_subtle),
++                tone => color(tone, &theme).alpha(0.55),
++            };
++            tree = tree.child(
++                div()
++                    .debug_selector(move || format!("map-group-{at}"))
++                    .absolute()
++                    .left(px(place.x))
++                    .top(px(place.y))
++                    .w(px(GROUP_WIDTH))
++                    .h(px(place.height))
++                    .rounded(px(12.))
++                    .bg(theme.elevated)
++                    .border_1()
++                    .border_color(border)
++                    .child(
++                        div()
++                            .h(px(GROUP_HEADER))
++                            .px_3()
++                            .flex()
++                            .items_center()
++                            .gap_2()
++                            .child(
++                                one_line(div().flex_1().min_w_0())
++                                    .font_weight(FontWeight::SEMIBOLD)
++                                    .text_color(if group.tone == Tone::Muted { theme.text_dim } else { theme.text })
++                                    .child(group.label.clone()),
++                            )
++                            .children(group.detail.clone().map(|d| div().flex_shrink_0().text_size(px(11.5)).text_color(color(group.tone, &theme)).child(d))),
++                    )
++                    .children(group.items.iter().enumerate().map(|(ix, item)| render_item(at, ix, item, &theme, cx))),
++            );
++        }
++        div()
++            .id("extension-map")
++            .key_context("ExtensionMap")
++            .track_focus(&self.focus_handle)
++            .size_full()
++            .overflow_scroll()
++            .bg(theme.background)
++            .child(
++                div()
++                    .p_6()
++                    .flex()
++                    .flex_col()
++                    .gap_4()
++                    .min_w(px(width + 48.))
++                    .child(div().text_size(px(18.)).font_weight(FontWeight::SEMIBOLD).text_color(theme.text).child(self.map.title.clone()))
++                    .when(!self.map.meters.is_empty(), |el| el.child(div().flex().gap_3().children(self.map.meters.iter().enumerate().map(|(ix, m)| render_meter(ix, m, &theme, cx)))))
++                    .children(self.map.text.clone().map(|t| div().text_size(px(12.)).text_color(theme.text_dim).child(t)))
++                    .child(tree),
++            )
++    }
++}
++
++impl Item for ExtensionMap {
++    fn tab_title(&self, _: &App) -> String {
++        self.map.title.clone()
++    }
++
++    fn path(&self, _: &App) -> Option<PathBuf> {
++        None
++    }
++
++    fn tab_icon(&self, _: &App) -> TabIcon {
++        TabIcon::Ui(Icon::Puzzle)
++    }
++
++    fn saving(&self) -> Saving {
++        Saving::Nothing
++    }
++
++    fn session(&self, _: &App) -> Option<(TabSession, Option<Rope>)> {
++        // Only the extension can say what's on it by then.
++        None
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn group(id: &str, needs: &[&str]) -> Group {
++        let item = |n: u32| MapItem { id: format!("{id}{n}"), label: format!("Topic {n}"), detail: None, tone: Tone::Error, done: n, total: 8, command: Some("ask".into()) };
++        Group { id: id.into(), label: id.into(), detail: None, tone: Tone::Normal, needs: needs.iter().map(|n| n.to_string()).collect(), items: (0..3).map(item).collect() }
++    }
++
++    fn map(groups: Vec<Group>) -> Map {
++        let meter = Meter {
++            id: "junior".into(),
++            label: "Junior".into(),
++            detail: Some("You are here".into()),
++            done: 3,
++            total: 9,
++            tone: Tone::Warning,
++            selected: true,
++            command: Some("rank".into()),
++        };
++        Map { id: "skills".into(), title: "Skills".into(), text: None, meters: vec![meter], groups }
++    }
++
++    #[test]
++    fn a_group_is_below_all_it_needs() {
++        let groups = [group("basics", &[]), group("di", &["oop", "web"]), group("oop", &["basics"]), group("web", &["basics", "elsewhere"]), group("ef", &["di"])];
++        assert_eq!(rows(&groups), [0, 2, 1, 1, 3]);
++        let (places, width, height) = layout(&groups);
++        assert_eq!(width, GROUP_WIDTH * 2. + GAP_X);
++        assert!(places[4].y + places[4].height == height);
++        assert_eq!(places[0].x, (width - GROUP_WIDTH) / 2., "one alone is in the middle");
++        for (a, one) in places.iter().enumerate() {
++            for other in &places[a + 1..] {
++                let apart = one.x + GROUP_WIDTH <= other.x || other.x + GROUP_WIDTH <= one.x || one.y + one.height <= other.y || other.y + other.height <= one.y;
++                assert!(apart, "{one:?} and {other:?} overlap");
++            }
++        }
++        // Going round in a circle still ends, and places each.
++        assert_eq!(layout(&[group("a", &["b"]), group("b", &["a"]), group("c", &["c"])]).0.len(), 3);
++        assert_eq!(layout(&[]), (vec![], 0., 0.));
++    }
++
++    #[test]
++    fn a_long_line_goes_between_the_groups_it_passes() {
++        let groups = [group("web", &[]), group("a", &["web"]), group("b", &["web"]), group("c", &["web"]), group("end", &["b", "web"])];
++        let (places, ..) = layout(&groups);
++        let long = route(places[0], places[4], &places);
++        assert_eq!(long.len(), 4);
++        for (x, y) in &long[1..3] {
++            assert!(places[1..4].iter().all(|p| *x < p.x || *x > p.x + GROUP_WIDTH), "({x}, {y}) is behind a group");
++        }
++        assert_eq!(route(places[0], places[1], &places).len(), 2, "next to each other: straight down");
++    }
++
++    #[test]
++    fn a_map_is_checked_before_it_shows() {
++        assert!(map(vec![group("a", &[])]).checked().is_ok());
++        assert!(map(vec![group("a", &[]), group("a", &[])]).checked().unwrap_err().contains("the id a"));
++        assert!(Map { title: String::new(), ..map(vec![]) }.checked().is_err());
++        assert!(map((0..=MAX_GROUPS).map(|n| group(&n.to_string(), &[])).collect()).checked().is_err());
++    }
++
++    #[gpui::test]
++    fn a_click_runs_its_command(cx: &mut gpui::TestAppContext) {
++        use gpui::{Modifiers, VisualTestContext};
++        cx.update(|cx| cx.set_global(Theme::blank_for_tests()));
++        let window = cx.add_window(|_, cx| ExtensionMap::new("dojo".into(), map(vec![group("a", &[]), group("b", &["a"])]), cx));
++        let view = window.root(cx).unwrap();
++        let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
++        let log = heard.clone();
++        cx.update(|cx| {
++            cx.subscribe(&view, move |_, MapEvent::Run { command, target }: &MapEvent, _| log.borrow_mut().push((command.clone(), target.clone()))).detach();
++        });
++        let cx = &mut VisualTestContext::from_window(window.into(), cx);
++        cx.simulate_resize(gpui::size(px(900.), px(700.)));
++        cx.run_until_parked();
++        let (a, b) = (cx.debug_bounds("map-group-0").unwrap(), cx.debug_bounds("map-group-1").unwrap());
++        assert!(a.bottom() < b.top(), "b is under a, which it needs");
++        let item = cx.debug_bounds("map-item-1-2").expect("the last item shows");
++        assert!(b.contains(&item.center()));
++        let meter = cx.debug_bounds("map-meter-0").expect("the meter shows");
++        for at in [item.center(), meter.center()] {
++            cx.simulate_mouse_move(at, None, Modifiers::default());
++            cx.simulate_click(at, Modifiers::default());
++            cx.run_until_parked();
++        }
++        assert_eq!(*heard.borrow(), [("ask".to_string(), "b2".to_string()), ("rank".to_string(), "junior".to_string())]);
++        // Its next map takes this one's place.
++        view.update(cx, |v, cx| v.set(map(vec![group("a", &[])]), cx));
++        cx.run_until_parked();
++        assert!(cx.debug_bounds("map-group-1").is_none());
++    }
++}
+diff --git a/src/extensions/contrib.rs b/src/extensions/contrib.rs
+index 18a0223..0fdc706 100644
+--- a/src/extensions/contrib.rs
++++ b/src/extensions/contrib.rs
+@@ -25,11 +25,11 @@
+ //! ```
+ //!
+ //! With `api = "0.2"` (`kuana-wit/v0.2`), also `events = ["file-saved", …]`
+-//! (what the code's `on-event` hears about), the `workspace-write` permission
+-//! and `[kuana.status.<id>]` (a status bar item the code fills). For any
+-//! version: `key` on a command (a default shortcut), the `file-tree` and
+-//! `editor-tab` menu places, and `[kuana.settings.<key>]` (the extension's
+-//! settings, with their defaults).
++//! (what the code's `on-event` hears about), the `workspace-write` and
++//! `agent-sessions` permissions and `[kuana.status.<id>]` (a status bar item
++//! the code fills). For any version: `key` on a command (a default
++//! shortcut), the `file-tree` and `editor-tab` menu places, and
++//! `[kuana.settings.<key>]` (the extension's settings, with their defaults).
+ //!
+ //! The code that answers for views and commands is `kuana.wasm`
+ //! (`ui_host`), beside any Zed `extension.wasm`.
+@@ -52,8 +52,25 @@ pub enum Api {
+ 
+ /// What `events` may list (0.2). A timer and a save of the extension's own
+ /// file are told without being listed.
+-pub const EVENTS: &[&str] =
+-    &["project-opened", "project-closed", "file-opened", "file-closed", "file-saved", "editor-changed", "settings-changed", "process-output"];
++pub const EVENTS: &[&str] = &[
++    "project-opened",
++    "project-closed",
++    "file-opened",
++    "file-closed",
++    "file-saved",
++    "editor-changed",
++    "settings-changed",
++    "process-output",
++    "agent-started",
++    "agent-edited",
++    "agent-finished",
++];
++
++/// Whether `event` is about an agent session: only for extensions with the
++/// `agent-sessions` permission.
++pub fn about_agents(event: &str) -> bool {
++    event.starts_with("agent-")
++}
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+ pub enum Permission {
+@@ -61,9 +78,11 @@ pub enum Permission {
+     Process,
+     WorkspaceFiles,
+     WorkspaceWrite,
++    AgentSessions,
+ }
+ 
+-const PERMISSIONS: [Permission; 4] = [Permission::Network, Permission::Process, Permission::WorkspaceFiles, Permission::WorkspaceWrite];
++const PERMISSIONS: [Permission; 5] =
++    [Permission::Network, Permission::Process, Permission::WorkspaceFiles, Permission::WorkspaceWrite, Permission::AgentSessions];
+ 
+ impl Permission {
+     pub fn key(self) -> &'static str {
+@@ -72,6 +91,7 @@ impl Permission {
+             Permission::Process => "process",
+             Permission::WorkspaceFiles => "workspace-files",
+             Permission::WorkspaceWrite => "workspace-write",
++            Permission::AgentSessions => "agent-sessions",
+         }
+     }
+ 
+@@ -94,6 +114,7 @@ impl Permission {
+             (Permission::Process, Some(programs)) => format!("run {} on this computer", and_list(programs)),
+             (Permission::WorkspaceFiles, _) => "read the files of the open project".into(),
+             (Permission::WorkspaceWrite, _) => "change the files of the open project".into(),
++            (Permission::AgentSessions, _) => "see what you ask agents, what they answer and the code they change, and show cards in their sessions".into(),
+         }
+     }
+ 
+@@ -475,6 +496,9 @@ pub fn parse(manifest: &toml::Table, extension: &str, name: &str, dir: &Path) ->
+     if out.permissions.contains(&Permission::WorkspaceWrite) {
+         needs_v2("the workspace-write permission", &mut problems);
+     }
++    if out.permissions.contains(&Permission::AgentSessions) {
++        needs_v2("the agent-sessions permission", &mut problems);
++    }
+ 
+     for value in table.get("events").and_then(Value::as_array).into_iter().flatten() {
+         match value.as_str().and_then(|name| EVENTS.iter().find(|e| **e == name)) {
+@@ -486,6 +510,11 @@ pub fn parse(manifest: &toml::Table, extension: &str, name: &str, dir: &Path) ->
+     if !out.events.is_empty() {
+         needs_v2("[kuana] events", &mut problems);
+     }
++    if let Some(event) = out.events.iter().find(|e| about_agents(e))
++        && !out.permissions.contains(&Permission::AgentSessions)
++    {
++        problems.push(format!("[kuana] events: {event} needs the agent-sessions permission"));
++    }
+ 
+     for (id, view) in table.get("views").and_then(Value::as_table).into_iter().flatten() {
+         let what = format!("view {id}");
+@@ -837,7 +866,7 @@ mod tests {
+             r#"
+             [kuana]
+             permissions = ["workspace-write"]
+-            events = ["file-saved", "key-pressed"]
++            events = ["file-saved", "key-pressed", "agent-finished"]
+             [kuana.commands.c]
+             key = "k"
+             [kuana.status.s]
+@@ -854,6 +883,7 @@ mod tests {
+             "workspace-write permission needs api",
+             "events needs api",
+             "key-pressed",
++            "agent-finished needs the agent-sessions permission",
+             "key = \"k\"",
+             "[kuana.status] needs api",
+             "no command nope",
+diff --git a/src/extensions/kuana-wit/v0.2/kuana.wit b/src/extensions/kuana-wit/v0.2/kuana.wit
+index 19e2914..c53dce0 100644
+--- a/src/extensions/kuana-wit/v0.2/kuana.wit
++++ b/src/extensions/kuana-wit/v0.2/kuana.wit
+@@ -155,12 +155,106 @@ interface types {
+         place: option<result-place>,
+     }
+ 
++    /// What an edit did to a line of a card's code.
++    enum line-change {
++        same,
++        added,
++        removed,
++    }
++
++    record card-line {
++        change: line-change,
++        text: string,
++    }
++
++    /// Something to click on a card.
++    record card-choice {
++        /// What `card-answered` says was clicked.
++        id: string,
++        label: string,
++        /// Its color: `success` and `error` for a right and a wrong answer.
++        tone: tone,
++    }
++
++    /// A card under an agent session's transcript, top to bottom.
++    record card {
++        title: string,
++        /// Dim text after the title.
++        detail: option<string>,
++        /// Markdown (at most 16 KB, as the note).
++        text: string,
++        /// What the code is (a file's name), shown over it.
++        code-title: option<string>,
++        /// Lines of code; past 60 they're left out.
++        code: list<card-line>,
++        /// At most 8.
++        choices: list<card-choice>,
++        /// Markdown after the choices.
++        note: option<string>,
++        /// Small buttons in a row at the end (at most 6), such as "Later";
++        /// `card-answered` tells of them as of the choices.
++        actions: list<card-choice>,
++    }
++
++    /// A bar across the top of a map: how far something is.
++    record map-meter {
++        id: string,
++        label: string,
++        /// Dim text under it.
++        detail: option<string>,
++        done: u32,
++        total: u32,
++        tone: tone,
++        /// The chosen one; it's outlined.
++        selected: bool,
++        /// Runs when it's clicked, with `id` as its target.
++        command: option<string>,
++    }
++
++    /// Something in a map's group, with a ring of `total` parts, `done` of
++    /// them filled in (a check mark once all are).
++    record map-item {
++        id: string,
++        label: string,
++        detail: option<string>,
++        tone: tone,
++        done: u32,
++        total: u32,
++        /// Runs when it's clicked, with `id` as its target.
++        command: option<string>,
++    }
++
++    record map-group {
++        id: string,
++        label: string,
++        detail: option<string>,
++        tone: tone,
++        /// The groups (their ids) it's drawn under and joined to. Ones not
++        /// on the map don't count.
++        needs: list<string>,
++        items: list<map-item>,
++    }
++
++    /// Groups of items drawn as a tree, in a tab. At most 8 meters, 100
++    /// groups and 1000 items.
++    record item-map {
++        /// Which of the extension's maps it is: the next one with this id
++        /// takes its place.
++        id: string,
++        title: string,
++        /// Dim text over the groups.
++        text: option<string>,
++        meters: list<map-meter>,
++        groups: list<map-group>,
++    }
++
+     /// Something that happened, told to `on-event`.
+     record event {
+         /// One of the manifest's `events` (`project-opened`, `project-closed`,
+         /// `file-opened`, `file-closed`, `file-saved`, `editor-changed`,
+-        /// `settings-changed`, `process-output`), or `timer` and
+-        /// `process-exited`, which are never listed.
++        /// `settings-changed`, `process-output`, `agent-started`,
++        /// `agent-edited`, `agent-finished`), or `timer`, `process-exited`,
++        /// `card-answered` and `card-closed`, which are never listed.
+         name: string,
+         /// The file or project folder it's about.
+         path: option<string>,
+@@ -168,8 +262,11 @@ interface types {
+         language: option<string>,
+         /// `timer`: the timer's name. `process-output`: JSON, `{"name": "…",
+         /// "lines": ["…"]}`. `process-exited`: JSON, `{"name": "…", "status":
+-        /// 0}`. Events may say more here later, without a new version of
+-        /// the interface.
++        /// 0}`. The `agent-…` events: JSON, `{"session": "…", "agent": "…"}`
++        /// and `prompt`; `old` and `new`; or `answer` and `files`.
++        /// `card-answered`: JSON, `{"session": "…", "choice": "…"}`;
++        /// `card-closed`: `{"session": "…"}`. Events may say more here
++        /// later, without a new version of the interface.
+         data: option<string>,
+     }
+ }
+@@ -177,7 +274,7 @@ interface types {
+ /// What Kuana does for the code. Calls that need a permission declared in
+ /// `[kuana] permissions` fail with an error until the user allows it.
+ interface host {
+-    use types.{tone, panel-content, diagnostic, process-output, http-response, span, editor-state, text-edit, pick-item, status, result-node};
++    use types.{tone, panel-content, diagnostic, process-output, http-response, span, editor-state, text-edit, pick-item, status, result-node, card, item-map};
+ 
+     // ---- As in 0.1 ----
+ 
+@@ -256,6 +353,20 @@ interface host {
+     /// shows in the window the call is for; none hides it.
+     set-status: func(item: string, status: option<status>);
+ 
++    /// Shows a card under the transcript of an agent session (`session`, as
++    /// the `agent-…` events name it) open in the window the call is for, in
++    /// place of the extension's last one there; none takes it away
++    /// (`agent-sessions`). `on-event` hears `card-answered` when a choice is
++    /// clicked (the card stays: show the next one, or none) and
++    /// `card-closed` when the user closes it. A session shows one card:
++    /// fails while another extension's is there.
++    show-card: func(session: string, card: option<card>) -> result<_, string>;
++
++    /// Shows a map in a tab of the window the call is for, in place of the
++    /// extension's one with the same id. `open`: opens a tab for it, or
++    /// brings its tab forward; otherwise only a map already open changes.
++    show-map: func(shown: item-map, open: bool) -> result<_, string>;
++
+     // ---- New in 0.2: timers ----
+ 
+     /// Tells `on-event` (`timer`, with `name` as its data) in `seconds` (at
+diff --git a/src/extensions/ui_host.rs b/src/extensions/ui_host.rs
+index 067a047..380992f 100644
+--- a/src/extensions/ui_host.rs
++++ b/src/extensions/ui_host.rs
+@@ -53,7 +53,11 @@ use super::{
+     results::{self, ResultItem},
+     wasm::{self, ENGINE},
+ };
+-use crate::lsp::servers;
++use crate::{
++    agents::card::{Card, Choice, LineChange},
++    extension_map::{Group, Map, MapItem, Meter},
++    lsp::servers,
++};
+ 
+ mod v1 {
+     wasmtime::component::bindgen!({
+@@ -144,6 +148,55 @@ macro_rules! shared_types {
+ shared_types!(wit1);
+ shared_types!(wit2);
+ 
++impl From<wit2::Card> for Card {
++    fn from(card: wit2::Card) -> Self {
++        let line = |line: wit2::CardLine| {
++            let change = match line.change {
++                wit2::LineChange::Same => LineChange::Same,
++                wit2::LineChange::Added => LineChange::Added,
++                wit2::LineChange::Removed => LineChange::Removed,
++            };
++            (change, line.text)
++        };
++        let choice = |c: wit2::CardChoice| Choice { id: c.id, label: c.label, tone: c.tone.into() };
++        Card {
++            title: card.title,
++            detail: card.detail,
++            text: card.text,
++            code_title: card.code_title,
++            code: card.code.into_iter().map(line).collect(),
++            choices: card.choices.into_iter().map(choice).collect(),
++            note: card.note,
++            actions: card.actions.into_iter().map(choice).collect(),
++        }
++    }
++}
++
++impl From<wit2::ItemMap> for Map {
++    fn from(map: wit2::ItemMap) -> Self {
++        let item = |i: wit2::MapItem| MapItem { id: i.id, label: i.label, detail: i.detail, tone: i.tone.into(), done: i.done, total: i.total, command: i.command };
++        let group = |g: wit2::MapGroup| Group {
++            id: g.id,
++            label: g.label,
++            detail: g.detail,
++            tone: g.tone.into(),
++            needs: g.needs,
++            items: g.items.into_iter().map(item).collect(),
++        };
++        let meter = |m: wit2::MapMeter| Meter {
++            id: m.id,
++            label: m.label,
++            detail: m.detail,
++            done: m.done,
++            total: m.total,
++            tone: m.tone.into(),
++            selected: m.selected,
++            command: m.command,
++        };
++        Map { id: map.id, title: map.title, text: map.text, meters: map.meters.into_iter().map(meter).collect(), groups: map.groups.into_iter().map(group).collect() }
++    }
++}
++
+ #[derive(Clone, Debug, PartialEq)]
+ pub struct TreeItem {
+     pub id: String,
+@@ -245,6 +298,10 @@ pub enum Request {
+     /// Sets the window's timer `name` (`every`: seconds, and whether it
+     /// repeats), or clears it.
+     Timer { window: u64, extension: String, name: String, every: Option<(u32, bool)> },
++    /// The card under an agent session's transcript (none: takes it away).
++    ShowCard { window: u64, extension: String, session: String, card: Option<Card>, answer: oneshot::Sender<Result<(), String>> },
++    /// A map in a tab; with `open` off, only when its tab is there already.
++    ShowMap { window: u64, extension: String, map: Map, open: bool },
+     /// A tree for the Find panel, in the tab named `title`.
+     ShowResults { window: u64, extension: String, title: String, items: Vec<ResultItem> },
+ }
+@@ -1034,6 +1091,19 @@ impl v2::kuana::extension::host::Host for HostState {
+         Ok(())
+     }
+ 
++    fn show_card(&mut self, session: String, card: Option<wit2::Card>) -> Result<(), String> {
++        self.allow(Permission::AgentSessions)?;
++        let card = card.map(|card| Card::from(card).checked()).transpose()?;
++        let extension = self.extension.clone();
++        self.ask(|window, answer| Request::ShowCard { window, extension, session, card, answer }).unwrap_or_else(|| Err("its window closed".into()))
++    }
++
++    fn show_map(&mut self, map: wit2::ItemMap, open: bool) -> Result<(), String> {
++        let map = Map::from(map).checked()?;
++        send(Request::ShowMap { window: self.caller.window, extension: self.extension.clone(), map, open });
++        Ok(())
++    }
++
+     fn append_panel(&mut self, panel: String, lines: Vec<String>) {
+         if self.panels.contains(&panel) && !lines.is_empty() {
+             send(Request::AppendPanel { window: self.caller.window, extension: self.extension.clone(), panel, lines, ended: None });
+diff --git a/src/main.rs b/src/main.rs
+index d71d549..fce7833 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -39,6 +39,7 @@ mod document_diff;
+ mod document_store;
+ mod downloads;
+ mod editor;
++mod extension_map;
+ mod extension_panel;
+ mod extension_view;
+ mod extensions;
+diff --git a/src/pane_item.rs b/src/pane_item.rs
+index 776beb0..c8046bd 100644
+--- a/src/pane_item.rs
++++ b/src/pane_item.rs
+@@ -1,6 +1,6 @@
+ //! What a pane's tab shows: a text editor, an image, a Markdown preview, a
+-//! Git / Local History diff, a multibuffer (excerpts of many files) or an
+-//! agent session.
++//! Git / Local History diff, a multibuffer (excerpts of many files), an
++//! agent session or an extension's map.
+ //! Each kind is its own view implementing
+ //! [`Item`], the surface the workspace needs to draw its tab, save, close
+ //! and keep it in the session; [`PaneItem`] is the handle panes hold.
+@@ -24,6 +24,7 @@ use crate::{
+     diff_view::DiffView,
+     editor::Editor,
+     encoding::TextEncoding,
++    extension_map::ExtensionMap,
+     image_view::ImageView,
+     markdown_preview::MarkdownPreview,
+     multibuffer::MultiBufferView,
+@@ -295,6 +296,7 @@ pub enum PaneItem {
+     Diff(Entity<DiffView>),
+     Excerpts(Entity<MultiBufferView>),
+     Agent(Entity<SessionView>),
++    Map(Entity<ExtensionMap>),
+ }
+ 
+ impl From<Entity<Editor>> for PaneItem {
+@@ -331,6 +333,7 @@ impl PaneItem {
+             PaneItem::Diff(d) => d.read(cx),
+             PaneItem::Excerpts(m) => m.read(cx),
+             PaneItem::Agent(a) => a.read(cx),
++            PaneItem::Map(m) => m.read(cx),
+         }
+     }
+ 
+@@ -342,6 +345,7 @@ impl PaneItem {
+             PaneItem::Diff(d) => d.entity_id(),
+             PaneItem::Excerpts(m) => m.entity_id(),
+             PaneItem::Agent(a) => a.entity_id(),
++            PaneItem::Map(m) => m.entity_id(),
+         }
+     }
+ 
+@@ -373,6 +377,13 @@ impl PaneItem {
+         }
+     }
+ 
++    pub fn map(&self) -> Option<&Entity<ExtensionMap>> {
++        match self {
++            PaneItem::Map(m) => Some(m),
++            _ => None,
++        }
++    }
++
+     pub fn diff(&self) -> Option<&Entity<DiffView>> {
+         match self {
+             PaneItem::Diff(d) => Some(d),
+@@ -401,6 +412,7 @@ impl PaneItem {
+             PaneItem::Diff(d) => d.clone().into(),
+             PaneItem::Excerpts(m) => m.clone().into(),
+             PaneItem::Agent(a) => a.clone().into(),
++            PaneItem::Map(m) => m.clone().into(),
+         }
+     }
+ 
+@@ -446,6 +458,10 @@ impl PaneItem {
+             PaneItem::Diff(d) => PaneItem::Diff(cx.new(|cx| DiffView::split_of(d, cx))),
+             PaneItem::Excerpts(m) => PaneItem::Excerpts(cx.new(|cx| MultiBufferView::split_of(m, cx))),
+             PaneItem::Agent(a) => PaneItem::Agent(cx.new(|cx| SessionView::split_of(a, cx))),
++            PaneItem::Map(m) => {
++                let (extension, map) = m.read(cx).shown();
++                PaneItem::Map(cx.new(|cx| ExtensionMap::new(extension, map, cx)))
++            }
+         }
+     }
+ }
+diff --git a/src/workspace.rs b/src/workspace.rs
+index 8518751..ba405ee 100644
+--- a/src/workspace.rs
++++ b/src/workspace.rs
+@@ -1737,6 +1737,7 @@ impl Workspace {
+             PaneItem::Excerpts(view) => self.add_multibuffer(view, window, cx),
+             PaneItem::Preview(preview) => self.add_preview(preview, window, cx),
+             PaneItem::Agent(view) => self.add_agent_tab(view, window, cx),
++            PaneItem::Map(map) => self.add_extension_map(map, window, cx),
+             PaneItem::Image(_) => {}
+         }
+         self.active_pane.update(cx, |pane, cx| {
+@@ -1915,7 +1916,7 @@ impl Workspace {
+                     self.load_tab(&editor, cx);
+                 }
+             }
+-            PaneItem::Image(_) | PaneItem::Diff(_) | PaneItem::Excerpts(_) | PaneItem::Agent(_) => {}
++            PaneItem::Image(_) | PaneItem::Diff(_) | PaneItem::Excerpts(_) | PaneItem::Agent(_) | PaneItem::Map(_) => {}
+         }
+     }
+ 
+diff --git a/src/workspace/agents.rs b/src/workspace/agents.rs
+index 5685634..f6e37f7 100644
+--- a/src/workspace/agents.rs
++++ b/src/workspace/agents.rs
+@@ -8,6 +8,7 @@
+ use super::*;
+ use crate::acp::RpcError;
+ use crate::agents::{
++    card::Card,
+     session::{Before, ContextItem, Session, SessionEvent},
+     sidebar::AgentsViewEvent,
+     store::{self, KUANA_AGENT},
+@@ -16,6 +17,42 @@ use crate::agents::{
+ use crate::diff_view::{Compared, DiffSource};
+ use serde_json::{Value, json};
+ 
++/// How much text of files one event to extensions holds, in bytes.
++const MAX_AGENT_EVENT: usize = 1 << 20;
++
++/// `text` for an event to extensions, taken from what `room` is left; null
++/// when there's none, or no room for the whole of it.
++fn told_text(text: Option<&str>, room: &mut usize) -> Value {
++    match text {
++        Some(text) if text.len() <= *room => {
++            *room -= text.len();
++            json!(text)
++        }
++        _ => Value::Null,
++    }
++}
++
++/// The files of `agent-finished`: `{ "path", "change", "before", "after" }`,
++/// the texts null where the file wasn't there, isn't text or doesn't fit.
++fn told_files(files: &[(PathBuf, Before, Before)]) -> Value {
++    let mut room = MAX_AGENT_EVENT;
++    let mut text = |file: &Before| match file {
++        Before::Bytes(bytes) if crate::encoding::looks_binary(bytes) => Value::Null,
++        file => told_text(file.text().as_deref(), &mut room),
++    };
++    files
++        .iter()
++        .map(|(path, before, after)| {
++            let change = match (before, after) {
++                (Before::Missing, _) => "added",
++                (_, Before::Missing) => "removed",
++                _ => "changed",
++            };
++            json!({ "path": path, "change": change, "before": text(before), "after": text(after) })
++        })
++        .collect()
++}
++
+ /// What putting a file back does on disk (`put_back_files`).
+ enum PutBack {
+     Trash,
+@@ -386,6 +423,7 @@ impl Workspace {
+             SessionViewEvent::RejectAll => self.reject_agent_changes(&session, window, cx),
+             SessionViewEvent::RestoreTo(turn) => self.restore_agent_files(&session, *turn, window, cx),
+             SessionViewEvent::Resend { turn, text, context } => self.resend_agent_message(view, &session, *turn, text.clone(), context.clone(), window, cx),
++            SessionViewEvent::CardAnswer(choice) => self.answer_agent_card(&session, choice.clone(), cx),
+             SessionViewEvent::RunCommand(command) => {
+                 let cwd = session.read(cx).cwd.clone();
+                 let first: String = command.lines().next().unwrap_or_default().chars().take(40).collect();
+@@ -395,6 +433,33 @@ impl Workspace {
+         }
+     }
+ 
++    /// An extension's card (`show-card`) for a session open in this window.
++    pub(super) fn show_agent_card(&mut self, extension: String, from: SharedString, id: &str, card: Option<Card>, cx: &mut Context<Self>) -> Result<(), String> {
++        let session = store::store(cx).and_then(|store| store.read(cx).live().iter().find(|s| s.read(cx).id == id).cloned());
++        let Some(session) = session.filter(|_| self.agent_sessions.contains_key(id)) else {
++            return Err("that agent session isn't open in this window".into());
++        };
++        session.update(cx, |s, cx| s.show_card(extension, from, card, cx))
++    }
++
++    /// A choice clicked on a session's card, or None: the user closed it.
++    /// Its extension is told, and shows what comes next.
++    fn answer_agent_card(&mut self, session: &Entity<Session>, choice: Option<String>, cx: &mut Context<Self>) {
++        let Some((id, extension)) = session.read(cx).card.as_ref().map(|card| (session.read(cx).id.clone(), card.extension.clone())) else { return };
++        let (name, data) = match &choice {
++            Some(choice) => ("card-answered", json!({ "session": id, "choice": choice })),
++            None => ("card-closed", json!({ "session": id })),
++        };
++        // A card whose extension is gone goes too.
++        let told = self.extension_card_event(&extension, name, data.to_string(), cx);
++        if choice.is_none() || !told {
++            session.update(cx, |s, cx| {
++                s.card = None;
++                cx.notify();
++            });
++        }
++    }
++
+     fn open_session_menu(&mut self, view: &Entity<SessionView>, kind: MenuKind, position: gpui::Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+         let session = view.read(cx).session.clone();
+         let mut entries = Vec::new();
+@@ -569,6 +634,7 @@ impl Workspace {
+         if matches!(event, SessionEvent::Finished) {
+             self.drop_unchanged_files(session, cx);
+         }
++        self.tell_extensions_of_agent(session, event, cx);
+         match event {
+             SessionEvent::NeedsYou | SessionEvent::Finished => {
+                 let shown = self.active_item(cx).and_then(|i| i.agent().cloned()).is_some_and(|v| v.read(cx).session == *session) && window.is_window_active();
+@@ -591,7 +657,7 @@ impl Workspace {
+                     self.toast_with_button(ToastKind::Info, message, None, Some(ToastButton::ShowAgents), cx);
+                 }
+             }
+-            SessionEvent::TitleChanged => {}
++            SessionEvent::TitleChanged | SessionEvent::Started { .. } | SessionEvent::Edited { .. } => {}
+             SessionEvent::ReadFile { id, path, line, limit } => {
+                 let result = self.agent_read(&resolve_agent_path(path), *line, *limit, cx);
+                 session.update(cx, |s, _| s.answer(*id, result));
+@@ -626,6 +692,61 @@ impl Workspace {
+         }
+     }
+ 
++    /// Tells the extensions listening what an agent does: `agent-started`
++    /// with the prompt, `agent-edited` with the text an edit replaced, and
++    /// `agent-finished` with the answer and each changed file before and
++    /// after. Files are read only when one listens, and only those of the
++    /// project (or the session's worktree) are told.
++    fn tell_extensions_of_agent(&mut self, session: &Entity<Session>, event: &SessionEvent, cx: &mut Context<Self>) {
++        let name = match event {
++            SessionEvent::Started { .. } => "agent-started",
++            SessionEvent::Edited { .. } => "agent-edited",
++            SessionEvent::Finished => "agent-finished",
++            _ => return,
++        };
++        if !Self::extensions_hear_agents(name) {
++            return;
++        }
++        let (id, agent) = {
++            let s = session.read(cx);
++            (s.id.clone(), s.agent_name.clone())
++        };
++        let mut data = json!({ "session": id, "agent": agent });
++        let mut about = None;
++        match event {
++            SessionEvent::Started { prompt } => data["prompt"] = json!(prompt),
++            SessionEvent::Edited { path, old, new } => {
++                let path = resolve_agent_path(path);
++                let in_worktree = session.read(cx).worktree.as_ref().is_some_and(|w| path.starts_with(&w.checkout));
++                if !(self.in_project(&path) || in_worktree) {
++                    return;
++                }
++                let mut room = MAX_AGENT_EVENT;
++                data["old"] = told_text(old.as_deref(), &mut room);
++                data["new"] = told_text(Some(new), &mut room);
++                about = Some(path);
++            }
++            _ => {
++                let (answer, noted) = {
++                    let (answer, files) = session.read(cx).last_turn();
++                    (answer.to_string(), files)
++                };
++                data["answer"] = json!(answer);
++                let mut files = Vec::new();
++                for (path, before) in noted {
++                    let Ok(after) = self.agent_before(&path, cx) else { continue };
++                    // A refused edit (`drop_unchanged_files` misses it when a
++                    // queued prompt began the next turn).
++                    if after.text() != before.text() {
++                        files.push((path, before, after));
++                    }
++                }
++                data["files"] = told_files(&files);
++            }
++        }
++        self.agent_extension_event(name, about, data.to_string(), cx);
++    }
++
+     /// A file as the editor has it (its open document, read from disk first
+     /// for a restored tab, else the disk), lines `line` (1-based) on, at most
+     /// `limit` of them.
+@@ -1536,6 +1657,30 @@ mod tests {
+         std::fs::remove_dir_all(&root).ok();
+     }
+ 
++    /// What extensions hear of an agent's files: how each changed, and no
++    /// text that isn't text or doesn't fit.
++    #[test]
++    fn extensions_hear_files_before_and_after() {
++        use super::{Before, MAX_AGENT_EVENT, told_files};
++        use serde_json::json;
++        let text = |t: &str| Before::Text(t.into());
++        let big = "x".repeat(MAX_AGENT_EVENT);
++        let told = told_files(&[
++            ("a.cs".into(), text("one"), text("two")),
++            ("new.cs".into(), Before::Missing, Before::Bytes(b"new".as_slice().into())),
++            ("gone.cs".into(), text("old"), Before::Missing),
++            ("logo.png".into(), Before::Missing, Before::Bytes(b"\x89PNG\0\0\0".as_slice().into())),
++            ("big.cs".into(), text("small"), text(&big)),
++        ]);
++        assert_eq!(told, json!([
++            { "path": "a.cs", "change": "changed", "before": "one", "after": "two" },
++            { "path": "new.cs", "change": "added", "before": null, "after": "new" },
++            { "path": "gone.cs", "change": "removed", "before": "old", "after": null },
++            { "path": "logo.png", "change": "added", "before": null, "after": null },
++            { "path": "big.cs", "change": "changed", "before": "small", "after": null },
++        ]));
++    }
++
+     /// An edit noticed after it landed: what the file was is worked out only
+     /// where that's certain, never guessed into the wrong place.
+     #[test]
+diff --git a/src/workspace/extension_ui.rs b/src/workspace/extension_ui.rs
+index b606a5e..b35782c 100644
+--- a/src/workspace/extension_ui.rs
++++ b/src/workspace/extension_ui.rs
+@@ -26,6 +26,7 @@ use futures::{
+ 
+ use super::*;
+ use crate::{
++    extension_map::{ExtensionMap, Map, MapEvent},
+     extension_panel::ExtensionPanelsEvent,
+     extension_view::{ExtensionView, ExtensionViewEvent},
+     extensions::{
+@@ -208,6 +209,8 @@ pub fn handle_extension_request(request: Request, cx: &mut App) {
+         | Request::AppendPanel { window, .. }
+         | Request::ProcessEvent { window, .. }
+         | Request::Timer { window, .. }
++        | Request::ShowCard { window, .. }
++        | Request::ShowMap { window, .. }
+         | Request::ShowResults { window, .. }
+         | Request::OpenFile { window, .. }
+         | Request::Notify { window, .. }
+@@ -348,6 +351,11 @@ impl Workspace {
+                 }
+                 cx.notify();
+             }
++            Request::ShowCard { extension, session, card, answer, .. } => {
++                let from = contribution(&extension).map_or_else(|| extension.clone(), |c| c.name.clone());
++                answer.send(self.show_agent_card(extension, from.into(), &session, card, cx)).ok();
++            }
++            Request::ShowMap { extension, map, open, .. } => self.show_extension_map(extension, map, open, window, cx),
+             Request::Status { extension, item, status, .. } => {
+                 let at = self.ext_runtime.status.iter().position(|s| s.extension.extension == extension && s.item == item);
+                 let Some(c) = contribution(&extension) else { return };
+@@ -425,6 +433,67 @@ impl Workspace {
+         }
+     }
+ 
++    /// Shows an extension's map in the tab that has it, or a new one if `open`.
++    fn show_extension_map(&mut self, extension: String, map: Map, open: bool, window: &mut Window, cx: &mut Context<Self>) {
++        let tabs: Vec<_> = self.items(cx).into_iter().filter_map(|t| t.map().cloned()).filter(|t| t.read(cx).is(&extension, &map.id)).collect();
++        // Splits show the same map.
++        for tab in &tabs {
++            tab.update(cx, |t, cx| t.set(map.clone(), cx));
++        }
++        if !open {
++            return;
++        }
++        match tabs.into_iter().next() {
++            Some(tab) => self.activate_item(&PaneItem::Map(tab), window, cx),
++            None => {
++                let tab = cx.new(|cx| ExtensionMap::new(extension, map, cx));
++                self.add_tab(PaneItem::Map(tab), window, cx);
++            }
++        }
++    }
++
++    /// A new map tab: a click on it runs its extension's command.
++    pub(super) fn add_extension_map(&mut self, map: &Entity<ExtensionMap>, window: &mut Window, cx: &mut Context<Self>) {
++        let subscription = cx.subscribe_in(map, window, |ws, map, MapEvent::Run { command, target }: &MapEvent, _, cx| {
++            if let Some(c) = contribution(map.read(cx).extension()) {
++                ws.run_extension_command(c, command.clone(), Some(target.clone()), cx);
++            }
++        });
++        // Dropped with the tab (see `remove_item`).
++        self.tab_subscriptions.insert(map.entity_id(), vec![subscription]);
++    }
++
++    /// The extensions that hear the agent event `name`: they list it and
++    /// declare `agent-sessions`.
++    fn agent_listeners(name: &str) -> impl Iterator<Item = Arc<Contributions>> {
++        crate::extensions::contributions()
++            .into_iter()
++            .filter(move |c| c.code.is_some() && c.api >= Api::V2 && c.hears(name) && c.permissions.contains(&Permission::AgentSessions))
++    }
++
++    pub(super) fn extensions_hear_agents(name: &str) -> bool {
++        Self::agent_listeners(name).next().is_some()
++    }
++
++    /// Tells extensions' code what an agent did (`tell_extensions_of_agent`);
++    /// the user is asked for `agent-sessions` before the first one.
++    pub(super) fn agent_extension_event(&mut self, name: &'static str, path: Option<PathBuf>, data: String, cx: &mut Context<Self>) {
++        let language = path.as_deref().map(|p| Language::from_path(p).name().to_string());
++        for c in Self::agent_listeners(name) {
++            let event = Event { name, path: path.clone(), language: language.clone(), data: Some(data.clone()), ended: None };
++            self.deliver_extension_event(Delivery { extension: c, event, needs: Some(Permission::AgentSessions), done: None }, cx);
++        }
++    }
++
++    /// Tells an extension what the user did with its card; false when it's no
++    /// longer installed.
++    pub(super) fn extension_card_event(&mut self, extension: &str, name: &'static str, data: String, cx: &mut Context<Self>) -> bool {
++        let Some(extension) = contribution(extension).filter(|c| c.code.is_some()) else { return false };
++        let event = Event { name, path: None, language: None, data: Some(data), ended: None };
++        self.deliver_extension_event(Delivery { extension, event, needs: Some(Permission::AgentSessions), done: None }, cx);
++        true
++    }
++
+     /// Queues an event for an extension's code. One task per window hands
+     /// them over in order, the first ones once Kuana has started.
+     fn deliver_extension_event(&mut self, delivery: Delivery, cx: &mut Context<Self>) {
+diff --git a/src/workspace/pane.rs b/src/workspace/pane.rs
+index 5f71261..75df544 100644
+--- a/src/workspace/pane.rs
++++ b/src/workspace/pane.rs
+@@ -217,6 +217,7 @@ impl Pane {
+             PaneItem::Diff(diff) => cx.observe(diff, |pane, diff, cx| pane.look_changed(&PaneItem::Diff(diff), cx)),
+             PaneItem::Excerpts(view) => cx.observe(view, |pane, view, cx| pane.look_changed(&PaneItem::Excerpts(view), cx)),
+             PaneItem::Agent(view) => cx.observe(view, |pane, view, cx| pane.look_changed(&PaneItem::Agent(view), cx)),
++            PaneItem::Map(map) => cx.observe(map, |pane, map, cx| pane.look_changed(&PaneItem::Map(map), cx)),
+         };
+         self.observers.insert(id, observer);
+         let current = self.tabs.get(self.active).cloned();
+diff --git a/src/workspace/saving.rs b/src/workspace/saving.rs
+index b04e548..94fc3c0 100644
+--- a/src/workspace/saving.rs
++++ b/src/workspace/saving.rs
+@@ -422,7 +422,7 @@ impl Workspace {
+                             Some(Err(err)) => Err(err),
+                             None => Ok(()),
+                         },
+-                        PaneItem::Preview(_) | PaneItem::Diff(_) | PaneItem::Excerpts(_) | PaneItem::Agent(_) => Ok(()),
++                        PaneItem::Preview(_) | PaneItem::Diff(_) | PaneItem::Excerpts(_) | PaneItem::Agent(_) | PaneItem::Map(_) => Ok(()),
+                     };
+                     if let Err(err) = result {
+                         let _ = window.prompt(PromptLevel::Critical, "Couldn't save file", Some(&err.to_string()), &["OK"], cx);
+@@ -448,7 +448,7 @@ impl Workspace {
+         match item {
+             PaneItem::Editor(editor) => self.close_editor(editor, window, cx),
+             // Nothing of their own to lose.
+-            PaneItem::Image(_) | PaneItem::Preview(_) => self.remove_item(item, window, cx),
++            PaneItem::Image(_) | PaneItem::Preview(_) | PaneItem::Map(_) => self.remove_item(item, window, cx),
+             PaneItem::Diff(diff) => self.close_diff(diff, window, cx),
+             PaneItem::Excerpts(view) => self.close_multibuffer(view, window, cx),
+             PaneItem::Agent(view) => self.close_agent_tab(view, window, cx),

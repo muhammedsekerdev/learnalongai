@@ -1,0 +1,20 @@
+# The built extension (kuana_dojo.wasm) run against a stand-in for Kuana.
+# Apart from the extension's own workspace, since it brings wasmtime.
+[workspace]
+
+[package]
+name = "dojo-e2e"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dev-dependencies]
+serde_json = "1"
+sha2 = "0.10"
+wasmtime = { version = "36", default-features = false, features = ["component-model", "cranelift", "parallel-compilation", "runtime", "std"] }
+wasmtime-wasi = { version = "36", default-features = false }
+
+# Only what's compiled into the test is slow without this.
+[profile.dev.package."*"]
+opt-level = 1

@@ -1,0 +1,156 @@
+id = "kuana-dojo"
+name = "Kuana Dojo"
+version = "0.1.0"
+schema_version = 1
+description = "Learn while an agent codes: questions about the code being written, repeats, and a skill tree. In Turkish and English."
+authors = ["Kuana Dojo"]
+
+[kuana]
+api = "0.2"
+# Hearing agents and showing cards; opening a changed file from a card.
+permissions = ["agent-sessions", "workspace-files"]
+events = ["project-opened", "settings-changed", "agent-started", "agent-edited", "agent-finished"]
+
+# Only to download question packs. Nothing of the user's is sent anywhere.
+[kuana.allow]
+network = ["raw.githubusercontent.com", "127.0.0.1"]
+
+[kuana.views.skills]
+title = "Dojo"
+icon = "check"
+
+[kuana.commands.choose-track]
+title = "Roadmaps…"
+icon = "settings"
+
+[kuana.commands.show-track]
+title = "Show on the Map"
+
+[kuana.commands.drop-track]
+title = "Stop This Roadmap"
+
+[kuana.commands.language]
+title = "Choose Language…"
+icon = "code-xml"
+
+[kuana.commands.rank]
+title = "Choose Rank…"
+
+[kuana.commands.map]
+title = "Skill Map"
+icon = "folder-tree"
+
+[kuana.commands.ask]
+title = "Ask Me Now"
+icon = "play"
+
+[kuana.commands.update]
+title = "Update Questions"
+icon = "refresh-cw"
+
+[kuana.commands.all-on]
+title = "Turn Every Topic On"
+
+[kuana.commands.ask-topic]
+title = "Ask About This"
+
+[kuana.commands.only]
+title = "Study Only This"
+
+[kuana.commands.turn-off]
+title = "Turn Off"
+
+[kuana.commands.turn-on]
+title = "Turn On"
+
+[[kuana.menus]]
+place = "view-toolbar:skills"
+command = "map"
+
+[[kuana.menus]]
+place = "view-toolbar:skills"
+command = "ask"
+
+[[kuana.menus]]
+place = "view-toolbar:skills"
+command = "choose-track"
+
+[[kuana.menus]]
+place = "view-toolbar:skills"
+command = "language"
+
+[[kuana.menus]]
+place = "view-toolbar:skills"
+command = "update"
+
+[[kuana.menus]]
+place = "view-toolbar:skills"
+command = "all-on"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "show-track"
+when = "kind == 'track'"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "rank"
+when = "kind == 'track'"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "language"
+when = "kind == 'track'"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "drop-track"
+when = "kind == 'track'"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "ask-topic"
+when = "kind == 'topic-on' || kind == 'topic-off'"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "only"
+when = "kind == 'topic-on' || kind == 'topic-off' || kind == 'branch-on' || kind == 'branch-off'"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "turn-off"
+when = "kind == 'topic-on' || kind == 'branch-on'"
+
+[[kuana.menus]]
+place = "view-item:skills"
+command = "turn-on"
+when = "kind == 'topic-off' || kind == 'branch-off'"
+
+[kuana.status.dojo]
+command = "map"
+
+[kuana.settings.language]
+title = "Language"
+description = "What questions and cards are written in."
+type = "enum"
+values = ["tr", "en"]
+default = "tr"
+
+[kuana.settings.questions]
+title = "Ask while an agent works"
+description = "A question on a card after each prompt. Off: only when you ask for one."
+type = "boolean"
+default = true
+
+[kuana.settings.show-changes]
+title = "Read the changes"
+description = "When the agent is done, go through what it changed, old and new, piece by piece."
+type = "boolean"
+default = true
+
+[kuana.settings.source]
+title = "Where packs come from"
+description = "The address of the packs folder (index.json and the packs)."
+type = "string"
+default = ""
