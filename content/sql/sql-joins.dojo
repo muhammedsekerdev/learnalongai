@@ -1,0 +1,491 @@
+@topic sql-inner-left-join | INNER ve LEFT JOIN | INNER and LEFT JOIN
+doc: join.html
+doc: outer-join-optimization.html
+match: INNER JOIN, LEFT JOIN, JOIN, ON, LEFT OUTER JOIN
+
+q 1 INNER JOIN hangi satırları getirir? || Which rows does INNER JOIN give?
+- Soldaki tablonun bütün satırlarını || Every row of the left table
+* İki tabloda da eşleşenleri || Those that match in both tables
+- İki tablonun bütün satırlarını || Every row of both tables
+why: Siparişi olmayan müşteri, INNER JOIN sonucunda görünmez. || A customer with no orders doesn't show up in an INNER JOIN.
+
+q 1 Siparişi olmayanlar dahil bütün müşterileri getiren hangisi? || Which gives all customers, including those with no orders?
+* customers LEFT JOIN orders || customers LEFT JOIN orders
+- customers INNER JOIN orders || customers INNER JOIN orders
+- orders LEFT JOIN customers || orders LEFT JOIN customers
+why: LEFT JOIN soldaki tablonun her satırını tutar, eşleşme yoksa sağ taraf NULL gelir. || LEFT JOIN keeps every row of the left table; with no match the right side is NULL.
+
+q 1 JOIN'de ON ne söyler? || What does ON say in a JOIN?
+- Sonucun hangi sırayla geleceğini || Which order the result comes in
+- Hangi kolonların gösterileceğini || Which columns are shown
+* Satırların neye göre eşleşeceğini || What the rows are matched by
+why: Genelde ON o.customer_id = c.id gibi foreign key ile primary key eşlenir. || Usually a foreign key is matched to a primary key, as in ON o.customer_id = c.id.
+
+q 2 3 siparişi olan bir müşteri, customers JOIN orders sonucunda kaç satır olur? || A customer has 3 orders. How many rows are they in customers JOIN orders?
+- 1 || 1
+* 3 || 3
+- 4 || 4
+why: Her eşleşme ayrı satırdır. Müşteri bilgisi üç kez tekrar eder. || Each match is a row of its own, so the customer's details appear three times.
+
+q 2 Hiç sipariş vermemiş müşterileri hangisi bulur? || Which finds customers who never ordered?
+- INNER JOIN orders ... WHERE o.id IS NULL || INNER JOIN orders ... WHERE o.id IS NULL
+- LEFT JOIN orders ... WHERE c.id IS NULL || LEFT JOIN orders ... WHERE c.id IS NULL
+* LEFT JOIN orders ... WHERE o.id IS NULL || LEFT JOIN orders ... WHERE o.id IS NULL
+why: Eşleşmeyenlerde sipariş kolonları NULL'dır. NOT EXISTS ile de yazılır. || Where nothing matched, the order columns are NULL. NOT EXISTS works too.
+
+q 3 Bu sorguda siparişi olmayan müşteriler neden kayboluyor? || Why do customers with no orders disappear from this query?
+| SELECT c.name, o.total
+| FROM customers c
+| LEFT JOIN orders o ON o.customer_id = c.id
+| WHERE o.status = 'paid';
+* WHERE, NULL gelen satırları eler || WHERE drops the rows that came as NULL
+- LEFT JOIN takma adlarla çalışmaz || LEFT JOIN doesn't work with aliases
+- total kolonu gruplanmamış || The total column isn't grouped
+why: Koşulu ON'a taşı: ON o.customer_id = c.id AND o.status = 'paid'. || Move the condition to ON: ON o.customer_id = c.id AND o.status = 'paid'.
+
+q 3 orders hem order_items hem payments ile birleşince SUM(p.amount) olduğundan büyük çıkıyor. Neden? || Joining orders to both order_items and payments makes SUM(p.amount) too large. Why?
+- SUM, JOIN'den önce hesaplanır || SUM is worked out before the JOIN
+* Her ödeme, kalem sayısı kadar tekrar eder || Each payment repeats once per order line
+- Ödemeler NULL ile toplanır || Payments are added to NULLs
+why: Bir siparişte 3 kalem ve 2 ödeme 6 satır yapar. Önce her tabloyu kendi alt sorgusunda topla, sonra birleştir. || 3 lines and 2 payments on an order make 6 rows. Total each table in its own subquery first, then join.
+
+q 4 JOIN'li sorgu veri büyüdükçe çok yavaşladı. İlk neye bakarsın? || A query with JOINs got very slow as data grew. What do you check first?
+- Tabloların FROM'da yazılış sırasına || The order the tables are written in FROM
+- JOIN'leri kodda döngüye çevirmeye || Turning the JOINs into loops in code
+* Birleşen kolonlarda index ve tip uyumuna || Indexes and matching types on the joined columns
+why: INNER JOIN'de sırayı optimizer seçer. EXPLAIN'de her tablo için okunan satır sayısına bak. || The optimizer picks the order for INNER JOINs. Look at the rows read for each table in EXPLAIN.
+
+i 2 INNER JOIN ile LEFT JOIN farkını bir örnekle anlat. || Explain INNER JOIN against LEFT JOIN with an example.
++ Eşleşmeyen sol satırların durumu || What happens to left rows with no match
++ Sağ tarafın NULL gelmesi || The right side comes as NULL
++ Örnek: siparişi olmayan müşteriler || Example: customers with no orders
+
+i 3 LEFT JOIN'de koşulu ON'a mı WHERE'e mi yazarsın? || In a LEFT JOIN, do you put a condition in ON or in WHERE?
++ ON eşleşmeyi, WHERE sonucu etkiler || ON affects matching, WHERE affects the result
++ Sağ tabloya WHERE koşulu onu INNER JOIN'e çevirir || A WHERE on the right table turns it into an INNER JOIN
++ Sol tablonun filtresi WHERE'dedir || Filters on the left table go in WHERE
+
+i 4 On tabloluk bir JOIN'i nasıl sadeleştirirsin? || How do you simplify a ten-table JOIN?
++ Kullanılmayan tabloları ve çoğalan satırları bulur || Finds unused tables and multiplying rows
++ Önce filtreler ve toplar, sonra birleştirir || Filters and totals first, then joins
++ Okuma modeli ya da özet tabloyu değerlendirir || Considers a read model or summary table
+
+@topic sql-group-by | GROUP BY ve toplama | GROUP BY and aggregates
+doc: aggregate-functions.html
+doc: group-by-handling.html
+match: GROUP BY, COUNT(, SUM(, AVG(, MIN(, MAX(, COUNT(DISTINCT
+
+q 1 GROUP BY city ne yapar? || What does GROUP BY city do?
+- Satırları şehre göre sıralar || It sorts the rows by city
+- Tekrarlanan şehirleri tablodan siler || It deletes repeated cities from the table
+* Aynı şehirdeki satırları tek grupta toplar || It puts rows with the same city in one group
+why: Her grup sonuçta tek satır olur. Sıra istiyorsan ORDER BY da yazarsın. || Each group is one row in the result. If you want an order, add ORDER BY.
+
+q 1 Her şehirdeki müşteri sayısını hangisi verir? || Which gives the number of customers in each city?
+* SELECT city, COUNT(*) FROM customers GROUP BY city || SELECT city, COUNT(*) FROM customers GROUP BY city
+- SELECT city, SUM(*) FROM customers GROUP BY city || SELECT city, SUM(*) FROM customers GROUP BY city
+- SELECT COUNT(city) FROM customers || SELECT COUNT(city) FROM customers
+why: COUNT satır sayar, SUM bir kolonun değerlerini toplar. || COUNT counts rows, SUM adds up a column's values.
+
+q 1 GROUP BY olmadan SELECT AVG(price) FROM products; kaç satır verir? || Without GROUP BY, how many rows does SELECT AVG(price) FROM products; give?
+- Ürün sayısı kadar || One per product
+* 1 || 1
+- 0 || 0
+why: Bütün tablo tek grup sayılır. || The whole table counts as one group.
+
+q 2 COUNT(*) ile COUNT(phone) farkı nedir? || How do COUNT(*) and COUNT(phone) differ?
+- COUNT(phone) farklı telefonları sayar || COUNT(phone) counts the different phones
+- İkisi her zaman aynı sonucu verir || They always give the same result
+* COUNT(phone) NULL olanları saymaz || COUNT(phone) leaves out the NULLs
+why: Farklı değerleri saymak için COUNT(DISTINCT phone) yazılır. || For different values, write COUNT(DISTINCT phone).
+
+q 2 Bu sorgu MySQL'in varsayılan ayarlarında neden hata verir? || Why does this query fail with MySQL's default settings?
+| SELECT city, name, COUNT(*)
+| FROM customers GROUP BY city;
+* name ne gruplanmış ne de toplanmış || name is neither grouped nor aggregated
+- COUNT(*) en başta yazılmalı || COUNT(*) must be written first
+- GROUP BY için WHERE gerekir || GROUP BY needs a WHERE
+why: Bir şehirde çok ad var, hangisinin yazılacağı belli değil. ONLY_FULL_GROUP_BY bunu engeller. || A city has many names and it's unclear which to show. ONLY_FULL_GROUP_BY stops this.
+
+q 3 Sıfır siparişi olan müşteriler de 0 ile görünsün. Hangisi doğru? || Customers with no orders should show 0. Which is right?
+- LEFT JOIN orders o ... COUNT(*) || LEFT JOIN orders o ... COUNT(*)
+* LEFT JOIN orders o ... COUNT(o.id) || LEFT JOIN orders o ... COUNT(o.id)
+- INNER JOIN orders o ... COUNT(o.id) || INNER JOIN orders o ... COUNT(o.id)
+why: Siparişi olmayan müşteri de bir satırdır, COUNT(*) onu 1 sayar. o.id orada NULL olduğu için sayılmaz. || A customer with no orders is still one row, so COUNT(*) says 1. o.id is NULL there and isn't counted.
+
+q 3 Aylık ciroda sipariş olmayan aylar raporda hiç görünmüyor. Ne yaparsın? || In a monthly sales report, months with no orders are missing. What do you do?
+- GROUP BY'a HAVING COUNT(*) = 0 eklersin || Add HAVING COUNT(*) = 0 to the GROUP BY
+- SUM yerine COALESCE(SUM(total), 0) yazarsın || Write COALESCE(SUM(total), 0) in place of SUM
+* Ay listesinden başlayıp LEFT JOIN yaparsın || Start from a list of months and LEFT JOIN
+why: Var olmayan satır gruplanamaz. Ay listesi takvim tablosundan ya da recursive CTE'den gelir. || Rows that don't exist can't be grouped. The months come from a calendar table or a recursive CTE.
+
+q 4 100 milyon satırda günlük toplamlar her açılışta hesaplanıyor. En iyi adım hangisi? || Daily totals over 100 million rows are worked out on every page load. What is the best step?
+* Biten günleri bir özet tablosunda tutmak || Keeping finished days in a summary table
+- GROUP BY yerine DISTINCT yazmak || Writing DISTINCT in place of GROUP BY
+- Satırları uygulamaya çekip orada toplamak || Fetching the rows and adding them up in the app
+why: Geçmiş değişmez, yalnızca bugün canlı hesaplanır. Geç gelen kayıtlar için yeniden hesaplama yolu bırak. || The past doesn't change, so only today is worked out live. Leave a way to redo days with late records.
+
+i 2 GROUP BY'ı ve en çok kullandığın toplama fonksiyonlarını anlat. || Explain GROUP BY and the aggregates you use most.
++ COUNT, SUM, AVG, MIN, MAX || COUNT, SUM, AVG, MIN, MAX
++ SELECT'te yalnızca gruplanan ya da toplanan kolon || Only grouped or aggregated columns in SELECT
++ NULL'ların etkisi || The effect of NULLs
+
+i 3 Raporun toplamı muhasebenin toplamını tutmuyor. Nasıl ararsın? || A report's total doesn't match accounting. How do you look into it?
++ Tek bir güne ya da siparişe indirir || Narrows it to one day or one order
++ JOIN ile çoğalan satırlar, NULL, saat dilimi, iptaller || Rows multiplied by JOINs, NULLs, time zones, cancellations
++ Tanımı netleştirir: ciro hangi durumları kapsar || Settles the definition: which statuses count as sales
+
+i 4 GROUP BY sorgusunu index ile nasıl hızlandırırsın? || How do you speed up a GROUP BY with an index?
++ Filtre kolonu, sonra grup kolonu || The filter column, then the grouping column
++ Toplanan kolon da içindeyse covering || Covering if the aggregated column is in it too
++ EXPLAIN'de "Using temporary" kaybolmalı || "Using temporary" should go from EXPLAIN
+
+@topic sql-having | HAVING | HAVING
+doc: group-by-handling.html
+doc: group-by-modifiers.html
+match: HAVING, HAVING COUNT(, HAVING SUM(, GROUP BY, ROLLUP
+
+q 1 HAVING neyi eler? || What does HAVING filter?
+- Kolonları || Columns
+- Tek tek satırları || Single rows
+* Grupları || Groups
+why: WHERE satırları gruplamadan önce, HAVING grupları gruplamadan sonra eler. || WHERE filters rows before grouping; HAVING filters groups after it.
+
+q 1 5'ten çok siparişi olan müşterileri hangisi verir? || Which gives customers with more than 5 orders?
+* GROUP BY customer_id HAVING COUNT(*) > 5 || GROUP BY customer_id HAVING COUNT(*) > 5
+- WHERE COUNT(*) > 5 GROUP BY customer_id || WHERE COUNT(*) > 5 GROUP BY customer_id
+- GROUP BY customer_id LIMIT 5 || GROUP BY customer_id LIMIT 5
+why: WHERE çalışırken gruplar henüz yoktur, COUNT(*) orada kullanılamaz. || The groups don't exist yet when WHERE runs, so COUNT(*) can't be used there.
+
+q 1 Doğru yazım sırası hangisi? || Which is the right written order?
+- GROUP BY, WHERE, HAVING || GROUP BY, WHERE, HAVING
+* WHERE, GROUP BY, HAVING || WHERE, GROUP BY, HAVING
+- HAVING, GROUP BY, WHERE || HAVING, GROUP BY, WHERE
+why: Ardından ORDER BY ve LIMIT gelir. || ORDER BY and LIMIT come after.
+
+q 2 Yalnızca 2026 siparişleri sayılacak. Tarih koşulu nereye yazılır? || Only orders from 2026 should be counted. Where does the date condition go?
+- HAVING'e || In HAVING
+- SELECT'e || In SELECT
+* WHERE'e || In WHERE
+why: Satırla ilgili koşul WHERE'dedir; daha az satır gruplanır ve index kullanılabilir. || A condition on rows goes in WHERE: fewer rows are grouped and an index can be used.
+
+q 2 Aynı e-postayla birden çok kaydı bulan sorgu hangisi? || Which query finds emails that are there more than once?
+* SELECT email FROM users GROUP BY email HAVING COUNT(*) > 1 || SELECT email FROM users GROUP BY email HAVING COUNT(*) > 1
+- SELECT DISTINCT email FROM users WHERE email > 1 || SELECT DISTINCT email FROM users WHERE email > 1
+- SELECT email FROM users HAVING email = email || SELECT email FROM users HAVING email = email
+why: UNIQUE eklemeden önce çift kayıtları böyle bulursun. || This is how you find duplicates before adding UNIQUE.
+
+q 3 Hem A hem B ürününü almış müşterileri bulan hangisi? || Which finds customers who bought both product A and product B?
+- WHERE product = 'A' AND product = 'B' || WHERE product = 'A' AND product = 'B'
+* WHERE product IN ('A','B') ... HAVING COUNT(DISTINCT product) = 2 || WHERE product IN ('A','B') ... HAVING COUNT(DISTINCT product) = 2
+- WHERE product IN ('A','B') ... HAVING COUNT(*) = 2 || WHERE product IN ('A','B') ... HAVING COUNT(*) = 2
+why: COUNT(*) kullanırsan A'yı iki kez alan da çıkar. || With COUNT(*), someone who bought A twice shows up too.
+
+q 3 HAVING SUM(total) > 1000 yazdın ama toplamı NULL olan grup gelmedi. Neden? || You wrote HAVING SUM(total) > 1000 and a group whose sum is NULL didn't come. Why?
+- SUM, HAVING içinde hesaplanmaz || SUM isn't worked out inside HAVING
+- HAVING yalnızca COUNT kabul eder || HAVING only accepts COUNT
+* NULL > 1000 doğru sayılmaz || NULL > 1000 doesn't count as true
+why: Bütün değerleri NULL olan grubun SUM'ı NULL'dır, 0 değildir. || A group whose values are all NULL has a SUM of NULL, not 0.
+
+q 4 Her grubun en pahalı ürününün bütün kolonları isteniyor. HAVING price = MAX(price) neden doğru değildir? || You want every column of the dearest product in each group. Why isn't HAVING price = MAX(price) right?
+- MAX metin kolonlarıyla birlikte kullanılamaz || MAX can't be used along with text columns
+* price grupta tek değildir, rastgele biri seçilir || price isn't single in a group, so any one is picked
+- HAVING, ORDER BY olmadan çalışmaz || HAVING doesn't work without ORDER BY
+why: ONLY_FULL_GROUP_BY açıkken hata verir. ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY price DESC) = 1 kullan. || It's an error with ONLY_FULL_GROUP_BY on. Use ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY price DESC) = 1.
+
+i 2 WHERE ile HAVING farkı nedir? || How do WHERE and HAVING differ?
++ Biri gruplamadan önce, diğeri sonra || One runs before grouping, the other after
++ HAVING'de toplama fonksiyonu kullanılır || HAVING can use aggregates
++ Satır koşulu WHERE'de daha hızlıdır || Row conditions are faster in WHERE
+
+i 3 Çift kayıtları bulup temizleme adımlarını anlat. || Walk through finding and cleaning up duplicates.
++ GROUP BY ... HAVING ile bulur || Finds them with GROUP BY ... HAVING
++ Hangisinin kalacağına karar verir, bağlı satırları taşır || Decides which stays and moves the linked rows
++ Sonunda UNIQUE ekler || Adds UNIQUE at the end
+
+i 4 Raporda ara toplam ve genel toplamı nasıl üretirsin? || How do you produce subtotals and a grand total in a report?
++ GROUP BY ... WITH ROLLUP ya da GROUPING SETS || GROUP BY ... WITH ROLLUP or GROUPING SETS
++ Toplam satırını GROUPING() ile ayırır || Tells total rows apart with GROUPING()
++ Alternatif: uygulamada toplamak || Alternative: adding up in the application
+
+@topic sql-other-joins | Self, cross ve full JOIN | Self, cross and full JOIN
+doc: join.html
+doc: nested-join-optimization.html
+match: CROSS JOIN, FULL OUTER JOIN, FULL JOIN, RIGHT JOIN, NATURAL JOIN, manager_id, parent_id
+
+q 1 Self join nedir? || What is a self join?
+* Bir tablonun kendisiyle birleşmesi || A table joined to itself
+- Aynı adlı iki kolonun birleşmesi || Two columns with the same name joined
+- Kendiliğinden yapılan JOIN || A JOIN that happens by itself
+why: Çalışan ve yöneticisi aynı tablodaysa employees e JOIN employees m ON e.manager_id = m.id yazılır. || If employees and managers share a table: employees e JOIN employees m ON e.manager_id = m.id.
+
+q 1 4 beden ile 5 renk CROSS JOIN yapılınca kaç satır çıkar? || How many rows come from a CROSS JOIN of 4 sizes and 5 colours?
+- 9 || 9
+- 5 || 5
+* 20 || 20
+why: Her satır diğer tablonun her satırıyla eşleşir. || Every row is paired with every row of the other table.
+
+q 1 FULL OUTER JOIN ne getirir? || What does FULL OUTER JOIN give?
+- Yalnızca iki tarafta da olanları || Only what is on both sides
+* Eşleşenleri ve iki tarafın kalanlarını || The matches and what's left on both sides
+- Yalnızca eşleşmeyenleri || Only what doesn't match
+why: Eşleşmeyen tarafın kolonları NULL gelir. || The side with no match comes as NULL.
+
+q 2 MySQL'de FULL OUTER JOIN yok. Aynı sonucu nasıl alırsın? || MySQL has no FULL OUTER JOIN. How do you get the same result?
+- CROSS JOIN ve DISTINCT ile || With CROSS JOIN and DISTINCT
+- İki INNER JOIN'i peş peşe yazarak || By writing two INNER JOINs in a row
+* LEFT JOIN ve RIGHT JOIN'i UNION ile || LEFT JOIN and RIGHT JOIN with UNION
+why: PostgreSQL ve SQL Server FULL OUTER JOIN'i doğrudan destekler. || PostgreSQL and SQL Server support FULL OUTER JOIN directly.
+
+q 2 employees tablosunda yöneticisi olmayan genel müdür de listede kalsın. Hangisi? || The general manager has no manager in employees but must stay in the list. Which one?
+* LEFT JOIN employees m ON e.manager_id = m.id || LEFT JOIN employees m ON e.manager_id = m.id
+- INNER JOIN employees m ON e.manager_id = m.id || INNER JOIN employees m ON e.manager_id = m.id
+- CROSS JOIN employees m || CROSS JOIN employees m
+why: manager_id'si NULL olan satır INNER JOIN'de eşleşmez ve kaybolur. || A row whose manager_id is NULL has no match in an INNER JOIN and is lost.
+
+q 3 FROM a, b yazıp WHERE koşulunu unutursan ne olur? || What happens if you write FROM a, b and forget the WHERE?
+- Sorgu her zaman hata verir || The query always fails
+* Bütün satırlar birbiriyle eşleşir || All rows are paired with each other
+- Yalnızca aynı id'ler eşleşir || Only equal ids are paired
+why: 10 bin ile 10 bin satır 100 milyon satır yapar. JOIN ... ON yazımı bu hatayı görünür kılar. || 10 thousand by 10 thousand is 100 million rows. Writing JOIN ... ON makes the mistake visible.
+
+q 3 Çakışan rezervasyonları self join ile bulan koşul hangisi? || Which self join condition finds overlapping bookings?
+- a.start = b.start AND a.end = b.end || a.start = b.start AND a.end = b.end
+- a.start > b.end AND a.end < b.start || a.start > b.end AND a.end < b.start
+* a.start < b.end AND b.start < a.end AND a.id < b.id || a.start < b.end AND b.start < a.end AND a.id < b.id
+why: a.id < b.id, satırın kendisiyle eşleşmesini ve her çiftin iki kez gelmesini önler. || a.id < b.id keeps a row from matching itself and each pair from coming twice.
+
+q 4 NATURAL JOIN üretim kodunda neden önerilmez? || Why isn't NATURAL JOIN advised in production code?
+* Yeni eklenen aynı adlı kolon sonucu değiştirir || A new column with the same name changes the result
+- NATURAL JOIN index kullanamaz || NATURAL JOIN can't use indexes
+- NATURAL JOIN yalnızca iki satır döndürür || NATURAL JOIN returns only two rows
+why: Bütün aynı adlı kolonları eşler. İki tabloya da updated_at eklenince sorgu sessizce boşalır. || It matches every column with the same name. Add updated_at to both tables and the query quietly goes empty.
+
+i 2 Self join'e gerçek hayattan bir örnek ver. || Give a real example of a self join.
++ Çalışan ve yönetici ya da kategori ve üst kategori || Employee and manager, or category and parent
++ Takma ad zorunluluğu || Aliases are required
++ Kökteki satır için LEFT JOIN || LEFT JOIN for the row at the root
+
+i 3 İki sistemin kayıtlarını karşılaştırıp farkları nasıl bulursun? || How do you compare two systems' records and find the differences?
++ FULL OUTER JOIN ya da iki yönlü NOT EXISTS || FULL OUTER JOIN, or NOT EXISTS both ways
++ Eksik ve değeri farklı olanları ayırır || Separates missing records from different values
++ NULL karşılaştırmasına dikkat eder || Watches out for comparing NULLs
+
+i 4 CROSS JOIN'i bilerek ne zaman kullanırsın? || When do you use CROSS JOIN on purpose?
++ Bütün birleşimler: beden x renk, gün x mağaza || Every combination: size x colour, day x shop
++ Eksik günleri sıfırla doldurmak || Filling missing days with zero
++ Satır sayısını önceden hesaplar || Works out the row count beforehand
+
+@topic sql-subqueries | Alt sorgular ve EXISTS | Subqueries and EXISTS
+doc: subqueries.html
+doc: exists-and-not-exists-subqueries.html
+doc: correlated-subqueries.html
+match: EXISTS, NOT EXISTS, IN (SELECT, (SELECT, ANY, ALL (
+
+q 1 Alt sorgu nedir? || What is a subquery?
+- Hata verince çalışan yedek sorgu || A backup query that runs on error
+* Başka bir sorgunun içindeki SELECT || A SELECT inside another query
+- Yalnızca iki satır getiren sorgu || A query that gives only two rows
+why: Örnek: WHERE price > (SELECT AVG(price) FROM products). || Example: WHERE price > (SELECT AVG(price) FROM products).
+
+q 1 EXISTS (alt sorgu) ne zaman doğrudur? || When is EXISTS (subquery) true?
+* Alt sorgu en az bir satır getirirse || When the subquery gives at least one row
+- Alt sorgu tam bir satır getirirse || When the subquery gives exactly one row
+- Alt sorgu hiç satır getirmezse || When the subquery gives no rows
+why: Kaç satır olduğuna ve kolonların değerine bakmaz, SELECT 1 yazman yeter. || It doesn't care how many rows or which values, so SELECT 1 is enough.
+
+q 1 Ortalamadan pahalı ürünleri hangisi getirir? || Which gives products dearer than the average?
+- WHERE price > AVG(price) || WHERE price > AVG(price)
+- WHERE AVG(price) < price GROUP BY id || WHERE AVG(price) < price GROUP BY id
+* WHERE price > (SELECT AVG(price) FROM products) || WHERE price > (SELECT AVG(price) FROM products)
+why: WHERE içinde doğrudan toplama fonksiyonu kullanılamaz. || Aggregates can't be used directly in WHERE.
+
+q 2 = ile kullanılan alt sorgu 3 satır döndürdü. Ne olur? || A subquery used with = returned 3 rows. What happens?
+- İlk satır alınır || The first row is taken
+* Sorgu hata verir || The query fails
+- Üçü de karşılaştırılır || All three are compared
+why: Birden çok değer olabiliyorsa IN yaz. Tek değer bekliyorsan veri ya da koşul yanlıştır. || Use IN if there can be several values. If you expected one, the data or the condition is wrong.
+
+q 2 Bağıntılı (correlated) alt sorgu nedir? || What is a correlated subquery?
+- İki alt sorgunun UNION ile birleşmesi || Two subqueries put together with UNION
+- Sonucu önbelleğe alınan alt sorgu || A subquery whose result is cached
+* Dış sorgunun satırına bakan alt sorgu || A subquery that looks at the outer query's row
+why: Örnek: WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id). || Example: WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id).
+
+q 3 Siparişi olan müşteriler gerekiyor. JOIN yerine EXISTS neyi önler? || You need customers who have orders. What does EXISTS avoid that a JOIN doesn't?
+* Müşterinin sipariş sayısı kadar tekrar etmesini || The customer repeating once per order
+- orders tablosuna index gerekmesini || Needing an index on the orders table
+- Siparişi olmayan müşterilerin kaybolmasını || Losing customers who have no orders
+why: EXISTS ilk eşleşmede durur ve satır çoğaltmaz, DISTINCT'e gerek kalmaz. || EXISTS stops at the first match and doesn't multiply rows, so no DISTINCT is needed.
+
+q 3 SELECT listesindeki bu alt sorgunun riski nedir? || What is the risk of this subquery in the SELECT list?
+| SELECT c.name,
+|   (SELECT COUNT(*) FROM orders o
+|    WHERE o.customer_id = c.id) AS n
+| FROM customers c;
+- Siparişi olmayan müşteriler listeden düşer || Customers with no orders drop off the list
+* Her müşteri için ayrıca çalışabilir || It may run again for every customer
+- COUNT(*) burada her zaman 1 verir || COUNT(*) always gives 1 here
+why: customer_id index'liyse ve az müşteri varsa sorun olmaz. Çok satırda önce gruplayıp LEFT JOIN yap. || With an index on customer_id and few customers it's fine. For many rows, group first and LEFT JOIN.
+
+q 4 NOT IN (SELECT ...) yerine NOT EXISTS önermenin en güçlü nedeni hangisi? || What is the strongest reason to suggest NOT EXISTS over NOT IN (SELECT ...)?
+- NOT IN standart SQL'de yoktur || NOT IN isn't in standard SQL
+- NOT EXISTS index gerektirmez || NOT EXISTS needs no index
+* Alt sorguda NULL olunca sonuç boşalmaz || A NULL in the subquery doesn't empty the result
+why: Kolon bugün NOT NULL olsa bile yarın değişebilir. Hız farkı ise çoğu modern optimizer'da küçüktür. || Even if the column is NOT NULL today, that may change. The speed difference is small in most modern optimizers.
+
+i 2 IN, EXISTS ve JOIN arasında nasıl seçersin? || How do you choose between IN, EXISTS and JOIN?
++ Diğer tablonun kolonu gerekiyorsa JOIN || JOIN if you need the other table's columns
++ Var mı sorusu için EXISTS || EXISTS for "is there one?"
++ Kısa sabit liste için IN || IN for a short fixed list
+
+i 3 Yavaş bir bağıntılı alt sorguyu nasıl iyileştirirsin? || How do you improve a slow correlated subquery?
++ EXPLAIN'de DEPENDENT SUBQUERY arar || Looks for DEPENDENT SUBQUERY in EXPLAIN
++ Gruplanmış alt sorguyla JOIN ya da window fonksiyonu || A JOIN to a grouped subquery, or a window function
++ İç koşula index || An index for the inner condition
+
+i 4 LATERAL (CROSS APPLY) hangi sorunu çözer? || Which problem does LATERAL (CROSS APPLY) solve?
++ Her satır için ilk N kayıt || The first N records for each row
++ FROM'daki alt sorgunun soldaki satırı görmesi || A subquery in FROM can see the row to its left
++ Uygun index ile window fonksiyonundan hızlı olabilir || With the right index it can beat a window function
+
+@topic sql-cte | CTE (WITH) | CTEs (WITH)
+doc: with.html
+doc: derived-table-optimization.html
+match: WITH, AS (SELECT, AS (
+
+q 1 WITH ile yazılan CTE nedir? || What is a CTE written with WITH?
+* Sorgunun başında ad verilen ara sonuç || A named intermediate result at the start of a query
+- Diske kalıcı kaydedilen yeni tablo || A new table saved on disk for good
+- Sorguyu hızlandıran bir index türü || A kind of index that speeds up the query
+why: Yalnızca o sorgu boyunca vardır. || It only exists for that one query.
+
+q 1 CTE'nin en büyük faydası nedir? || What is a CTE's main benefit?
+- Verinin yedeğini tutar || It keeps a backup of the data
+- Yazma işlemlerini kilitler || It locks writes
+* Uzun sorguyu adımlara böler || It splits a long query into steps
+why: Her adımın adı olur ve yukarıdan aşağı okunur. || Each step has a name and it reads from top to bottom.
+
+q 1 Bu sorguda big nedir? || What is big in this query?
+| WITH big AS (
+|   SELECT * FROM orders WHERE total > 1000
+| )
+| SELECT COUNT(*) FROM big;
+- Veritabanındaki bir tablo || A table in the database
+* CTE'nin adı || The CTE's name
+- Bir kolon adı || A column name
+why: Ana sorgu onu tablo gibi kullanır. || The main query uses it like a table.
+
+q 2 Aynı sorguda iki CTE nasıl yazılır? || How do you write two CTEs in one query?
+- WITH a AS (...) WITH b AS (...) || WITH a AS (...) WITH b AS (...)
+- WITH a, b AS (...) || WITH a, b AS (...)
+* WITH a AS (...), b AS (...) || WITH a AS (...), b AS (...)
+why: WITH bir kez yazılır. İkinci CTE birincisini kullanabilir. || WITH is written once. The second CTE can use the first.
+
+q 2 CTE bittikten sonraki ayrı bir sorguda onu kullanabilir misin? || Can you use a CTE in a separate query afterwards?
+* Hayır, sorguyla birlikte biter || No, it ends with its query
+- Evet, bağlantı kapanana kadar || Yes, until the connection closes
+- Evet, tablo silinene kadar || Yes, until the table is dropped
+why: Birkaç sorguda gerekiyorsa geçici tablo ya da view kullan. || Use a temporary table or a view if several queries need it.
+
+q 3 Aynı CTE'ye iki kez başvuruyorsun. MySQL 8 ve sonrası ne yapar? || You refer to the same CTE twice. What do MySQL 8 and later do?
+- İkinci başvuruda hata verir || Give an error on the second use
+* Sonucu bir kez hazırlayıp iki yerde kullanır || Work out the result once and use it in both places
+- Her başvuruda baştan hesaplar || Work it out again for every use
+why: PostgreSQL 12+ da birden çok başvuruda bir kez hesaplar. SQL Server ise her başvuruda yeniden çalıştırabilir. || PostgreSQL 12+ also works it out once when used more than once. SQL Server may run it again each time.
+
+q 3 Bir CTE'yi alt sorgudan CTE'ye çevirdin. Hız için ne beklersin? || You turned a subquery into a CTE. What do you expect for speed?
+- Her zaman iki kat hızlanır || It always gets twice as fast
+- Her zaman yavaşlar || It always gets slower
+* Çoğunlukla aynı kalır, planla doğrularsın || Mostly the same; you check with the plan
+why: CTE önce okunabilirlik aracıdır. Optimizer onu çoğu zaman ana sorguyla birleştirir. || A CTE is mainly for readability. The optimizer often merges it into the main query.
+
+q 4 300 satırlık, 9 CTE'li rapor sorgusu yavaş. En verimli inceleme hangisi? || A 300-line report query with 9 CTEs is slow. What is the most useful way to look into it?
+* CTE'leri tek tek çalıştırıp satır sayılarına bakmak || Running the CTEs one by one and checking row counts
+- Bütün CTE'leri tek satırlık alt sorgulara çevirmek || Turning all the CTEs into one-line subqueries
+- Her CTE'nin sonuna LIMIT 100 eklemek || Adding LIMIT 100 at the end of each CTE
+why: Satırların nerede patladığını görürsün. Büyük ara sonuç index'siz taranıyorsa geçici tabloya alıp index ekle. || You see where the rows explode. If a large step is scanned without an index, put it in a temporary table and index it.
+
+i 2 CTE'yi alt sorguya neden tercih edersin? || Why prefer a CTE to a subquery?
++ Okunabilirlik ve adlandırma || Readability and names
++ Aynı ara sonucu iki kez kullanma || Using the same step twice
++ Özyineleme imkânı || Recursion is possible
+
+i 3 CTE, geçici tablo ve view arasında nasıl seçersin? || How do you choose between a CTE, a temporary table and a view?
++ CTE: tek sorgu || CTE: one query
++ Geçici tablo: birkaç adım, index gerekiyorsa || Temporary table: several steps, or an index is needed
++ View: birçok sorgunun paylaştığı tanım || View: a definition many queries share
+
+i 4 Karmaşık rapor SQL'ini nasıl test edilebilir tutarsın? || How do you keep complex report SQL testable?
++ Küçük, bilinen veriyle beklenen sonucu denetler || Checks the expected result on small known data
++ Adımları ayırır, kontrol toplamları koyar || Separates steps and adds control totals
++ SQL'i sürüm kontrolünde tutar || Keeps the SQL in version control
+
+@topic sql-union | UNION ve küme işlemleri | UNION and set operations
+doc: union.html
+doc: set-operations.html
+doc: except.html
+match: UNION, UNION ALL, INTERSECT, EXCEPT
+
+q 1 UNION ne yapar? || What does UNION do?
+- İki tablonun kolonlarını yan yana koyar || It puts two tables' columns side by side
+* İki sorgunun satırlarını alt alta koyar || It puts two queries' rows one below the other
+- İki tabloyu kalıcı olarak birleştirir || It merges two tables for good
+why: Yan yana koyan JOIN'dir. || Side by side is JOIN.
+
+q 1 UNION ile UNION ALL farkı nedir? || How do UNION and UNION ALL differ?
+- UNION ALL daha çok kolon getirir || UNION ALL gives more columns
+- UNION ALL yalnızca iki tablo alır || UNION ALL only takes two tables
+* UNION tekrar eden satırları atar || UNION drops repeated rows
+why: Tekrarları atmak ek iştir. Tekrar olamayacağını biliyorsan UNION ALL yaz. || Dropping repeats is extra work. Use UNION ALL if you know there can't be any.
+
+q 1 UNION'daki iki SELECT için hangisi zorunludur? || What must be true of the two SELECTs in a UNION?
+* Kolon sayıları aynı olmalı || They have the same number of columns
+- Aynı tablodan okumalılar || They read from the same table
+- Satır sayıları aynı olmalı || They have the same number of rows
+why: Kolonlar ada göre değil sıraya göre eşleşir. || Columns are matched by position, not by name.
+
+q 2 Sonucun kolon adları nereden gelir? || Where do the result's column names come from?
+- Son SELECT'ten || The last SELECT
+* İlk SELECT'ten || The first SELECT
+- İkisinin birleşiminden || Both put together
+why: ORDER BY'da da ilk SELECT'teki adı kullanırsın. || ORDER BY uses the first SELECT's names too.
+
+q 2 UNION sonucunun tamamını sıralamak için ORDER BY nereye yazılır? || Where does ORDER BY go to sort the whole UNION?
+- İlk SELECT'in içine || Inside the first SELECT
+- Her SELECT'in içine ayrı ayrı || Inside each SELECT separately
+* En sona, bir kez || At the very end, once
+why: Tek bir SELECT'e LIMIT ile birlikte sıra vermek istersen onu paranteze al. || To sort one SELECT along with a LIMIT, put it in brackets.
+
+q 3 Geçen ay alıp bu ay almayan müşterileri hangisi verir? || Which gives customers who bought last month but not this month?
+* last_month EXCEPT this_month || last_month EXCEPT this_month
+- last_month INTERSECT this_month || last_month INTERSECT this_month
+- last_month UNION this_month || last_month UNION this_month
+why: EXCEPT ilkinde olup ikincide olmayanları verir. MySQL'de 8.0.31'den beri vardır; daha eskisinde NOT EXISTS yaz. || EXCEPT gives what's in the first and not in the second. MySQL has it since 8.0.31; use NOT EXISTS before that.
+
+q 3 Nakit ve kart ödemeleri UNION ile birleşip toplanıyor, toplam eksik çıkıyor. Neden? || Cash and card payments are put together with UNION and summed, and the total is short. Why?
+- UNION, sayı kolonlarını yuvarlar || UNION rounds numeric columns
+* Aynı tutarlı satırlar tek satıra iner || Rows with the same amount become one
+- UNION yalnızca ilk 1000 satırı alır || UNION only takes the first 1,000 rows
+why: Aynı gün 100 TL'lik iki ödeme aynı görünür. UNION ALL kullan. || Two payments of 100 on one day look the same. Use UNION ALL.
+
+q 4 WHERE a = 1 OR b = 2 iki ayrı index'e rağmen yavaş. UNION ile nasıl hızlanır ve neye dikkat edilir? || WHERE a = 1 OR b = 2 is slow despite two indexes. How can UNION help, and what must you watch?
+- Her koşul ayrı SELECT; UNION ALL tekrarları atar || One SELECT per condition; UNION ALL drops repeats
+- Her koşul ayrı SELECT; sonuç hep iki kat olur || One SELECT per condition; the result always doubles
+* Her koşul ayrı SELECT; ikisine de uyan satır tekrarlanmasın || One SELECT per condition; a row matching both mustn't repeat
+why: UNION kullan ya da ikinci SELECT'e a <> 1 koşulu ekleyip UNION ALL yaz (a NULL olabiliyorsa onu da düşün). || Use UNION, or add a <> 1 to the second SELECT and use UNION ALL (mind NULLs in a).
+
+i 2 UNION ALL'ı ne zaman seçersin? || When do you choose UNION ALL?
++ Tekrar olamayacaksa ya da tekrar anlamlıysa || When repeats can't happen or matter
++ Tekrar atma maliyetinden kaçınmak için || To avoid the cost of dropping repeats
++ Toplam alınacaksa || When the result will be summed
+
+i 3 Farklı tablolardan tek bir "etkinlik akışı" nasıl üretirsin? || How do you build one "activity feed" from different tables?
++ Ortak kolonlar ve bir tür kolonu || Common columns and a type column
++ Her parçada LIMIT, sonra genel sıralama || A LIMIT in each part, then an overall sort
++ Büyürse ayrı bir akış tablosu || A separate feed table if it grows
+
+i 4 UNION'lı bir view neden yavaşlayabilir, ne yaparsın? || Why can a view with UNION get slow, and what do you do?
++ Dış koşul her parçaya itilemeyebilir || The outer condition may not be pushed into each part
++ Tekrar atmak geçici tablo ister || Dropping repeats needs a temporary table
++ Planı okur; UNION ALL ya da doğrudan sorgu || Reads the plan; UNION ALL or a direct query

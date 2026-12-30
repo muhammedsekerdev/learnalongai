@@ -1,0 +1,18 @@
+{
+  "id": "sql",
+  "version": "0.1.0",
+  "title": {
+    "tr": "SQL",
+    "en": "SQL"
+  },
+  "target": "Standard SQL, run on MySQL 9.7 LTS",
+  "checked": "2026-12-30",
+  "docs": "https://dev.mysql.com/doc/refman/9.7/en/",
+  "branches": [
+    { "id": "sql-basics", "tr": "SQL temelleri", "en": "SQL basics", "needs": [] },
+    { "id": "sql-tables", "tr": "Tablolar ve kurallar", "en": "Tables and rules", "needs": ["sql-basics"] },
+    { "id": "sql-joins", "tr": "Birleştirme ve gruplama", "en": "Joining and grouping", "needs": ["sql-basics"] },
+    { "id": "sql-advanced", "tr": "İleri sorgular", "en": "Advanced queries", "needs": ["sql-joins"] },
+    { "id": "sql-operations", "tr": "Güvenlik ve işletme", "en": "Security and operations", "needs": ["sql-tables"] }
+  ]
+}

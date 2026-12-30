@@ -1,0 +1,425 @@
+@topic explain | EXPLAIN ile okuma | Reading EXPLAIN
+doc: explain-output.html
+doc: explain.html
+doc: table-scan-avoidance.html
+match: EXPLAIN, EXPLAIN ANALYZE, slow query, SELECT, FORCE INDEX, ANALYZE TABLE
+
+q 1 EXPLAIN ne gösterir? || What does EXPLAIN show?
+- Sorgunun döndürdüğü satırları || The rows the query returns
+* Sorgunun nasıl çalıştırılacağını || How the query will be run
+- Tablonun kim tarafından oluşturulduğunu || Who created the table
+why: Hangi tablonun hangi sırayla, hangi index ile okunacağını söyler. || It says in which order the tables are read and with which index.
+
+q 1 EXPLAIN çıktısındaki key kolonu ne anlatır? || What does the key column in EXPLAIN's output say?
+* Kullanılmasına karar verilen index'i || The index it decided to use
+- Tablonun şifreleme anahtarını || The table's encryption key
+- Sorgunun çalışma süresini || How long the query takes
+why: key NULL ise index kullanılmıyor demektir. possible_keys ise aday olanları listeler. || A NULL key means no index is used. possible_keys lists the candidates.
+
+q 1 Büyük bir tabloda type = ALL gördün. Bu ne demek? || You see type = ALL on a large table. What does it mean?
+- Bütün index'ler kullanılıyor || All indexes are used
+- Bütün kolonlar seçilmiş || All columns are selected
+* Tablonun tamamı taranıyor || The whole table is scanned
+why: Büyük tabloda çoğu zaman eksik ya da kullanılamayan bir index'in işaretidir. || On a large table it's often the sign of an index that is missing or can't be used.
+
+q 2 EXPLAIN'deki rows değeri için hangisi doğru? || Which is true of the rows value in EXPLAIN?
+- Sorgunun döndüreceği kesin satır sayısıdır || It's the exact number of rows returned
+* İncelenecek satırların tahminidir || It's an estimate of the rows to examine
+- Tablodaki toplam index sayısıdır || It's the number of indexes in the table
+why: Tahmin istatistiklere dayanır. 20 satır dönen sorguda rows 2 milyon ise boşa iş yapılıyordur. || The estimate comes from statistics. If a query returns 20 rows and rows says 2 million, work is wasted.
+
+q 2 EXPLAIN ANALYZE'ın EXPLAIN'den farkı nedir? || How does EXPLAIN ANALYZE differ from EXPLAIN?
+* Sorguyu gerçekten çalıştırır ve süreleri ölçer || It really runs the query and measures times
+- Sorguyu otomatik olarak düzeltir || It fixes the query by itself
+- Sadece tablo istatistiklerini günceller || It only updates the table's statistics
+why: Tahmin ile gerçeği yan yana görürsün. Canlıda ağır bir sorguyu çalıştırdığını unutma. || You see the estimate beside what happened. Remember that it runs a heavy query for real in production.
+
+q 3 Extra kolonunda "Using filesort" ne anlatır? || What does "Using filesort" in the Extra column say?
+- Tablonun diskteki dosyası bozulmuştur || The table's file on disk is damaged
+- Sorgunun sonucu bir dosyaya yazılmıştır || The query's result was written to a file
+* Sıralama index'ten gelmiyor, ayrıca yapılıyor || The order doesn't come from an index and is a separate step
+why: Az satırda sorun olmaz ve bellekte de yapılabilir. Çok satır sıralanıyorsa ORDER BY'a uyan index düşün. || It's fine for few rows and can happen in memory. When many rows are sorted, think of an index that fits the ORDER BY.
+
+q 3 Index var ama MySQL onu kullanmıyor ve rows tahmini çok yanlış. İlk ne denersin? || There's an index, but MySQL ignores it and its rows estimate is far off. What do you try first?
+- Bütün index'leri silip yeniden eklemek || Dropping and adding all indexes again
+* ANALYZE TABLE ile istatistikleri yenilemek || Refreshing the statistics with ANALYZE TABLE
+- Sunucuyu yeniden başlatmak || Restarting the server
+why: Optimizer eski istatistikle yanlış karar verebilir. FORCE INDEX son çaredir, çünkü veri değişince de zorlar. || With old statistics the optimizer can choose wrongly. FORCE INDEX is a last resort, since it keeps forcing as the data changes.
+
+q 4 Sorgu EXPLAIN'de iyi görünüyor ama canlıda bazen 5 saniye sürüyor. Ne düşünürsün? || A query looks fine in EXPLAIN but sometimes takes 5 seconds in production. What do you suspect?
+- EXPLAIN'in her zaman yanlış olduğunu || That EXPLAIN is always wrong
+- Tablonun primary key'i olmadığını || That the table has no primary key
+* Kilit beklemesi ya da farklı parametreleri || Lock waits, or different parameters
+why: EXPLAIN kilitleri göstermez. Slow log'daki Lock_time ve Rows_examined değerlerine, gerçek parametrelere bak. || EXPLAIN doesn't show locks. Look at Lock_time and Rows_examined in the slow log, and at the real parameters.
+
+i 2 Yavaş bir sorguyla karşılaştın. İlk adımların neler? || You come across a slow query. What are your first steps?
++ EXPLAIN çalıştırır || Runs EXPLAIN
++ Index kullanımına ve taranan satır sayısına bakar || Looks at index use and the number of rows scanned
++ Değişiklikten sonra yeniden ölçer || Measures again after the change
+
+# pdf 31
+i 3 Büyük tablodaki yavaş bir sorgunun EXPLAIN çıktısında nelere bakarsın? || What do you look at in the EXPLAIN output of a slow query on a large table?
++ type ve key: tarama mı, hangi index || type and key: is it a scan, and which index
++ rows ve filtered: kaç satır boşa okunuyor || rows and filtered: how many rows are read for nothing
++ Extra: filesort, temporary, Using index || Extra: filesort, temporary, Using index
+
+# pdf 40
+i 4 Filtrelenen kolonda index var ama optimizer tabloyu taramayı seçiyor. Hangi nedenler olabilir? || The filtered column has an index, yet the optimizer chooses a full scan. What could be the reasons?
++ Koşul tablonun büyük kısmıyla eşleşir ya da tablo küçüktür || The condition matches much of the table, or the table is small
++ Fonksiyon, tip ya da collation farkı index'i devre dışı bırakır || A function, a type or a collation difference rules the index out
++ İstatistikler eskidir ya da kolon index'in solunda değildir || The statistics are old, or the column isn't leftmost in the index
+
+@topic sargable-queries | Index'e uygun sorgular | Index-friendly queries
+doc: mysql-indexes.html
+doc: type-conversion.html
+doc: create-index.html
+match: WHERE, LIKE, YEAR(, DATE(, LOWER(, CAST(, JOIN, COLLATE, ON 
+
+q 1 created_at üzerinde index var. Hangi koşul ondan yararlanır? || There's an index on created_at. Which condition benefits from it?
+* created_at >= '2026-01-01' || created_at >= '2026-01-01'
+- YEAR(created_at) = 2026 || YEAR(created_at) = 2026
+- DATE_FORMAT(created_at, '%Y') = '2026' || DATE_FORMAT(created_at, '%Y') = '2026'
+why: Index created_at değerlerini sıralar, YEAR(...) sonuçlarını değil. || The index orders the values of created_at, not the results of YEAR(...).
+
+q 1 name üzerinde index var. Hangi LIKE onu arama için kullanabilir? || There's an index on name. Which LIKE can use it for lookup?
+- LIKE '%soft' || LIKE '%soft'
+- LIKE '%micro%' || LIKE '%micro%'
+* LIKE 'micro%' || LIKE 'micro%'
+why: Başlangıç biliniyorsa index'te oraya gidilir. Başta % varsa bütün değerlere bakmak gerekir. || When the beginning is known, the index leads there. With a leading % every value has to be checked.
+
+q 2 WHERE YEAR(created_at) = 2026 koşulunu index'e uygun nasıl yazarsın? || How do you write WHERE YEAR(created_at) = 2026 so an index can serve it?
+- created_at LIKE '%2026%' AND created_at IS NOT NULL || created_at LIKE '%2026%' AND created_at IS NOT NULL
+* created_at >= '2026-01-01' AND created_at < '2027-01-01' || created_at >= '2026-01-01' AND created_at < '2027-01-01'
+- created_at = '2026' || created_at = '2026'
+why: Kolonu yalnız bırak, hesabı sabit tarafta yap. Üst sınırda < kullanmak yılın son anını da kapsar. || Leave the column alone and do the maths on the constant side. Using < for the upper end covers the year's last moment too.
+
+q 2 phone kolonu VARCHAR ve index'li. Hangi sorgu index'i kullanamaz? || phone is an indexed VARCHAR. Which query can't use the index?
+* WHERE phone = 5551234 || WHERE phone = 5551234
+- WHERE phone = '5551234' || WHERE phone = '5551234'
+- WHERE phone IN ('5551234') || WHERE phone IN ('5551234')
+why: Metni sayıyla karşılaştırınca '5551234' ve ' 5551234' gibi birçok metin aynı sayıya eşittir. Parametre tipini doğru ver. || Compared with a number, many texts such as '5551234' and ' 5551234' are equal. Pass the parameter with the right type.
+
+q 2 WHERE price * 1.2 > 100 koşulunu nasıl iyileştirirsin? || How do you improve WHERE price * 1.2 > 100?
+- WHERE (price * 1.2) - 100 > 0 || WHERE (price * 1.2) - 100 > 0
+- WHERE ROUND(price * 1.2) > 100 || WHERE ROUND(price * 1.2) > 100
+* WHERE price > 100 / 1.2 || WHERE price > 100 / 1.2
+why: Kolon tek başına kalınca price index'inde aralık araması yapılabilir. || With the column on its own, the index on price can do a range search.
+
+q 3 Sorgular LOWER(email) = ? ile arıyor ve değiştirilemiyor. MySQL'de ne yapabilirsin? || Queries search by LOWER(email) = ? and can't be changed. What can you do in MySQL?
+- Tablonun depolama motorunu MyISAM yapmak || Change the table's storage engine to MyISAM
+* LOWER(email) üzerine functional index eklemek || Add a functional index on LOWER(email)
+- email kolonunu TEXT yapmak || Make the email column TEXT
+why: INDEX ((LOWER(email))) ifadenin sonucunu index'ler. Büyük/küçük harfe bakmayan bir collation'da LOWER zaten gerekmez. || INDEX ((LOWER(email))) indexes the expression's result. With a case-insensitive collation LOWER isn't needed at all.
+
+q 3 orders.sku utf8mb4, products.sku latin1. JOIN neden yavaş olabilir? || orders.sku is utf8mb4 and products.sku is latin1. Why may the JOIN be slow?
+- latin1 kolonlar JOIN koşulunda hiç kullanılamaz || latin1 columns can't be used in a JOIN condition at all
+- utf8mb4 kolonlara index eklenemez || utf8mb4 columns can't be indexed
+* Dönüştürme gerekir, index kullanılamayabilir || They need converting, so the index may not be used
+why: JOIN edilen kolonların tipi, karakter seti ve collation'ı aynı olmalı. || Joined columns should have the same type, character set and collation.
+
+q 4 a ve b'nin ayrı index'leri var ama EXPLAIN bu sorguda tablonun tarandığını gösteriyor. Ne denersin? || a and b each have an index, yet EXPLAIN shows a full scan for this query. What do you try?
+| SELECT id FROM t WHERE a = 1 OR b = 2;
+* İki sorguyu UNION ile birleştirmek || Two queries joined with UNION
+- OR yerine AND yazmak || AND in place of OR
+- Sonuna ORDER BY NULL eklemek || ORDER BY NULL at the end
+why: Her parça kendi index'ini kullanır. MySQL çoğu zaman bunu index_merge ile kendisi yapar; o durumda sorguyu değiştirmen gerekmez. || Each part uses its own index. MySQL often does this itself with index_merge, and then the query needs no change.
+
+i 2 LIKE '%kelime%' büyük tabloda neden yavaştır, ne önerirsin? || Why is LIKE '%word%' slow on a large table, and what would you suggest?
++ Başı bilinmediği için index'te yer bulunamaz || With no known beginning, there's no place to start in the index
++ Bütün değerler taranır || Every value is scanned
++ FULLTEXT index ya da arama motoru önerir || Suggests a FULLTEXT index or a search engine
+
+# pdf 37
+i 3 Index'li bir kolonu WHERE içinde fonksiyona sokmak neden yavaşlatır, nasıl düzeltirsin? || Why does wrapping an indexed column in a function in WHERE slow it down, and how do you fix it?
++ Index ham değerleri sıralar, fonksiyonun sonucunu değil || The index orders the raw values, not the function's results
++ Her satırda fonksiyon hesaplanır || The function is computed for every row
++ Koşulu aralığa çevirir ya da functional index ekler || Rewrites it as a range or adds a functional index
+
+# pdf 44
+i 4 İki tabloyu bağlayan kolonların veri tipi ya da collation'ı farklı. Etkisi nedir, canlıda nasıl düzeltirsin? || The columns joining two tables differ in type or collation. What does it do, and how do you fix it in production?
++ Değer dönüştürülür, index devre dışı kalabilir || Values are converted, and the index may be ruled out
++ EXPLAIN ve kolon tanımlarıyla doğrular || Confirms it with EXPLAIN and the column definitions
++ Kolonu denenmiş bir migration ile aynı tipe getirir || Brings the columns to one type with a tested migration
+
+@topic pagination | Sayfalama | Pagination
+doc: limit-optimization.html
+doc: order-by-optimization.html
+match: LIMIT, OFFSET, .Skip(, .Take(, ORDER BY, page, cursor
+
+q 1 Bu sorgu hangi satırları döndürür? || Which rows does this query return?
+| SELECT * FROM posts ORDER BY id LIMIT 10 OFFSET 20;
+- 1 ile 10 arasını || Rows 1 to 10
+* 21 ile 30 arasını || Rows 21 to 30
+- 20 ile 40 arasını || Rows 20 to 40
+why: OFFSET 20 ilk 20 satırı atlar, LIMIT 10 sonraki 10 satırı alır. || OFFSET 20 skips the first 20 rows and LIMIT 10 takes the next 10.
+
+q 1 Sayfalamada ORDER BY neden gerekir? || Why does paging need ORDER BY?
+* Yoksa satırların sırası garanti değildir || Without it the order of rows isn't guaranteed
+- LIMIT onsuz hata verir || LIMIT fails without it
+- Sorguyu her zaman hızlandırır || It always makes the query faster
+why: Sıra belirsizse aynı kayıt iki sayfada görünebilir ya da hiç görünmeyebilir. || With no set order a record can show on two pages, or on none.
+
+q 2 LIMIT 20 OFFSET 500000 neden yavaştır? || Why is LIMIT 20 OFFSET 500000 slow?
+- Ağ üzerinden 500.000 satır gönderilir || 500,000 rows are sent over the network
+- OFFSET index kullanımını tamamen kapatır || OFFSET turns indexes off completely
+* 500.020 satır okunur, çoğu atılır || 500,020 rows are read and most thrown away
+why: MySQL atlanacak satırların yerini bilmez, onları tek tek geçer. || MySQL doesn't know where the skipped rows end, so it goes past them one by one.
+
+q 2 Keyset (cursor) sayfalama hangi sorguyla yapılır? || Which query does keyset (cursor) paging?
+- ORDER BY id LIMIT 20 OFFSET :page || ORDER BY id LIMIT 20 OFFSET :page
+* WHERE id > :last_id ORDER BY id LIMIT 20 || WHERE id > :last_id ORDER BY id LIMIT 20
+- WHERE id = :page ORDER BY id LIMIT 20 || WHERE id = :page ORDER BY id LIMIT 20
+why: Index'te son görülen kayda doğrudan gidilir. 1. sayfa da 10.000. sayfa da aynı hızdadır. || The index leads straight to the last record seen. Page 1 and page 10,000 take the same time.
+
+q 2 Keyset sayfalamanın kullanıcı açısından sınırı nedir? || What limit does keyset paging have for the user?
+- Sayfa başına en fazla 10 kayıt gelir || At most 10 records per page
+- Sadece sayısal kolonlarla çalışır || It works only with number columns
+* Doğrudan 57. sayfaya atlanamaz || You can't jump straight to page 57
+why: "Daha fazla yükle" ve sonsuz kaydırma için idealdir. Numaralı sayfa gerekiyorsa OFFSET kalabilir. || It's ideal for "load more" and endless scrolling. If you need page numbers, OFFSET may stay.
+
+q 3 Kullanıcı 2. sayfaya geçerken başa yeni kayıt eklendi. OFFSET ile ne olur? || A new record is added at the top while a user goes to page 2. What happens with OFFSET?
+* 1. sayfanın son kaydı yeniden görünür || The last record of page 1 shows again
+- Sorgu hata vererek durur || The query stops with an error
+- Yeni kayıt 2. sayfada görünür || The new record shows on page 2
+why: Bütün satırlar bir sıra kayar. Keyset, satır sayısına değil son görülen kayda göre devam eder. || Every row moves down by one. Keyset goes on from the last record seen, not from a count.
+
+q 3 created_at'e göre keyset sayfalamada neden id de eklenir? || Why add id too in keyset paging by created_at?
+- created_at kolonuna index eklenemez || created_at can't be indexed
+* Aynı ana ait kayıtlar atlanmasın diye || So records with the same time aren't skipped
+- Tarihler ORDER BY'da kullanılamaz || Dates can't be used in ORDER BY
+why: Sıra tekil olmalı: created_at < :t OR (created_at = :t AND id < :id). Index de (created_at, id) olur. || The order has to be unique: created_at < :t OR (created_at = :t AND id < :id). The index becomes (created_at, id).
+
+q 4 API her sayfada toplam kayıt sayısını da döndürüyor ve tablo 50 milyon satır. Hangisi daha iyi? || The API returns the total count with every page, and the table has 50 million rows. Which is better?
+- Her istekte COUNT(*) çalıştırmak || Run COUNT(*) on every request
+- Bütün satırları çekip toplamı kodda saymak || Fetch all the rows and count the total in code
+* Toplam yerine "sonraki sayfa var mı" döndürmek || Return "is there a next page" in place of the total
+why: InnoDB hazır bir satır sayısı tutmaz, COUNT(*) index'i tarar. LIMIT 21 ile bir fazla satır isteyip devamı olduğunu anlarsın. || InnoDB keeps no ready count, so COUNT(*) scans an index. Ask for one more row with LIMIT 21 to know if there's more.
+
+i 2 Bir API neden bütün kayıtları tek seferde döndürmemeli? || Why shouldn't an API return all records at once?
++ Bellek, ağ ve veritabanı yükü artar || Memory, network and database load go up
++ Kullanıcı zaten az kayda bakar || The user looks at only a few records anyway
++ Sayfa boyutuna üst sınır koyar || Puts an upper limit on the page size
+
+# pdf 38
+i 3 Kullanıcılar ileri sayfalara gittikçe liste yavaşlıyor. Neden, nasıl çözersin? || A list gets slower as users go to later pages. Why, and how do you fix it?
++ Büyük OFFSET atlanan satırları da okur || A large OFFSET reads the skipped rows too
++ Keyset sayfalamaya geçer || Moves to keyset paging
++ Filtre ve sıralamaya uyan index kullanır || Uses an index that fits the filter and the order
+
+i 4 Yayındaki bir API'yi OFFSET'ten keyset sayfalamaya geçireceksin. Neleri düşünürsün? || You're moving a published API from OFFSET to keyset paging. What do you think about?
++ Eski parametreyi bir süre destekler, yeni sürümü duyurur || Supports the old parameter for a while and announces the new one
++ Cursor'ı istemcinin çözmediği opak bir değer yapar || Makes the cursor an opaque value clients don't read
++ Tekil sıra ve uygun index sağlar || Provides a unique order and a fitting index
+
+@topic isolation-levels | Isolation seviyeleri | Isolation levels
+doc: innodb-transaction-isolation-levels.html
+doc: innodb-consistent-read.html
+match: START TRANSACTION, BEGIN, COMMIT, ISOLATION LEVEL, IsolationLevel, READ COMMITTED, REPEATABLE READ, FOR UPDATE
+
+q 1 Isolation seviyesi neyi belirler? || What does an isolation level decide?
+- Hangi kullanıcının veritabanına bağlanabileceğini || Which user may connect to the database
+* Transaction'ların birbirinin işini ne kadar gördüğünü || How much transactions see of each other's work
+- Verinin hangi diskte duracağını || Which disk the data is on
+why: Daha sıkı seviye daha tutarlı okuma verir ama daha çok bekletebilir. || A stricter level gives more consistent reads but can make others wait more.
+
+q 1 InnoDB'nin varsayılan isolation seviyesi hangisidir? || Which isolation level is InnoDB's default?
+- READ UNCOMMITTED || READ UNCOMMITTED
+- SERIALIZABLE || SERIALIZABLE
+* REPEATABLE READ || REPEATABLE READ
+why: SQL Server ve PostgreSQL'de varsayılan READ COMMITTED'dır, geçiş yaparken buna dikkat et. || In SQL Server and PostgreSQL the default is READ COMMITTED, so mind that when you move.
+
+q 1 Dirty read nedir? || What is a dirty read?
+* Henüz commit edilmemiş veriyi okumak || Reading data that hasn't been committed
+- Bozuk bir diskten veri okumak || Reading data from a damaged disk
+- Aynı veriyi iki kez okumak || Reading the same data twice
+why: Diğer transaction geri alınırsa hiç var olmamış bir değeri kullanmış olursun. || If the other transaction rolls back, you've used a value that never existed.
+
+q 2 REPEATABLE READ'de aynı SELECT'i iki kez çalıştırdın, arada başkası satırı değiştirip commit etti. İkinci okuma ne görür? || At REPEATABLE READ you run the same SELECT twice, and in between someone changes the row and commits. What does the second read see?
+- Yeni değeri || The new value
+* İlk okumadaki değeri || The value of the first read
+- Bir kilit hatası || A lock error
+why: Normal SELECT, transaction'ın ilk okumasında alınan snapshot'ı kullanır. || A plain SELECT uses the snapshot taken by the transaction's first read.
+
+q 2 Aynı durumda seviye READ COMMITTED olsaydı ikinci okuma ne görürdü? || In the same case at READ COMMITTED, what would the second read see?
+* Yeni değeri || The new value
+- Eski değeri || The old value
+- NULL || NULL
+why: READ COMMITTED'da her okuma yeni bir snapshot alır (non-repeatable read). || At READ COMMITTED each read takes a fresh snapshot (a non-repeatable read).
+
+q 3 Stok okuyup kodda azaltan iki istek aynı anda çalışıyor. REPEATABLE READ yanlış stoğu önler mi? || Two requests read stock and reduce it in code at the same time. Does REPEATABLE READ prevent a wrong stock?
+| SELECT qty FROM stock WHERE id = 1;     -- ikisi de 5 okur / both read 5
+| UPDATE stock SET qty = 4 WHERE id = 1;
+- Evet, ikinci UPDATE reddedilir || Yes, the second UPDATE is refused
+- Evet, ikinci SELECT bekletilir || Yes, the second SELECT waits
+* Hayır, bir azalma kaybolur || No, one reduction is lost
+why: SET qty = qty - 1 WHERE qty > 0 yaz ya da SELECT ... FOR UPDATE ile satırı kilitle. || Write SET qty = qty - 1 WHERE qty > 0, or lock the row with SELECT ... FOR UPDATE.
+
+q 3 REPEATABLE READ'de aralık içeren UPDATE'ler neden başkalarının INSERT'ini bekletebilir? || Why can range UPDATEs at REPEATABLE READ make other people's INSERTs wait?
+- MySQL bütün tabloyu kilitlediği için || Because MySQL locks the whole table
+* Aralıktaki boşluklar da kilitlendiği için || Because the gaps in the range are locked too
+- INSERT hep en son çalıştığı için || Because an INSERT always runs last
+why: Gap ve next-key kilitleri aralığa yeni satır girmesini engeller. READ COMMITTED bunu çoğu durumda yapmaz. || Gap and next-key locks keep new rows out of the range. READ COMMITTED mostly doesn't use them.
+
+q 4 Transaction içinde önce düz SELECT, sonra UPDATE yaptın. UPDATE hangi veriyi görür? || In one transaction you run a plain SELECT, then an UPDATE. Which data does the UPDATE see?
+* En son commit edilmiş veriyi || The latest committed data
+- Snapshot'taki eski veriyi || The old data in the snapshot
+- Sadece kendi eklediği satırları || Only rows it added itself
+why: Kilitleyen işlemler güncel satırla çalışır, düz SELECT snapshot'la. İkisini karıştırınca sonuç şaşırtabilir. || Statements that lock work on the current row and a plain SELECT on the snapshot. Mixing them can surprise you.
+
+i 2 Dirty read ve non-repeatable read arasındaki fark nedir? || What is the difference between a dirty read and a non-repeatable read?
++ Dirty: commit edilmemiş veri okunur || Dirty: uncommitted data is read
++ Non-repeatable: aynı satır ikinci okumada değişmiştir || Non-repeatable: the same row has changed on the second read
++ Hangi seviyenin hangisini önlediğini söyler || Says which level prevents which
+
+# pdf 39
+i 3 Bir rapor aynı transaction içinde veriyi birkaç kez okuyor, bu sırada başkaları güncelliyor. Isolation seviyesi sonucu nasıl etkiler? || A report reads data several times in one transaction while others update it. How does the isolation level affect the result?
++ REPEATABLE READ'de bütün okumalar aynı snapshot'ı görür || At REPEATABLE READ all reads see one snapshot
++ READ COMMITTED'da her okuma yeni veriyi görebilir || At READ COMMITTED each read may see newer data
++ Uzun snapshot'ın undo maliyetini ya da kilitli okuma farkını söyler || Mentions the undo cost of a long snapshot, or how locking reads differ
+
+i 4 Ekip deadlock'ları azaltmak için READ COMMITTED'a geçmeyi öneriyor. Neleri değerlendirirsin? || The team suggests READ COMMITTED to cut deadlocks. What do you consider?
++ Gap kilitleri azalır, çakışma düşer || Fewer gap locks, so less contention
++ Aynı okumanın tekrarına güvenen kod bozulabilir || Code that relies on repeating a read can break
++ Oturum bazında dener, asıl nedeni de araştırır || Tries it per session and looks for the real cause too
+
+@topic locks-deadlocks | Kilitler ve deadlock | Locks and deadlocks
+doc: innodb-locks-set.html
+doc: innodb-deadlocks.html
+doc: innodb-deadlocks-handling.html
+match: FOR UPDATE, FOR SHARE, LOCK, deadlock, SHOW ENGINE INNODB STATUS, SKIP LOCKED, NOWAIT, BeginTransaction
+
+q 1 Deadlock nedir? || What is a deadlock?
+- Sunucunun diskinin dolması || The server's disk being full
+- Bir sorgunun çok satır döndürmesi || A query returning many rows
+* İki transaction'ın birbirini beklemesi || Two transactions waiting for each other
+why: Her biri diğerinin tuttuğu kilidi ister, kendi başına ilerleyemez. || Each wants the lock the other holds, and neither can go on.
+
+q 1 InnoDB bir deadlock fark edince ne yapar? || What does InnoDB do when it notices a deadlock?
+* Transaction'lardan birini geri alır || It rolls one of the transactions back
+- Sunucuyu yeniden başlatır || It restarts the server
+- İki transaction'ı da kaydeder || It commits both transactions
+why: Biri kurban seçilir ve 1213 hatası alır, diğeri devam eder. || One is chosen as the victim and gets error 1213; the other goes on.
+
+q 2 SELECT ... FOR UPDATE ne yapar? || What does SELECT ... FOR UPDATE do?
+- Satırları okurken günceller || It updates the rows while reading
+* Satırları değiştirmek üzere kilitler || It locks the rows so you can change them
+- Güncellenen satırları listeler || It lists the rows that were updated
+why: Kilit transaction bitene kadar sürer. Aynı satırı değiştirmek isteyenler bekler. || The lock lasts until the transaction ends. Others who want to change the row wait.
+
+q 2 Uygulama deadlock hatası (1213) aldı. Doğru davranış hangisi? || The application gets a deadlock error (1213). What is the right thing to do?
+- Hatayı yok sayıp devam etmek || Ignore the error and go on
+- Sadece son sorguyu yeniden çalıştırmak || Run only the last query again
+* Bütün transaction'ı yeniden denemek || Try the whole transaction again
+why: Transaction'ın tamamı geri alınmıştır. Birkaç kez, kısa beklemelerle denemek normaldir. || The whole transaction was rolled back. Trying a few times with short waits is normal.
+
+q 2 İki işlem A ve B satırlarını ters sırayla güncelliyor. Deadlock'u ne azaltır? || Two operations update rows A and B in opposite order. What makes deadlocks rarer?
+* İkisinin de satırları aynı sırayla güncellemesi || Both updating the rows in the same order
+- İki satırın ayrı tablolara konması || Putting the two rows in separate tables
+- Transaction'ların daha uzun tutulması || Keeping the transactions open longer
+why: Aynı sırada biri diğerini bekler ama kimse karşılıklı kilitlenmez. Örneğin id'ye göre sırala. || In the same order one waits for the other, but never both ways. Sort by id, for example.
+
+q 3 UPDATE'in WHERE kolonunda index yoksa kilitler nasıl etkilenir? || What happens to locks when an UPDATE's WHERE column has no index?
+- Hiç kilit alınmaz || No locks are taken
+* Gereğinden çok satır kilitlenebilir || Far more rows than needed can be locked
+- Sadece değişen satır kilitlenir || Only the changed row is locked
+why: InnoDB taradığı index kayıtlarını kilitler. REPEATABLE READ'de bütün tablo pratikte kilitlenmiş olur. || InnoDB locks the index records it scans. At REPEATABLE READ that can amount to the whole table.
+
+q 3 Birden çok worker aynı tablodan iş alacak ve birbirini beklemeyecek. Hangisi uygundur? || Several workers take jobs from one table without waiting for each other. Which one fits?
+- SELECT ... LIMIT 1 || SELECT ... LIMIT 1
+- LOCK TABLES jobs READ; SELECT ... LIMIT 1 || LOCK TABLES jobs READ; SELECT ... LIMIT 1
+* SELECT ... LIMIT 1 FOR UPDATE SKIP LOCKED || SELECT ... LIMIT 1 FOR UPDATE SKIP LOCKED
+why: Kilitli satırlar atlanır ve her worker farklı bir iş alır. Düz SELECT aynı işi iki worker'a verebilir. || Locked rows are skipped, so each worker gets another job. A plain SELECT can hand one job to two workers.
+
+q 4 Sorgu yavaş ama Rows_examined çok düşük. En olası neden hangisi? || A query is slow, yet its Rows_examined is very low. Which cause is most likely?
+* Başka bir transaction'ın kilidini bekliyor || It's waiting for another transaction's lock
+- Tabloda gereğinden çok index var || The table has too many indexes
+- Sorgu tüm tabloyu tarıyor || The query scans the whole table
+why: Az iş, uzun süre: bekleme demektir. sys.innodb_lock_waits kimin kimi beklettiğini gösterir. || Little work and a long time means waiting. sys.innodb_lock_waits shows who holds up whom.
+
+i 2 Deadlock nedir ve uygulaman bunu nasıl karşılamalı? || What is a deadlock, and how should your application deal with it?
++ İki transaction karşılıklı kilit bekler || Two transactions wait for each other's locks
++ Veritabanı birini geri alır || The database rolls one back
++ Uygulama bütün transaction'ı yeniden dener || The application tries the whole transaction again
+
+# pdf 34
+i 3 Bir sorgu yavaş. Kötü veri erişiminden mi, kilit beklemesinden mi olduğunu nasıl ayırt edersin? || A query is slow. How do you tell bad data access from waiting on a lock?
++ Slow log'da Rows_examined ile Lock_time'ı karşılaştırır || Compares Rows_examined with Lock_time in the slow log
++ EXPLAIN ANALYZE ile sorgunun kendi maliyetine bakar || Checks the query's own cost with EXPLAIN ANALYZE
++ sys.innodb_lock_waits ile bekleteni bulur || Finds who is blocking with sys.innodb_lock_waits
+
+# pdf 41
+i 4 İki işlem ilişkili satırları güncellerken ara sıra deadlock oluyor ve tekrarlayamıyorsun. Nasıl araştırırsın? || Two operations that update related rows deadlock now and then, and you can't reproduce it. How do you investigate?
++ SHOW ENGINE INNODB STATUS ve innodb_print_all_deadlocks ile kanıt toplar || Gathers evidence with SHOW ENGINE INNODB STATUS and innodb_print_all_deadlocks
++ İki tarafın sorgu sırasını ve kullandığı index'leri çıkarır || Works out both sides' statement order and the indexes they use
++ Aynı sıra, kısa transaction, uygun index ve yeniden deneme uygular || Applies one order, short transactions, a fitting index and retries
+
+@topic buffer-pool-online-ddl | Buffer pool ve canlıda index | Buffer pool and online DDL
+doc: innodb-buffer-pool.html
+doc: innodb-online-ddl-operations.html
+doc: innodb-online-ddl-limitations.html
+match: innodb_buffer_pool_size, ALTER TABLE, ALGORITHM=, LOCK=NONE, CREATE INDEX, gh-ost, pt-online-schema-change
+
+q 1 InnoDB buffer pool nedir? || What is the InnoDB buffer pool?
+* Tablo ve index verisini tutan bellek alanı || Memory that holds table and index data
+- Yedeklerin saklandığı disk klasörü || The disk folder where backups are kept
+- Bekleyen bağlantıların listesi || The list of waiting connections
+why: Sık okunan veri bellekten gelir, diske gidilmez. || Data that is read often comes from memory, with no trip to the disk.
+
+q 1 Aynı sorgu ikinci kez neden çoğu zaman daha hızlıdır? || Why is the same query often faster the second time?
+- MySQL sorguyu siler ve yeniden yazar || MySQL deletes and rewrites the query
+- Tablo ilk sorgudan sonra küçülür || The table shrinks after the first query
+* Gereken sayfalar artık bellektedir || The pages it needs are in memory now
+why: İlk sefer sayfalar diskten buffer pool'a okunur. MySQL 8'den beri ayrı bir query cache yoktur. || The first time, pages are read from disk into the buffer pool. Since MySQL 8 there's no separate query cache.
+
+q 2 Sadece MySQL çalışan bir sunucuda buffer pool için sık verilen başlangıç değeri nedir? || On a server that runs only MySQL, what is a common starting size for the buffer pool?
+- Belleğin %5'i kadar || About 5% of memory
+* Belleğin %80'ine kadar || Up to 80% of memory
+- Belleğin %100'ü || 100% of memory
+why: İşletim sistemine ve bağlantılara da yer kalmalı. Varsayılan 128 MB canlı ortam için çoğu zaman azdır. || Leave room for the system and connections. The default of 128 MB is often too small for production.
+
+q 2 Buffer pool dolunca hangi sayfalar çıkarılır? || Which pages leave when the buffer pool is full?
+- Önce en büyük tablonun sayfaları || The pages of the largest table first
+- Rastgele seçilen sayfalar || Pages picked at random
+* Uzun süredir kullanılmayan sayfalar || Pages not used for a long time
+why: LRU benzeri bir liste kullanılır. Yeni sayfa listenin ortasına girer, tek seferlik tarama sık kullanılanları kolay atamaz. || It uses a variation of LRU. A new page enters mid-list, so a one-time scan doesn't easily push out the busy ones.
+
+q 2 InnoDB'de CREATE INDEX çalışırken tabloya yazılabilir mi? || Can a table be written to while CREATE INDEX runs in InnoDB?
+* Genelde evet, online yapılır || Usually yes, it's done online
+- Hayır, tablo hep kilitlidir || No, the table is always locked
+- Sadece tablo boşsa || Only if the table is empty
+why: Normal secondary index yerinde kurulur ve aradaki yazmalar sonradan uygulanır. FULLTEXT ve SPATIAL farklıdır. || An ordinary secondary index is built in place, and writes made meanwhile are applied after. FULLTEXT and SPATIAL differ.
+
+q 3 ALTER TABLE başladı ve tabloya gelen bütün sorgular beklemeye geçti. En olası neden hangisi? || An ALTER TABLE starts and every query on the table begins to wait. Which cause is most likely?
+- Buffer pool'un boşaltılması || The buffer pool being emptied
+* Açık kalmış uzun bir transaction || A long transaction left open
+- Index adının çok uzun olması || The index's name being too long
+why: ALTER metadata lock için o transaction'ı bekler, yeni sorgular da ALTER'ın arkasında sıraya girer. Kısa bir lock_wait_timeout koy. || ALTER waits for that transaction's metadata lock, and new queries queue behind the ALTER. Set a short lock_wait_timeout.
+
+q 3 ALTER'da ALGORITHM=INPLACE, LOCK=NONE yazmanın faydası nedir? || What do you gain by writing ALGORITHM=INPLACE, LOCK=NONE in an ALTER?
+- İşlem her zaman anında biter || The operation always ends at once
+- İşlem için diskte ek yer hiç gerekmez || The operation never needs extra disk space
+* Online yapılamıyorsa kilitlemek yerine hata verir || If it can't be online, it fails instead of locking
+why: Beklenmedik bir tablo kilidini baştan önlersin. Daha hafif işlemler için ALGORITHM=INSTANT de vardır. || It rules out a surprise table lock from the start. For lighter operations there's also ALGORITHM=INSTANT.
+
+q 4 Ana sunucuda sorunsuz biten büyük bir index işlemi replikaları nasıl etkileyebilir? || How can a big index build that went fine on the primary affect the replicas?
+* Replikalar geride kalabilir || The replicas can fall behind
+- Replikalar veriyi siler || The replicas delete their data
+- Etkisi hiç olmaz || It has no effect at all
+why: ALTER replikada ana sunucuda bittikten sonra başlar ve arkasındaki değişiklikleri bekletebilir. gh-ost gibi araçlar işi parçalara böler. || The ALTER starts on a replica after it ends on the primary, and can hold up the changes behind it. Tools such as gh-ost split the work.
+
+# pdf 42
+i 2 Aynı tablolar sürekli okunuyor. Buffer pool sorgu hızını nasıl etkiler? || The same tables are read all the time. How does the buffer pool affect query speed?
++ Veri ve index sayfalarını bellekte tutar || It keeps data and index pages in memory
++ Sık kullanılan veri sığarsa diske az gidilir || If the busy data fits, there are few trips to disk
++ Küçük kalırsa sürekli disk okuması olur || If it's too small, the disk is read all the time
+
+i 3 Buffer pool'un yeterli olup olmadığını nasıl anlarsın? || How can you tell whether the buffer pool is big enough?
++ Diskten okumayı toplam okuma isteğiyle karşılaştırır || Compares reads from disk with all read requests
++ Değeri tek anda değil zaman içinde izler || Watches it over time, not at one moment
++ Belleği artırmadan önce gereksiz taramaları düzeltir || Fixes needless scans before adding memory
+
+# pdf 45
+i 4 Canlıda yoğun kullanılan 200 milyon satırlık tabloya index ekleyeceksin. Hangi riskleri değerlendirir, nasıl ilerlersin? || You're adding an index to a busy 200-million-row table in production. Which risks do you weigh, and how do you proceed?
++ Metadata lock, disk alanı, ek I/O ve replika gecikmesi || Metadata locks, disk space, extra I/O and replica lag
++ Kopyada dener, süreyi ölçer, sakin saat seçer || Tries it on a copy, measures the time and picks a quiet hour
++ Online DDL ya da gh-ost kullanır, durdurma planı yapar || Uses online DDL or gh-ost and has a plan to stop

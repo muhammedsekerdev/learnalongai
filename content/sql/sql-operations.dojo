@@ -1,0 +1,481 @@
+@topic sql-transactions | Transaction ve ACID | Transactions and ACID
+doc: commit.html
+doc: mysql-acid.html
+doc: savepoint.html
+match: BEGIN, START TRANSACTION, COMMIT, COMMIT;, ROLLBACK, ROLLBACK;, SAVEPOINT, BeginTransaction, autocommit
+
+q 1 Transaction ne sağlar? || What does a transaction give you?
+* Birkaç işlemin ya hep ya hiç yapılmasını || Several changes that happen all or nothing
+- Sorguların daha hızlı çalışmasını || Queries that run faster
+- Verinin şifreli saklanmasını || Data that is stored encrypted
+why: Havalede para bir hesaptan çıkıp diğerine girmeden yarım kalamaz. || A transfer can't stop halfway, with money taken out of one account but not put in the other.
+
+q 1 ROLLBACK ne yapar? || What does ROLLBACK do?
+- Değişiklikleri kalıcı yapar || It makes the changes permanent
+- Veritabanını dünkü yedeğe döndürür || It takes the database back to yesterday's backup
+* Transaction'daki değişiklikleri geri alır || It undoes the transaction's changes
+why: COMMIT'ten sonra ROLLBACK bir şey geri almaz. || After a COMMIT, ROLLBACK undoes nothing.
+
+q 1 ACID'deki D (durability) ne der? || What does the D in ACID (durability) say?
+- Veri kopyalanamaz || Data can't be copied
+* Commit edilen veri çökmede kaybolmaz || Committed data survives a crash
+- Sorgular her zaman aynı sürede biter || Queries always take the same time
+why: MySQL commit'ten önce redo log'u diske yazar. || MySQL writes the redo log to disk before the commit completes.
+
+q 2 BEGIN yazmadan çalıştırdığın UPDATE MySQL'de ne zaman kalıcı olur? || When does an UPDATE run without BEGIN become permanent in MySQL?
+* Hemen, autocommit açıktır || At once, as autocommit is on
+- Bağlantı kapanınca || When the connection closes
+- COMMIT yazınca || When you write COMMIT
+why: Birden çok komutu bağlamak için transaction'ı kendin başlatırsın. || To tie several statements together you start a transaction yourself.
+
+q 2 Transaction içinde ödeme servisine HTTP isteği atmanın sorunu nedir? || What is wrong with calling a payment service over HTTP inside a transaction?
+- Transaction içinde ağ kullanmak yasaktır || Using the network inside a transaction is forbidden
+- İstek veritabanı üzerinden gönderilir || The request goes through the database
+* Cevap gelene kadar kilitler açık kalır || Locks stay held until the answer comes
+why: Ayrıca ROLLBACK, çekilmiş ödemeyi geri almaz. Önce kaydet, isteği dışarıda yap, sonucu sonra yaz. || Also, ROLLBACK can't undo a payment already taken. Save first, call outside, then write the result.
+
+q 3 SAVEPOINT ne işe yarar? || What is SAVEPOINT for?
+- Transaction'ı başka bağlantıya taşımaya || Moving the transaction to another connection
+* Transaction'ın yalnızca bir kısmını geri almaya || Undoing only part of a transaction
+- Veritabanının yedeğini almaya || Taking a backup of the database
+why: ROLLBACK TO savepoint, öncesindeki işleri korur. ORM'lerdeki "iç içe transaction" çoğunlukla budur. || ROLLBACK TO savepoint keeps the work before it. "Nested transactions" in ORMs are mostly this.
+
+q 3 MySQL transaction'ında bir INSERT benzersizlik hatası verdi, kod hatayı yutup COMMIT yaptı. Ne olur? || In a MySQL transaction an INSERT broke a unique rule; the code swallowed the error and ran COMMIT. What happens?
+- Bütün transaction kendiliğinden geri alınır || The whole transaction is rolled back by itself
+- COMMIT hata verir ve bağlantı kapanır || COMMIT fails and the connection closes
+* Diğer değişiklikler kalıcı olur || The other changes become permanent
+why: MySQL yalnızca hatalı komutu geri alır. PostgreSQL'de ise transaction hatalı duruma geçer ve COMMIT, ROLLBACK gibi davranır. || MySQL only undoes the failed statement. In PostgreSQL the transaction goes into a failed state and COMMIT acts as a ROLLBACK.
+
+q 4 Uzun süre açık kalan bir transaction, hiçbir satırı kilitlemese bile neden zararlıdır? || Why is a transaction left open for long harmful even if it locks no rows?
+* Eski satır sürümleri temizlenemez || Old row versions can't be cleaned up
+- Yeni bağlantı açılmasını engeller || It stops new connections from opening
+- Index'leri kapatır || It turns the indexes off
+why: InnoDB'de history list uzar, okumalar yavaşlar. PostgreSQL'de VACUUM ilerleyemez, tablo şişer. || In InnoDB the history list grows and reads slow down. In PostgreSQL VACUUM can't move on and tables bloat.
+
+i 2 ACID harflerini havale örneğiyle açıkla. || Explain the ACID letters with a money transfer.
++ Atomicity: iki güncelleme birlikte || Atomicity: both updates together
++ Consistency: kurallar korunur || Consistency: the rules hold
++ Isolation ve durability || Isolation and durability
+
+i 3 Transaction sınırını uygulamada nereye koyarsın? || Where do you put the transaction boundary in an application?
++ İş kuralının (use case) etrafına || Around the use case
++ Kısa tutar, dış çağrıları dışarı alır || Keeps it short, with outside calls left out
++ Hata yutmaz, yeniden denemeyi düşünür || Doesn't swallow errors, and thinks about retries
+
+i 4 Veritabanına yazıp mesaj kuyruğuna da olay göndermen gerekiyor. Nasıl tutarlı kalırsın? || You must write to the database and also send an event to a queue. How do you stay consistent?
++ İki sistemi tek transaction kapsamaz || One transaction doesn't cover both systems
++ Outbox tablosu ve ayrı gönderici || An outbox table and a separate sender
++ En az bir kez teslim, tekrar güvenli tüketici || At-least-once delivery and idempotent consumers
+
+@topic sql-privileges | Kullanıcılar ve yetkiler | Users and privileges
+doc: grant.html
+doc: roles.html
+doc: privileges-provided.html
+match: GRANT, REVOKE, CREATE USER, CREATE ROLE, ALL PRIVILEGES, IDENTIFIED BY
+
+q 1 GRANT ne yapar? || What does GRANT do?
+- Yeni bir tablo oluşturur || It creates a new table
+* Kullanıcıya yetki verir || It gives a user a privilege
+- Kullanıcının şifresini gösterir || It shows a user's password
+why: Verilen yetki REVOKE ile geri alınır. || REVOKE takes it back.
+
+q 1 Raporlama kullanıcısına hangi yetki yeter? || Which privilege is enough for a reporting user?
+- ALL PRIVILEGES || ALL PRIVILEGES
+- DELETE || DELETE
+* SELECT || SELECT
+why: En az yetki ilkesi: yalnızca işin gerektirdiği kadar. || Least privilege: only what the job needs.
+
+q 1 Uygulama veritabanına neden root ile bağlanmamalı? || Why shouldn't the application connect as root?
+* Bir açıkta her şey ele geçer || One hole would give away everything
+- root bağlantıları daha yavaştır || root connections are slower
+- root yalnızca SELECT çalıştırır || root can only run SELECT
+why: Uygulamanın kendi kullanıcısı olur ve yalnızca kendi veritabanına ulaşır. || The application has its own user, which reaches only its own database.
+
+q 2 Uygulama kullanıcısının DROP ve ALTER yetkisi olmazsa migration'lar nasıl çalışır? || If the application user has no DROP or ALTER, how do migrations run?
+- Migration'lar yetki kontrolünden muaftır || Migrations are exempt from privilege checks
+* Deploy sırasında ayrı bir kullanıcıyla || With a separate user during the deploy
+- Her seferinde root şifresi koda yazılır || The root password goes in the code each time
+why: Çalışan uygulama ele geçse bile tablo silinemez. || Even if the running application is taken over, it can't drop a table.
+
+q 2 On analistin hepsine aynı yetkiler gerekiyor. En bakımı kolay yol hangisi? || Ten analysts all need the same privileges. What is easiest to maintain?
+- Hepsine tek bir ortak hesap açmak || One shared account for all of them
+- Yetkileri her kişiye tek tek yazmak || Writing the privileges out for each person
+* Rol oluşturup kişilere o rolü vermek || Making a role and giving it to them
+why: Ortak hesapta kimin ne yaptığı bilinmez, ayrılan kişinin erişimi de kapatılamaz. || With a shared account you can't tell who did what, or cut off someone who leaves.
+
+q 3 MySQL'de 'app'@'%' ne anlama gelir ve nesi risklidir? || What does 'app'@'%' mean in MySQL, and what is risky about it?
+* Her adresten bağlanabilir, ağ sınırı yoktur || It can connect from any address, with no network limit
+- Bütün tablolara yetkilidir, şifresi yoktur || It has rights on every table and no password
+- Yalnızca yerel bağlanır, uzaktan yönetilemez || It only connects locally and can't be managed remotely
+why: 'app'@'10.0.1.%' gibi daralt ve veritabanı portunu internete açma. || Narrow it, as in 'app'@'10.0.1.%', and don't open the database port to the internet.
+
+q 3 REVOKE yaptın ama kullanıcı MySQL'de hâlâ okuyabiliyor. En olası neden hangisi? || You ran REVOKE, but the user can still read in MySQL. What is the likeliest reason?
+- REVOKE yalnızca bir gün sonra geçerli olur || REVOKE only takes effect a day later
+* Yetki başka düzeyden ya da rolden de geliyor || The privilege also comes from another level or a role
+- SELECT yetkisi geri alınamaz || SELECT can't be revoked
+why: SHOW GRANTS FOR ... USING rol ile hepsine bak. Genel ve veritabanı düzeyi ayrı ayrı durur. || See them all with SHOW GRANTS FOR ... USING role. Global and database levels are kept separately.
+
+q 4 Geliştiriciler canlı veride hata incelemek istiyor. Dengeli çözüm hangisi? || Developers want to look into bugs on live data. What is a balanced answer?
+- Herkese canlıda tam yetki vermek || Giving everyone full rights in production
+- Canlı verinin kopyasını laptoplara indirmek || Copying the live data onto laptops
+* Süreli, kayıt tutulan, maskeli salt okuma vermek || Giving read-only access: time-limited, logged and masked
+why: Mümkünse replika üzerinden. Kişisel veri maskelenir, erişim talebi ve sorgular kaydedilir. || Through a replica if possible. Personal data is masked, and requests and queries are logged.
+
+i 2 En az yetki ilkesini bir web uygulaması için uygula. || Apply least privilege to a web application.
++ Uygulama, migration ve rapor için ayrı kullanıcı || Separate users for the app, migrations and reports
++ Yalnızca gereken veritabanı ve komutlar || Only the database and commands needed
++ Şifreler gizli kasada || Passwords in a secret store
+
+i 3 Veritabanı şifresini kesinti olmadan nasıl değiştirirsin? || How do you change the database password with no downtime?
++ İki geçerli şifre ya da ikinci kullanıcı || Two valid passwords, or a second user
++ Uygulamayı yeni bilgiye geçirir, sonra eskisini kapatır || Moves the app to the new one, then closes the old
++ Bağlantı havuzunun yenilenmesi || Renewing the connection pool
+
+i 4 Kişisel verilere erişimi nasıl denetlersin? || How do you control access to personal data?
++ Veriyi sınıflandırır, kolon ya da view düzeyinde sınırlar || Classifies data and limits by column or view
++ Denetim kaydı ve düzenli yetki gözden geçirme || Audit logs and regular reviews of rights
++ Saklama süresi, maskeleme, KVKK/GDPR || Retention, masking, and data protection law
+
+@topic sql-injection | SQL injection | SQL injection
+doc: sql-prepared-statements.html
+doc: secure-client-programming.html
+match: PREPARE, EXECUTE, SqlCommand, ExecuteSqlRaw, FromSqlRaw, cursor.execute(, mysqli_query(, Parameters.Add
+
+q 1 SQL injection nedir? || What is SQL injection?
+- Tabloya çok hızlı veri eklemek || Adding data to a table very fast
+- Veritabanına yeni eklenti kurmak || Installing a new plug-in in the database
+* Girdinin sorgunun komutu haline gelmesi || Input that becomes part of the query's commands
+why: Girdi SQL metnine yapıştırılırsa saldırgan sorgunun anlamını değiştirir. || If input is pasted into the SQL text, an attacker can change what the query means.
+
+q 1 Bu kodda name alanına ' OR '1'='1 yazılırsa ne olur? || What happens here if name is ' OR '1'='1?
+| "SELECT * FROM users WHERE name = '" + name + "'"
+* Bütün kullanıcılar gelir || Every user comes back
+- Adı böyle olan kullanıcı aranır || It looks for a user with that name
+- Sorgu yalnızca ilk satırı verir || The query gives only the first row
+why: Koşul name = '' OR '1'='1' olur ve hep doğrudur. || The condition becomes name = '' OR '1'='1', which is always true.
+
+q 1 Doğru korunma yolu hangisi? || Which is the right protection?
+- Girdideki boşlukları silmek || Removing spaces from the input
+* Parametreli sorgu kullanmak || Using parameterised queries
+- Sorguyu büyük harfle yazmak || Writing the query in capitals
+why: Değer sorgudan ayrı gönderilir ve hiçbir zaman komut olarak okunmaz. || The value is sent apart from the query and is never read as a command.
+
+q 2 Tek tırnakları kaçırmak (escape) neden yeterli değildir? || Why isn't escaping single quotes enough?
+- Kaçırma işlemi sorguyu çok yavaşlatır || Escaping makes the query very slow
+- Veritabanı kaçırılmış metni okuyamaz || The database can't read escaped text
+* Tırnaksız yerlere, örneğin sayıya, yetmez || It doesn't cover unquoted places, like numbers
+why: WHERE id = 1 OR 1=1 yazmak için tırnak gerekmez. Bir yerde unutmak da yeter. || WHERE id = 1 OR 1=1 needs no quotes, and forgetting it once is enough.
+
+q 2 ORM kullanıyorsun. Injection riski kalır mı? || You use an ORM. Is there still a risk of injection?
+* Evet, ham SQL'e metin eklersen || Yes, if you add text to raw SQL
+- Hayır, ORM her şeyi engeller || No, an ORM stops everything
+- Hayır, ORM SQL üretmez || No, an ORM makes no SQL
+why: Ham SQL metotlarına değerleri parametre olarak ver. || Pass values to raw SQL methods as parameters.
+
+q 3 Kullanıcı sıralama kolonunu seçiyor. ORDER BY ? neden işe yaramaz ve ne yapılır? || The user picks the sort column. Why doesn't ORDER BY ? work, and what do you do?
+- Parametre sayı ister; kolon numarası gönderilir || It needs a number; send the column's position
+* Parametre yalnızca değerdir; izinli listeden seçilir || A parameter is only a value; pick from an allowed list
+- ORDER BY index ister; kolona index eklenir || It needs an index; add one on the column
+why: Tablo ve kolon adları parametre olamaz. Gelen değeri kendi yazdığın kolon adlarına eşle. || Table and column names can't be parameters. Map the input to column names you wrote yourself.
+
+q 3 Veritabanında kayıtlı bir kullanıcı adı, başka bir raporda sorguya yapıştırılıyor. Risk var mı? || A user name already stored in the database is pasted into a query in another report. Is there a risk?
+- Yok, veritabanından gelen veri güvenlidir || No, data from the database is safe
+- Yok, injection yalnızca formlarda olur || No, injection only happens in forms
+* Var, kaydedilen metin orada komuta dönüşür || Yes, the saved text becomes a command there
+why: Buna ikinci derece injection denir. Verinin kaynağına bakmadan her sorguda parametre kullan. || This is second-order injection. Use parameters in every query, wherever the data came from.
+
+q 4 Büyük bir eski projede injection riskini en hızlı nasıl düşürürsün? || How do you cut injection risk fastest in a large old project?
+* Metin birleştiren sorguları tarayıp açık uçlardan başlamak || Scanning for joined SQL and starting with public endpoints
+- Güvenlik duvarı kuralı ekleyip kodu olduğu gibi bırakmak || Adding a firewall rule and leaving the code alone
+- Bütün projeyi önce yeni bir dile taşımak || First moving the whole project to a new language
+why: WAF yalnızca zaman kazandırır. Yetkileri daralt ve statik analizi CI'a ekle ki yenisi girmesin. || A WAF only buys time. Narrow the privileges, and add static analysis to CI so new ones don't get in.
+
+i 2 SQL injection'ı ve nasıl önlendiğini anlat. || Explain SQL injection and how it's prevented.
++ Girdinin komuta dönüşmesi || Input turning into commands
++ Parametreli sorgu || Parameterised queries
++ En az yetki ikinci savunma hattı || Least privilege as a second line of defence
+
+i 3 Dinamik filtreli bir arama ekranını güvenle nasıl yazarsın? || How do you write a search screen with dynamic filters safely?
++ Koşullar sabit parçalar, değerler parametre || Conditions are fixed pieces, values are parameters
++ Kolon ve yön izinli listeden || Column and direction from an allowed list
++ IN listesi için parametre sayısı kadar yer tutucu || One placeholder per value for an IN list
+
+i 4 Injection ile veri sızdığını öğrendin. İlk saatlerde ne yaparsın? || You learn that data leaked through injection. What do you do in the first hours?
++ Açığı kapatır, kanıtı (loglar) korur || Closes the hole and keeps the evidence (logs)
++ Etkilenen veriyi ve kullanıcıları belirler, şifre ve anahtarları yeniler || Works out the data and users hit, and renews passwords and keys
++ Hukuki bildirim ve benzer kodun taranması || Legal notices, and a scan for similar code
+
+@topic sql-partitioning | Partitioning | Partitioning
+doc: partitioning-overview.html
+doc: partitioning-pruning.html
+doc: partitioning-limitations-partitioning-keys-unique-keys.html
+match: PARTITION BY RANGE, PARTITION BY HASH, DROP PARTITION, REORGANIZE PARTITION, PARTITIONS
+
+q 1 Partitioning nedir? || What is partitioning?
+- Veriyi birden çok sunucuya kopyalamak || Copying data to several servers
+* Bir tabloyu içeride parçalara bölmek || Splitting one table into parts inside
+- Tablonun kolonlarını şifrelemek || Encrypting a table's columns
+why: Sorgu yazarken yine tek tablo görürsün. Ayrı sunuculara bölmek sharding'dir. || You still see one table in queries. Splitting over servers is sharding.
+
+q 1 Log tablosunu en doğal neye göre bölersin? || What is the most natural way to split a log table?
+- Mesaj metnine göre || By the message text
+- Rastgele || At random
+* Tarihe göre || By date
+why: Sorgular çoğunlukla son günlere bakar, eskiler de toplu silinir. || Queries mostly look at recent days, and old ones are removed in bulk.
+
+q 1 Partition pruning nedir? || What is partition pruning?
+* Sorgunun gereksiz parçaları atlaması || A query skipping parts it doesn't need
+- Eski parçaların kendiliğinden silinmesi || Old parts deleting themselves
+- Parçaların tek tabloya dönmesi || Parts turning back into one table
+why: Bunun için WHERE'de bölme kolonu bulunmalı. || The partition column must be in the WHERE for this.
+
+q 2 2023 loglarını silmenin en hızlı yolu hangisi (yıla göre bölünmüş tablo)? || What is the fastest way to remove the 2023 logs (a table split by year)?
+- DELETE ... WHERE YEAR(created_at) = 2023 || DELETE ... WHERE YEAR(created_at) = 2023
+* ALTER TABLE logs DROP PARTITION p2023 || ALTER TABLE logs DROP PARTITION p2023
+- TRUNCATE TABLE logs || TRUNCATE TABLE logs
+why: Satır satır silmek yerine parça dosyası kaldırılır. TRUNCATE TABLE bütün yılları silerdi. || The part's file is removed instead of row after row. TRUNCATE TABLE would remove every year.
+
+q 2 Yıla göre bölünmüş tabloda WHERE customer_id = 5 nasıl çalışır? || How does WHERE customer_id = 5 run on a table split by year?
+- Yalnızca son yıla bakar || It only looks at the last year
+- Hata verir, tarih zorunludur || It fails, as a date is required
+* Bütün parçalara bakar || It looks in every part
+why: Çok parça varsa bu, bölünmemiş tablodan yavaş olabilir. || With many parts this can be slower than an unsplit table.
+
+q 3 MySQL'de created_at'e göre bölmek istiyorsun, primary key yalnızca id. Ne olur? || In MySQL you want to split by created_at, but the primary key is just id. What happens?
+* Hata verir, bölme kolonu anahtarda olmalı || It fails: the partition column must be in the key
+- Çalışır, id otomatik olarak silinir || It works, and id is dropped automatically
+- Çalışır, ama yalnızca okuma yapılır || It works, but only for reading
+why: Bütün unique anahtarlar bölme kolonunu içermelidir: PRIMARY KEY (id, created_at). Yani id tek başına benzersizliği garanti etmez. || Every unique key must include the partition column: PRIMARY KEY (id, created_at). So id alone is no longer guaranteed unique.
+
+q 3 Yavaş sorgu için partitioning önerildi. Önce hangisini sorarsın? || Partitioning was suggested for a slow query. What do you ask first?
+- Tablonun adı kaç karakter? || How long is the table's name?
+* Doğru index bunu zaten çözmez mi? || Wouldn't the right index solve it already?
+- Kaç geliştirici tabloyu kullanıyor? || How many developers use the table?
+why: Index'li arama büyük tabloda da birkaç sayfa okur. Partitioning'in asıl kazancı toplu silme ve bakımdır. || An indexed search reads a few pages even on a large table. Partitioning's real gain is bulk removal and upkeep.
+
+q 4 Aylık partition kullanan tabloda ayın ilk günü INSERT'ler hata vermeye başladı. En olası neden hangisi? || INSERTs began failing on the first of the month in a table with monthly partitions. What is the likeliest reason?
+- Eski partition'lar salt okunur oldu || The old partitions became read-only
+- Partition sayısı en çok 12 olabilir || There can be 12 partitions at most
+* Yeni ayın partition'ı açılmamış || No partition was made for the new month
+why: Partition'ları önceden açan bir iş ve alarm kur. MAXVALUE parçası hatayı önler ama orada veri birikirse izle. || Set up a job that makes them ahead of time, with an alert. A MAXVALUE part prevents the error, but watch for data piling up there.
+
+i 2 Partitioning ile sharding farkını anlat. || Explain partitioning against sharding.
++ Partitioning tek sunucu içinde || Partitioning is inside one server
++ Sharding veriyi sunuculara böler || Sharding spreads data over servers
++ Sharding'de JOIN ve transaction zorlaşır || Sharding makes JOINs and transactions harder
+
+i 3 Hangi durumda partitioning önerirsin? || When would you suggest partitioning?
++ Zamana göre silinen büyük veri || Large data removed by age
++ Sorgular bölme kolonunu içeriyor || Queries include the partition column
++ Kısıtlar: unique anahtar, foreign key || Limits: unique keys, foreign keys
+
+i 4 2 milyar satırlık tabloyu canlıda partition'lı hale nasıl getirirsin? || How do you turn a live table of 2 billion rows into a partitioned one?
++ Yeni tablo, çift yazma ya da online şema aracı || A new table, double writes or an online schema tool
++ Parça parça taşıma ve doğrulama || Copying in batches, and checking
++ Ad değiştirerek geçiş ve geri dönüş planı || Switching by rename, with a way back
+
+@topic sql-backup | Yedekleme ve geri dönme | Backup and recovery
+doc: backup-types.html
+doc: point-in-time-recovery.html
+doc: mysqldump.html
+match: mysqldump, mysqlbinlog, xtrabackup, pg_dump, BACKUP DATABASE, RESTORE
+
+q 1 Yedeğin işe yaradığını nasıl anlarsın? || How do you know a backup works?
+- Dosyanın boyutuna bakarak || By looking at the file's size
+* Geri yükleyip deneyerek || By restoring it and trying it
+- Yedekleme işinin bittiğini görerek || By seeing the backup job finish
+why: Denenmemiş yedek, yedek sayılmaz. || A backup nobody has tried doesn't count as one.
+
+q 1 Replika neden yedeğin yerini tutmaz? || Why doesn't a replica replace a backup?
+* Yanlış silme replikaya da gider || A wrong delete reaches the replica too
+- Replika veriyi hep bir gün geriden alır || A replica always gets data a day late
+- Replikadan okuma yapılamaz || You can't read from a replica
+why: Replika sunucu arızasına, yedek ise veri kaybına karşıdır. || A replica guards against a server failing, a backup against losing data.
+
+q 1 Mantıksal yedek (mysqldump) ne üretir? || What does a logical backup (mysqldump) produce?
+- Disk dosyalarının birebir kopyasını || An exact copy of the disk files
+- Yalnızca tabloların ekran görüntüsünü || Only pictures of the tables
+* Veriyi yeniden kuran SQL komutlarını || SQL that builds the data again
+why: Taşınabilir ama büyük veride geri yüklemesi yavaştır. Fiziksel yedek dosyaları kopyalar. || It's portable but slow to restore for large data. A physical backup copies the files.
+
+q 2 RPO nedir? || What is RPO?
+- Sistemin ne kadar sürede ayağa kalkacağı || How soon the system is back up
+* Kabul edilen en çok veri kaybı süresi || The most data loss accepted, as time
+- Yedeğin tutulacağı gün sayısı || How many days a backup is kept
+why: RPO 5 dakika ise günde bir yedek yetmez, log'lar da saklanmalı. Ayağa kalkma süresi RTO'dur. || With an RPO of 5 minutes a daily backup isn't enough; logs must be kept too. The time to come back is RTO.
+
+q 2 Saat 14:05'te tablo silindi. Yedek gece 02:00'den. 14:04'e nasıl dönersin? || A table was dropped at 14:05 and the backup is from 02:00. How do you get back to 14:04?
+- Gece yedeğini yükleyip gerisini elle girerek || Restoring the night's backup and typing in the rest
+- Tabloyu SHOW TABLES ile geri getirerek || Bringing the table back with SHOW TABLES
+* Yedeği yükleyip binlog'u 14:04'e kadar oynatarak || Restoring, then replaying the binlog up to 14:04
+why: Buna point-in-time recovery denir. Binlog'lar yedekle birlikte başka yerde durmalı. || This is point-in-time recovery. The binlogs must be kept elsewhere along with the backup.
+
+q 3 InnoDB'de çalışan sistemi kilitlemeden tutarlı mysqldump almak için ne kullanılır? || What gives a consistent mysqldump of a running InnoDB system without locking it?
+* --single-transaction || --single-transaction
+- --skip-lock-tables || --skip-lock-tables
+- --no-data || --no-data
+why: REPEATABLE READ görüntüsünden okur. Bu sırada ALTER çalıştırmak yedeği bozabilir. || It reads from a REPEATABLE READ snapshot. Running an ALTER meanwhile can spoil the backup.
+
+q 3 Yedekler veritabanıyla aynı bulut hesabında duruyor. En büyük risk hangisi? || The backups sit in the same cloud account as the database. What is the biggest risk?
+- Yedeklerin daha yavaş alınması || Backups being taken more slowly
+* Hesap ele geçerse ikisinin de silinmesi || Both being deleted if the account is taken over
+- Yedeklerin iki kat yer kaplaması || Backups taking twice the space
+why: 3-2-1 kuralı: 3 kopya, 2 ortam, 1'i dışarıda. Silinemeyen (immutable) depolama kullan. || The 3-2-1 rule: 3 copies, 2 media, 1 elsewhere. Use storage that can't be deleted from (immutable).
+
+q 4 Yönetim "en çok 15 dakika kesinti" istiyor, tam geri yükleme 6 saat sürüyor. Ne önerirsin? || Management wants "15 minutes of downtime at most", but a full restore takes 6 hours. What do you suggest?
+- Yedeği günde iki kez almak || Taking the backup twice a day
+- Yedek dosyasını daha çok sıkıştırmak || Compressing the backup file more
+* Hazır replikaya geçmek, yedeği ikinci hat tutmak || Failing over to a ready replica, with backups as the second line
+why: Yanlış veri silinmesi için gecikmeli replika ya da tek tablo geri yükleme de planlanır ve tatbikat yapılır. || For wrong deletes, also plan a delayed replica or a single-table restore, and run drills.
+
+i 2 Yedek türlerini ve ne zaman kullanıldıklarını anlat. || Explain the kinds of backup and when each is used.
++ Mantıksal ve fiziksel || Logical and physical
++ Tam ve artımlı || Full and incremental
++ Log'larla belli bir ana dönmek || Going back to a moment with logs
+
+i 3 Bir yedekleme planını baştan kur. || Set up a backup plan from scratch.
++ RPO ve RTO'yu iş tarafıyla belirler || Agrees RPO and RTO with the business
++ Sıklık, saklama, şifreleme, ayrı yer || Frequency, retention, encryption, a separate place
++ Otomatik geri yükleme testi ve alarm || Automatic restore tests and alerts
+
+i 4 Fidye yazılımı veritabanını şifreledi. Nasıl dönersin? || Ransomware encrypted the database. How do you come back?
++ Ortamı ayırır, giriş yolunu bulur || Isolates the environment and finds the way in
++ Temiz ortama, bulaşma öncesi yedekten döner || Restores to a clean environment from before the infection
++ Anahtarları yeniler, bildirim ve ders çıkarma || Renews keys, notifies, and learns from it
+
+@topic sql-replication | Replikasyon | Replication
+doc: replication.html
+doc: replication-semisync.html
+doc: replication-gtids.html
+match: REPLICA, SHOW REPLICA STATUS, Seconds_Behind_Source, GTID, read replica, ApplicationIntent, CHANGE REPLICATION SOURCE
+
+q 1 Replikasyon ne yapar? || What does replication do?
+- Tablodaki çift satırları siler || It removes duplicate rows from a table
+- Sorguları büyük harfe çevirir || It turns queries into capitals
+* Değişiklikleri başka sunucuya kopyalar || It copies changes to another server
+why: Yazmalar ana sunucuda (source) olur, replikalar arkasından uygular. || Writes happen on the source and replicas apply them after.
+
+q 1 Okuma replikası en çok neye yarar? || What does a read replica help with most?
+* Okuma yükünü dağıtmaya || Spreading the reading load
+- Yazma hızını iki katına çıkarmaya || Doubling the writing speed
+- Yedek almaya gerek bırakmamaya || Making backups unnecessary
+why: Her yazma her replikada yine uygulanır, yazma kapasitesi artmaz. || Every write is applied again on each replica, so write capacity doesn't grow.
+
+q 1 Replika gecikmesi (lag) nedir? || What is replica lag?
+- Replikanın açılış süresi || How long the replica takes to start
+* Replikanın ana sunucudan geri kalması || The replica being behind the source
+- İki sunucu arasındaki mesafe || The distance between two servers
+why: Genelde milisaniyelerdir, büyük işlemlerde dakikalara çıkabilir. || It's usually milliseconds, but large jobs can push it to minutes.
+
+q 2 Kullanıcı profilini kaydetti, sayfa yenilenince eskisi göründü. Neden? || A user saved their profile and saw the old one after a refresh. Why?
+- Yazma işlemi geri alındı || The write was rolled back
+- Tarayıcı veritabanını önbelleğe aldı || The browser cached the database
+* Okuma henüz geride olan replikadan geldi || The read came from a replica that was still behind
+why: Kendi yazdığını hemen okuyacak isteği kısa süre ana sunucuya yönlendir. || Send reads of a user's own fresh writes to the source for a short while.
+
+q 2 Asenkron replikasyonda ana sunucu aniden çöktü. Ne kaybedilebilir? || With asynchronous replication the source suddenly crashes. What can be lost?
+* Replikaya ulaşmamış son commit'ler || The last commits that hadn't reached the replica
+- Hiçbir şey, commit iki tarafta olur || Nothing, a commit happens on both sides
+- Replikadaki bütün veri || All the data on the replica
+why: Semi-sync'te commit, en az bir replika değişikliği aldıktan sonra onaylanır. || With semi-sync, a commit is acknowledged once at least one replica has received it.
+
+q 3 Gece çalışan 5 milyon satırlık tek UPDATE'ten sonra replika 20 dakika geride. Neden? || After one nightly UPDATE of 5 million rows, the replica is 20 minutes behind. Why?
+- Replika geceleri otomatik durur || The replica stops by itself at night
+* Büyük transaction orada baştan uygulanır || The large transaction is applied again there
+- UPDATE'ler replikaya gönderilmez || UPDATEs aren't sent to the replica
+why: Replika, transaction ana sunucuda bitince başlar. İşi küçük parçalara böl. || The replica starts once the transaction is finished on the source. Split the job into small batches.
+
+q 3 Failover sonrası eski ana sunucu geri geldi ve yazma almaya devam etti. Bu duruma ne denir? || After a failover the old source came back and went on taking writes. What is this called?
+- Deadlock || Deadlock
+- Phantom read || Phantom read
+* Split-brain || Split-brain
+why: İki sunucu ayrı ayrı yazınca veri ayrışır. Eskisi geri gelince super_read_only olmalı ya da ağdan ayrılmalı (fencing). || With two servers writing separately, the data drifts apart. The old one must return as super_read_only or be cut off (fencing).
+
+q 4 Raporlar replikada saatlerce çalışıyor ve gecikme büyüyor. En iyi düzen hangisi? || Reports run for hours on the replica and lag grows. What is the best arrangement?
+* Raporlara kendi replikasını ya da ambarını ayırmak || Giving reports their own replica or a warehouse
+- Raporları ana sunucuya taşımak || Moving the reports to the source
+- Replikasyonu raporlar bitene kadar kapatmak || Turning replication off until the reports end
+why: Kullanıcı okumaları ve failover için ayrılan replika hafif kalmalı. || The replica kept for user reads and failover should stay light.
+
+i 2 Okuma replikası eklemenin getirdiği sorunlar nelerdir? || What problems come with adding a read replica?
++ Gecikme ve eski veri okuma || Lag and stale reads
++ Bağlantı yönlendirme || Routing connections
++ İzleme ve ek maliyet || Monitoring and extra cost
+
+i 3 Hangi okumaları replikaya göndermezsin? || Which reads don't you send to a replica?
++ Yazmadan hemen sonraki kendi okuması || A user's own read right after a write
++ Karar için okunan bakiye ve stok || Balances and stock read to make a decision
++ Yazma transaction'ının içindekiler || Those inside a writing transaction
+
+i 4 Otomatik failover'ı nasıl tasarlar ve denersin? || How do you design and test automatic failover?
++ Çoğunluk kararı ve fencing || Majority decision and fencing
++ Uygulamanın yeni adrese geçmesi, yeniden deneme || The app moving to the new address, with retries
++ Düzenli tatbikat, kabul edilen veri kaybı || Regular drills, and the data loss accepted
+
+@topic sql-reporting | Raporlama ve veri ambarı | Reporting and data warehouses
+doc: insert-select.html
+doc: group-by-modifiers.html
+match: fact_sales, dim_date, dim_customer, dim_product, ETL, ELT, date_key, ROLLUP, warehouse
+
+q 1 OLTP ve OLAP farkı nedir? || How do OLTP and OLAP differ?
+- OLTP yalnızca resim, OLAP yalnızca metin tutar || OLTP only holds pictures, OLAP only text
+* OLTP küçük günlük işlemler, OLAP büyük analizler içindir || OLTP is for small daily operations, OLAP for large analyses
+- OLTP bulutta, OLAP masaüstünde çalışır || OLTP runs in the cloud, OLAP on a desktop
+why: Sipariş kaydetmek OLTP, üç yıllık satış eğilimi OLAP'tır. || Saving an order is OLTP; three years of sales trends is OLAP.
+
+q 1 Ağır raporları canlı veritabanında çalıştırmanın riski nedir? || What is the risk of heavy reports on the live database?
+- Raporlar tablodaki veriyi değiştirir || Reports change the data in the tables
+- Raporlar yalnızca gece çalışabilir || Reports can only run at night
+* Kullanıcıların işlemleri yavaşlar || Users' operations slow down
+why: Büyük taramalar disk, işlemci ve bellek için canlı sorgularla yarışır. || Large scans compete with live queries for disk, CPU and memory.
+
+q 1 ETL'in harfleri neyi anlatır? || What do the letters of ETL stand for?
+* Çek, dönüştür, yükle || Extract, transform, load
+- Ekle, test et, listele || Enter, test, list
+- Eşle, topla, logla || Equate, total, log
+why: ELT'de veri önce ambara yüklenir, dönüşüm orada yapılır. || In ELT the data is loaded into the warehouse first and transformed there.
+
+q 2 Yıldız şemada (star schema) fact tablosu neyi tutar? || What does the fact table hold in a star schema?
+- Müşteri ve ürün açıklamalarını || Descriptions of customers and products
+* Satış gibi olayları ve ölçüleri || Events such as sales, with their measures
+- Kullanıcı şifrelerini || Users' passwords
+why: Ürün, müşteri, tarih gibi açıklayıcı bilgiler dimension tablolarındadır. || Descriptive details such as product, customer and date are in dimension tables.
+
+q 2 Kolon bazlı (columnar) depolama analizde neden hızlıdır? || Why is columnar storage fast for analysis?
+- Her satırı ayrı dosyada tutar || It keeps each row in a file of its own
+- Verinin yalnızca son gününü saklar || It stores only the last day of data
+* Yalnızca gereken kolonları okur || It reads only the columns it needs
+why: Aynı tipte değerler yan yana olunca iyi de sıkışır. Tek satır okuma ve güncellemede ise yavaştır. || Values of one type side by side also compress well. It's slow for reading or updating a single row.
+
+q 3 Müşteri şehir değiştirdi. Geçmiş satışlar eski şehirde kalsın istiyorsun. Ne gerekir? || A customer moved city, and you want past sales to stay with the old one. What do you need?
+* Geçerlilik tarihli yeni dimension satırı || A new dimension row with validity dates
+- Dimension satırındaki şehri güncellemek || Updating the city in the dimension row
+- Fact tablosundaki eski satışları silmek || Deleting the old sales from the fact table
+why: Buna slowly changing dimension type 2 denir. Güncellemek (type 1) geçmiş raporları değiştirir. || This is a type 2 slowly changing dimension. Updating (type 1) changes past reports.
+
+q 3 Gece yüklemesi yarıda kesildi ve yeniden çalıştırıldı, satışlar iki kat göründü. Doğru tasarım hangisi? || The nightly load broke off and was run again, and sales doubled. What is the right design?
+- Yüklemeyi elle başlatmak || Starting the load by hand
+* O günü silip yeniden yazan yükleme || A load that clears that day and writes it again
+- Raporda toplamı ikiye bölmek || Halving the total in the report
+why: Aynı gün kaç kez yüklenirse yüklensin sonuç aynı olmalı (idempotent). || However often a day is loaded, the result must be the same (idempotent).
+
+q 4 İki rapor aynı ay için farklı ciro gösteriyor. Kalıcı çözüm hangisi? || Two reports show different sales for the same month. What is the lasting fix?
+- Yüksek olanı doğru kabul etmek || Taking the higher one as correct
+- Her ekibin kendi sorgusunu yazması || Each team writing its own query
+* Ciro tanımını tek yerde ve sahipli tutmak || One owned definition of sales in one place
+why: İade, vergi ve saat dilimi farkları çoğu ayrışmanın nedenidir. Ortak model ve otomatik karşılaştırma testi kur. || Refunds, tax and time zones cause most gaps. Set up a shared model and automatic checks that compare totals.
+
+i 2 Neden ayrı bir raporlama veritabanı kurulur? || Why set up a separate reporting database?
++ Canlı sistemin yükünü ayırmak || Keeping the load off the live system
++ Rapora uygun şema || A schema that suits reports
++ Birden çok kaynağı birleştirmek || Bringing several sources together
+
+i 3 Bir satış raporu için yıldız şema tasarla. || Design a star schema for a sales report.
++ Satır düzeyini (grain) belirler || Settles the grain (what a row is)
++ Fact: adet, tutar; dimension: tarih, ürün, müşteri, mağaza || Fact: quantity, amount; dimensions: date, product, customer, shop
++ Geçmişi koruma (SCD) kararı || Decides how history is kept (SCD)
+
+i 4 Gecelik yüklemeden gerçek zamana yakın veriye nasıl geçersin? || How do you move from nightly loads to near real time?
++ Önce ihtiyacı sorgular: kim, hangi karar için || First questions the need: who, for which decision
++ CDC ve akış, geç gelen veri || CDC and streams, and late data
++ Maliyet, izleme ve veri kalitesi testleri || Cost, monitoring and data quality tests

@@ -1,0 +1,486 @@
+@topic sql-ranking | ROW_NUMBER ve RANK | ROW_NUMBER and RANK
+doc: window-functions.html
+doc: window-functions-usage.html
+doc: window-function-descriptions.html
+match: ROW_NUMBER(), RANK(), DENSE_RANK(), PARTITION BY, OVER (, NTILE(
+
+q 1 ROW_NUMBER() OVER (ORDER BY price) ne verir? || What does ROW_NUMBER() OVER (ORDER BY price) give?
+- Tablodaki satır sayısını || The number of rows in the table
+- Tablodaki en ucuz ürünün fiyatını || The price of the table's cheapest product
+* Fiyata göre 1'den başlayan sıra numarası || A number from 1 up, by price
+why: Satırlar birleşmez, her satırın yanına bir numara gelir. || Rows aren't merged; each one gets a number beside it.
+
+q 1 PARTITION BY ne yapar? || What does PARTITION BY do?
+* Sıralamayı her grup için baştan başlatır || It starts the numbering again for each group
+- Tabloyu diskte ayrı parçalara böler || It splits the table into separate parts on disk
+- Grupları tek satıra indirir || It turns each group into one row
+why: PARTITION BY category_id yazarsan her kategorinin kendi 1'i olur. || With PARTITION BY category_id each category has its own number 1.
+
+q 1 Window fonksiyonunun GROUP BY'dan farkı nedir? || How does a window function differ from GROUP BY?
+- Yalnızca tarihlerle çalışır || It only works with dates
+* Satırları teker teker korur || It keeps every row
+- Sonucu tabloya yazar || It writes the result to the table
+why: Bir ürünü ve kategorisinin ortalamasını aynı satırda gösterebilirsin. || You can show a product and its category's average on one row.
+
+q 2 Puanlar 90, 80, 80, 70. RANK() ne verir? || Scores are 90, 80, 80, 70. What does RANK() give?
+- 1, 2, 3, 4 || 1, 2, 3, 4
+- 1, 2, 2, 3 || 1, 2, 2, 3
+* 1, 2, 2, 4 || 1, 2, 2, 4
+why: RANK eşitlikten sonra atlar. DENSE_RANK 1, 2, 2, 3, ROW_NUMBER 1, 2, 3, 4 verir. || RANK skips after a tie. DENSE_RANK gives 1, 2, 2, 3 and ROW_NUMBER 1, 2, 3, 4.
+
+q 2 WHERE ROW_NUMBER() OVER (...) = 1 neden hata verir? || Why does WHERE ROW_NUMBER() OVER (...) = 1 fail?
+* Window fonksiyonları WHERE'den sonra hesaplanır || Window functions are worked out after WHERE
+- ROW_NUMBER sayı yerine metin değeri döndürür || ROW_NUMBER returns text and not a number
+- WHERE yalnızca tek koşul alır || WHERE takes only one condition
+why: CTE ya da alt sorguda numarala, dışarıda filtrele. || Number the rows in a CTE or subquery and filter outside.
+
+q 3 Her müşterinin son siparişini getiren hangisi? || Which gives each customer's latest order?
+- RANK() OVER (ORDER BY created_at DESC) = 1 || RANK() OVER (ORDER BY created_at DESC) = 1
+* ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC, id DESC) = 1 || ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC, id DESC) = 1
+- ROW_NUMBER() OVER (PARTITION BY id ORDER BY created_at DESC) = 1 || ROW_NUMBER() OVER (PARTITION BY id ORDER BY created_at DESC) = 1
+why: id'ye göre bölersen her sipariş kendi grubunun birincisi olur. Sonuncu id, aynı andaki iki siparişten birini kesin seçer. || Split by id and every order is first in its own group. The final id settles two orders made at the same moment.
+
+q 3 Çift kayıtlardan en eskisini bırakıp gerisini silmek için hangi numaralama uygundur? || Which numbering helps to keep the oldest duplicate and delete the rest?
+- RANK() OVER (ORDER BY email), 1'den büyükler || RANK() OVER (ORDER BY email), those above 1
+- ROW_NUMBER() OVER (ORDER BY id), 1'den büyükler || ROW_NUMBER() OVER (ORDER BY id), those above 1
+* ROW_NUMBER() OVER (PARTITION BY email ORDER BY id), 1'den büyükler || ROW_NUMBER() OVER (PARTITION BY email ORDER BY id), those above 1
+why: Bölme olmadan yalnızca tek satır 1 alır, tablonun geri kalanı silinirdi. || Without the split only one row gets 1, and the rest of the table would be deleted.
+
+q 4 "Her kategoride ilk 3 ürün" sorgusu büyük tabloda yavaş. Ne önce denenir? || "Top 3 products per category" is slow on a large table. What do you try first?
+* (category_id, sales DESC) gibi bir index || An index like (category_id, sales DESC)
+- ROW_NUMBER yerine RANK kullanmak || Using RANK in place of ROW_NUMBER
+- PARTITION BY'ı kaldırıp sonucu kodda bölmek || Dropping PARTITION BY and splitting the result in code
+why: Az kategori varsa her kategori için LATERAL ... LIMIT 3 yalnızca gereken satırları okur. || With few categories, LATERAL ... LIMIT 3 for each one reads only the rows it needs.
+
+i 2 ROW_NUMBER, RANK ve DENSE_RANK farkını eşit puanlarla anlat. || Explain ROW_NUMBER, RANK and DENSE_RANK with tied scores.
++ ROW_NUMBER hep farklı numara verir || ROW_NUMBER always gives different numbers
++ RANK atlar, DENSE_RANK atlamaz || RANK skips, DENSE_RANK doesn't
++ Hangisi ne zaman uygundur || Which one fits when
+
+i 3 Her grubun ilk N kaydını almanın yollarını karşılaştır. || Compare ways to get the first N records of each group.
++ ROW_NUMBER ve dış filtre || ROW_NUMBER with an outer filter
++ LATERAL ya da CROSS APPLY || LATERAL or CROSS APPLY
++ Grup ve satır sayısına göre seçim || The choice depends on the numbers of groups and rows
+
+i 4 Büyük bir liderlik tablosunu canlı nasıl sunarsın? || How do you serve a large leaderboard live?
++ Her istekte bütün tabloyu sıralamaz || Doesn't rank the whole table on every request
++ Redis sorted set ya da periyodik özet || A Redis sorted set or a periodic summary
++ Eşitlik kuralı ve gecikme payı || The tie rule and an accepted delay
+
+@topic sql-running-totals | LAG, LEAD ve kayan toplam | LAG, LEAD and running totals
+doc: window-function-descriptions.html
+doc: window-functions-frames.html
+match: LAG(, LEAD(, ROWS BETWEEN, UNBOUNDED PRECEDING, FIRST_VALUE(, LAST_VALUE(, OVER (ORDER BY
+
+q 1 LAG(total) OVER (ORDER BY day) ne verir? || What does LAG(total) OVER (ORDER BY day) give?
+- Bir sonraki günün değerini || The next day's value
+* Bir önceki günün değerini || The previous day's value
+- Bütün günlerin toplamını || The sum of every day
+why: LEAD bir sonraki satıra bakar. || LEAD looks at the next row.
+
+q 1 SUM(amount) OVER (ORDER BY day) ne üretir? || What does SUM(amount) OVER (ORDER BY day) produce?
+* O güne kadarki birikmiş toplamı || The running total up to that day
+- Yalnızca o günün toplamını || Only that day's total
+- Her satırda aynı genel toplamı || The same grand total on every row
+why: ORDER BY yazmazsan her satırda genel toplam gelir. || Without ORDER BY every row gets the grand total.
+
+q 1 İlk satırda LAG(total) ne döner? || What does LAG(total) return on the first row?
+- 0 || 0
+- Aynı satırın değeri || The same row's value
+* NULL || NULL
+why: Önceki satır yoktur. LAG(total, 1, 0) yazarsan 0 gelir. || There's no previous row. LAG(total, 1, 0) gives 0.
+
+q 2 Son 7 satırın hareketli ortalaması için çerçeve hangisi? || Which frame gives a moving average of the last 7 rows?
+- ROWS BETWEEN 7 PRECEDING AND CURRENT ROW || ROWS BETWEEN 7 PRECEDING AND CURRENT ROW
+* ROWS BETWEEN 6 PRECEDING AND CURRENT ROW || ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+- ROWS BETWEEN CURRENT ROW AND 7 FOLLOWING || ROWS BETWEEN CURRENT ROW AND 7 FOLLOWING
+why: Şimdiki satır da sayılır: 6 + 1 = 7. || The current row counts as well: 6 + 1 = 7.
+
+q 2 Her müşterinin kendi birikmiş toplamı için ne eklersin? || What do you add for each customer's own running total?
+- GROUP BY customer_id || GROUP BY customer_id
+- ORDER BY customer_id || ORDER BY customer_id
+* PARTITION BY customer_id || PARTITION BY customer_id
+why: Toplam her müşteride sıfırdan başlar. || The total starts from zero for each customer.
+
+q 3 Aynı güne ait iki satır var. SUM(x) OVER (ORDER BY day) ikisinde de aynı toplamı veriyor. Neden? || Two rows share a day, and SUM(x) OVER (ORDER BY day) gives both the same total. Why?
+* Varsayılan RANGE çerçevesi eşit günleri birlikte alır || The default RANGE frame takes equal days together
+- SUM, tekrarlanan günleri otomatik siler || SUM removes repeated days by itself
+- Window fonksiyonları tarihte sıralama yapamaz || Window functions can't sort by date
+why: Satır satır ilerlesin istersen ROWS UNBOUNDED PRECEDING yaz ve sırayı id ile kesinleştir. || To go row by row write ROWS UNBOUNDED PRECEDING, and settle the order with id.
+
+q 3 LAST_VALUE(price) OVER (ORDER BY day) neden son günün fiyatını vermez? || Why doesn't LAST_VALUE(price) OVER (ORDER BY day) give the last day's price?
+- LAST_VALUE yalnızca metin döndürür || LAST_VALUE only returns text
+* Çerçeve şimdiki satırda biter || The frame ends at the current row
+- Sıralama tersten yapılır || The order is reversed
+why: ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING yaz ya da sırayı ters çevirip FIRST_VALUE kullan. || Write ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING, or reverse the order and use FIRST_VALUE.
+
+q 4 Bakiyeyi her istekte bütün hareketlerin kayan toplamıyla hesaplıyorsun ve yavaşlıyor. Sağlam çözüm hangisi? || You work out a balance on every request from a running total of all movements, and it's getting slow. What is a sound fix?
+- Hareketleri silip yalnızca son bakiyeyi tutmak || Deleting the movements and keeping only the balance
+- Window fonksiyonunu uygulamada döngüye çevirmek || Turning the window function into a loop in the app
+* Hareketleri tutup bakiyeyi aynı transaction'da güncellemek || Keeping movements and updating the balance in the same transaction
+why: Hareketler gerçeğin kaynağıdır. Dönem sonu bakiyesi saklayıp yalnızca sonrasını toplamak da iyi bir yoldur. || The movements are the source of truth. Storing a period-end balance and adding only what came after also works well.
+
+i 2 LAG ile günlük değişim yüzdesini nasıl hesaplarsın? || How do you work out daily change in percent with LAG?
++ LAG ile önceki değer || The previous value with LAG
++ (bugün - dün) / dün, NULLIF ile sıfıra bölmeyi önler || (today - yesterday) / yesterday, avoiding zero with NULLIF
++ Eksik günler önceki güne kayar || Missing days shift to the wrong day
+
+i 3 ROWS ile RANGE farkını anlat. || Explain ROWS against RANGE.
++ ROWS satır sayar, RANGE değere bakar || ROWS counts rows, RANGE looks at values
++ Eşit değerlerde sonuç farklıdır || They differ on equal values
++ Varsayılan RANGE'dir || RANGE is the default
+
+i 4 Ardışık günleri (streak) SQL ile nasıl bulursun? || How do you find runs of consecutive days (streaks) in SQL?
++ Gün eksi ROW_NUMBER sabit kalır || Day minus ROW_NUMBER stays constant
++ Bu değere göre gruplar || Groups by that value
++ Önce günleri tekilleştirir, saat dilimini düşünür || Makes days unique first, and minds the time zone
+
+@topic sql-recursive-cte | Recursive CTE | Recursive CTEs
+doc: with.html
+doc: server-system-variables.html
+match: WITH RECURSIVE, cte_max_recursion_depth, UNION ALL, parent_id
+
+q 1 Recursive CTE hangi veri için uygundur? || Which data suits a recursive CTE?
+* Kategori ağacı gibi iç içe yapılar || Nested structures, like a category tree
+- Çok sayıda kolonu olan tablolar || Tables with a large number of columns
+- Yalnızca resim saklayan tablolar || Tables that only store pictures
+why: Ağacın kaç kat olduğunu önceden bilmen gerekmez. || You don't need to know beforehand how deep the tree goes.
+
+q 1 Recursive CTE hangi iki parçadan oluşur? || Which two parts make up a recursive CTE?
+- Bir SELECT ve onu izleyen bir DELETE || A SELECT and a DELETE that follows it
+* Başlangıç satırları ve tekrar eden adım || The starting rows and a repeating step
+- Index ve tablo || An index and a table
+why: İki parça UNION ALL (ya da UNION) ile bağlanır. || The two are linked with UNION ALL (or UNION).
+
+q 1 Bu sorgu ne üretir? || What does this query produce?
+| WITH RECURSIVE n AS (
+|   SELECT 1 AS i
+|   UNION ALL
+|   SELECT i + 1 FROM n WHERE i < 5
+| )
+| SELECT i FROM n;
+- Yalnızca 5 || Only 5
+- 1'den 4'e kadar sayılar || The numbers 1 to 4
+* 1'den 5'e kadar sayılar || The numbers 1 to 5
+why: i = 4 iken 5 üretilir, i = 5 iken koşul tutmaz ve durur. || At i = 4 it makes 5; at i = 5 the condition fails and it stops.
+
+q 2 Tekrar ne zaman biter? || When does the repeating stop?
+- Tam 100 adım sonra || After exactly 100 steps
+* Adım yeni satır üretmeyince || When a step makes no new rows
+- İlk NULL değer görülünce || When the first NULL is seen
+why: Koşul hiç yanlış olmazsa MySQL 1000 adımda hata verir (cte_max_recursion_depth). || If the condition never fails, MySQL stops with an error at 1,000 steps (cte_max_recursion_depth).
+
+q 2 SQL Server'da recursive CTE nasıl yazılır? || How is a recursive CTE written in SQL Server?
+* RECURSIVE kelimesi olmadan, WITH ile || With WITH, without the word RECURSIVE
+- LOOP kelimesiyle || With the word LOOP
+- SQL Server desteklemez || SQL Server doesn't support it
+why: MySQL ve PostgreSQL'de WITH RECURSIVE yazılır. SQL Server'da varsayılan sınır 100 adımdır. || MySQL and PostgreSQL need WITH RECURSIVE. SQL Server's default limit is 100 steps.
+
+q 3 Kategoriler yanlışlıkla birbirinin üstü olmuş (A > B > A). Sorguyu ne korur? || Two categories are each other's parent by mistake (A > B > A). What protects the query?
+- Başlangıç sorgusuna ORDER BY eklemek || Adding ORDER BY to the starting query
+- parent_id kolonuna index eklemek || Adding an index on parent_id
+* Gezilen yolu taşıyıp tekrar edeni durdurmak || Carrying the path and stopping at a repeat
+why: Yolu metin olarak biriktirip FIND_IN_SET ile bakarsın ya da derinliğe sınır koyarsın. PostgreSQL'de CYCLE yazımı vardır. || Collect the path as text and check it with FIND_IN_SET, or limit the depth. PostgreSQL has a CYCLE clause.
+
+q 3 Bir kategorinin altındaki bütün ürünler nasıl sayılır? || How do you count all products under a category?
+* Alt kategorileri CTE ile bul, ürünlerle birleştirip say || Find the subcategories with a CTE, join products, count
+- parent_id'si o kategori olan ürünleri say || Count the products whose parent_id is that category
+- Kategoriyi kendisiyle bir kez birleştir || Join the category to itself once
+why: Tek self join yalnızca bir kat iner. || One self join only goes down one level.
+
+q 4 Ağaç çok okunuyor, az değişiyor. Recursive CTE yavaş kalıyorsa ne seçersin? || The tree is read a lot and changes little. What do you choose if a recursive CTE is too slow?
+- Her düzey için ayrı bir tablo açmak || Making a separate table for each level
+- Derinlik sınırını yükseltmek || Raising the depth limit
+* Yol kolonu ya da closure tablosu tutmak || Keeping a path column or a closure table
+why: Okuma tek index aramasına iner, taşıma işlemi ise daha çok satır günceller. || Reads become one index search, while moving a branch updates more rows.
+
+i 2 Recursive CTE'nin adım adım nasıl çalıştığını anlat. || Explain step by step how a recursive CTE works.
++ Başlangıç satırları || The starting rows
++ Her adım bir öncekinin çıktısını okur || Each step reads the previous one's output
++ Yeni satır kalmayınca biter || Ends when there are no new rows
+
+i 3 Ağaç yapısını tabloda tutmanın yollarını karşılaştır. || Compare ways to keep a tree in a table.
++ parent_id: basit, okuması özyinelemeli || parent_id: simple, but reads recurse
++ Yol kolonu ve closure tablosu: hızlı okuma || Path column and closure table: fast reads
++ Taşıma maliyeti ve tutarlılık || The cost of moving and staying consistent
+
+i 4 Ne zaman graf veritabanı düşünürsün? || When do you consider a graph database?
++ Derin ve değişken bağlantı sorguları asıl işse || When deep, varying link queries are the main job
++ Önce SQL ile ölçer || Measures with SQL first
++ İşletme ve ekip maliyetini sayar || Counts the running and team costs
+
+@topic sql-views | View'lar | Views
+doc: views.html
+doc: create-view.html
+doc: view-updatability.html
+match: CREATE VIEW, CREATE OR REPLACE VIEW, MATERIALIZED VIEW, DROP VIEW, WITH CHECK OPTION
+
+q 1 View nedir? || What is a view?
+- Tablonun yedek kopyası || A backup copy of a table
+* Ad verilmiş, kayıtlı bir sorgu || A saved query with a name
+- Ekranda açılan bir pencere || A window that opens on screen
+why: Tablo gibi SELECT edilir, ama kendi verisi yoktur. || You SELECT from it like a table, but it holds no data of its own.
+
+q 1 Tabloya yeni satır eklendi. View'dan okuyunca görünür mü? || A row was added to the table. Does it show when you read the view?
+- Hayır, view oluşturulduğu andaki veriyi tutar || No, the view holds the data from when it was made
+- Hayır, önce view'ı silip açmak gerekir || No, the view must be dropped and made again first
+* Evet, sorgu her okumada çalışır || Yes, the query runs on every read
+why: Eski kalan, saklanan sonuçtur; o materialized view'dır. || A stored result can go stale; that's a materialized view.
+
+q 1 View'ın faydası hangisi? || Which is a benefit of a view?
+* Uzun sorguyu tek adla paylaşmak || Sharing a long query under one name
+- Tablonun diskteki boyutunu küçültmek || Making the table smaller on disk
+- Yazma işlemlerini hızlandırmak || Making writes faster
+why: Kural değişince tek yerde değişir. || When the rule changes, it changes in one place.
+
+q 2 Destek ekibi müşterileri görsün ama kart bilgisini görmesin. View nasıl yardım eder? || Support should see customers but not card details. How does a view help?
+- View, tablodaki kart kolonunu şifreler || The view encrypts the card column in the table
+* Kart kolonu olmayan view'a yetki verilir || You grant rights on a view without the card column
+- View, kart kolonunu tablodan kaldırır || The view removes the card column from the table
+why: Tablonun kendisine yetki verilmez. || No rights are given on the table itself.
+
+q 2 Materialized view'ın normal view'dan farkı nedir? || How does a materialized view differ from a normal one?
+* Sonucu saklar, yenilenmesi gerekir || It stores the result and must be refreshed
+- Yalnızca bir kolon döndürür || It returns only one column
+- Tabloya bağlı değildir || It isn't tied to a table
+why: PostgreSQL ve SQL Server'da (indexed view) vardır. MySQL'de özet tabloyu kendin doldurursun. || PostgreSQL has it, and SQL Server as indexed views. In MySQL you fill a summary table yourself.
+
+q 3 View'ı WHERE ile filtreliyorsun ama bütün tablo okunuyor. En olası neden hangisi? || You filter a view with WHERE, yet the whole table is read. What is the likeliest reason?
+- View'lar index kullanamaz || Views can't use indexes
+- WHERE view'larda yok sayılır || WHERE is ignored on views
+* View'da GROUP BY ya da LIMIT var || The view has GROUP BY or LIMIT
+why: Böyle view'lar önce geçici tabloya hesaplanır, koşul içeri her zaman itilemez. || Such views are worked out into a temporary table first, and the condition can't always be pushed inside.
+
+q 3 Hangi view üzerinden UPDATE yapılamaz? || Through which view can't you UPDATE?
+- Yalnızca bazı kolonları seçen || One that picks only some columns
+* GROUP BY ile toplam üreten || One that makes totals with GROUP BY
+- WHERE ile satır eleyen || One that filters rows with WHERE
+why: Toplam satırı tabloda tek bir satıra karşılık gelmez. || A total doesn't match any single row in the table.
+
+q 4 View üstüne view kurulmuş, 5 katman derin ve çok yavaş. Ne önerirsin? || Views are built on views, 5 deep and very slow. What do you suggest?
+* Asıl gereken kolonlarla temel tablolardan sorgu yazmak || A query on the base tables with just the columns needed
+- En üste bir view daha ekleyip sonucu sınırlamak || Adding one more view on top to limit the result
+- Bütün view'ların adını kısaltmak || Shortening the names of all the views
+why: İç katmanlardaki gereksiz JOIN'ler görünmeden çalışır. Ortak kuralı tek katmanlı view'da bırak. || Needless JOINs in the inner layers run unseen. Keep the shared rule in a single-layer view.
+
+i 2 View'ı neden ve ne zaman kullanırsın? || Why and when do you use a view?
++ Tekrarlanan sorgu ve ortak tanım || A repeated query and a shared definition
++ Yetki sınırlama || Limiting access
++ Veri tutmaz, kendiliğinden hızlandırmaz || Holds no data and doesn't speed things up by itself
+
+i 3 Materialized view'ı yenileme stratejisini nasıl seçersin? || How do you choose a refresh strategy for a materialized view?
++ Kabul edilen gecikme || The delay people accept
++ Zamanlı, olayla ya da artımlı yenileme || Refresh on a schedule, on an event, or incrementally
++ Yenilerken okumayı engellememe || Not blocking reads while refreshing
+
+i 4 View'ları uygulama ile veritabanı arasında sözleşme olarak kullanmayı tartış. || Discuss using views as a contract between the application and the database.
++ Tablo değişirken view aynı kalır || Tables change while the view stays the same
++ Bağımlılıklar görünmez hale gelebilir || Dependencies can become hard to see
++ Sürümleme ve sahiplik || Versioning and ownership
+
+@topic sql-upsert | Upsert | Upsert
+doc: insert-on-duplicate.html
+doc: replace.html
+match: ON DUPLICATE KEY, ON DUPLICATE KEY UPDATE, ON CONFLICT, MERGE INTO, REPLACE INTO, INSERT IGNORE, UpdateOrInsert, upsert(
+
+q 1 Upsert nedir? || What is an upsert?
+- Tabloyu yukarı doğru sıralamak || Sorting the table upwards
+- Satırı silip yedeğe almak || Deleting a row into a backup
+* Varsa güncelle, yoksa ekle || Update it if it's there, insert it if not
+why: Update ve insert kelimelerinin birleşimidir. || The word is update and insert put together.
+
+q 1 MySQL'de upsert nasıl yazılır? || How is an upsert written in MySQL?
+* INSERT ... ON DUPLICATE KEY UPDATE || INSERT ... ON DUPLICATE KEY UPDATE
+- UPDATE ... OR INSERT || UPDATE ... OR INSERT
+- INSERT ... IF EXISTS UPDATE || INSERT ... IF EXISTS UPDATE
+why: PostgreSQL'de ON CONFLICT ... DO UPDATE, SQL Server'da MERGE vardır. || PostgreSQL has ON CONFLICT ... DO UPDATE and SQL Server has MERGE.
+
+q 1 Upsert'in "var" olduğunu anlaması için ne gerekir? || What does an upsert need to know that a row "is there"?
+- Tabloda en az bir satır || At least one row in the table
+* Unique index ya da primary key || A unique index or primary key
+- Bir foreign key || A foreign key
+why: Benzersizlik kuralı yoksa hep yeni satır eklenir. || With no uniqueness rule, it always adds a new row.
+
+q 2 Önce SELECT, yoksa INSERT yapmanın sorunu nedir? || What is wrong with a SELECT first, then an INSERT if missing?
+- SELECT sonrası INSERT yasaktır || An INSERT after a SELECT isn't allowed
+- INSERT her zaman iki satır ekler || The INSERT always adds two rows
+* İki istek aynı anda "yok" görebilir || Two requests can both see "not there"
+why: İkisi de ekler; UNIQUE varsa biri hata alır, yoksa çift kayıt oluşur. || Both insert: with UNIQUE one gets an error, without it you have a duplicate.
+
+q 2 Sayfa görüntülenme sayacını artıran satır hangisi? || Which line increases a page view counter?
+| INSERT INTO views (page, n) VALUES ('/home', 1)
+* ON DUPLICATE KEY UPDATE n = n + 1 || ON DUPLICATE KEY UPDATE n = n + 1
+- ON DUPLICATE KEY UPDATE n = 1 || ON DUPLICATE KEY UPDATE n = 1
+- ON DUPLICATE KEY DELETE || ON DUPLICATE KEY DELETE
+why: page kolonu benzersiz olmalı. n, tablodaki eski değerdir. || The page column must be unique. n is the old value in the table.
+
+q 3 REPLACE INTO'nun ON DUPLICATE KEY UPDATE'ten tehlikeli farkı nedir? || What is the dangerous difference between REPLACE INTO and ON DUPLICATE KEY UPDATE?
+- Tablonun bütün satırlarını günceller || It updates every row in the table
+* Eski satırı silip yenisini ekler || It deletes the old row and adds a new one
+- Unique index'leri kaldırır || It removes the unique indexes
+why: Yazmadığın kolonlar varsayılana döner. Eşleşme e-posta gibi başka bir unique kolondansa id de değişir ve ON DELETE CASCADE bağlı satırları siler. || Columns you didn't give go back to their defaults. If the match came from another unique column, such as email, the id changes too and ON DELETE CASCADE removes linked rows.
+
+q 3 INSERT IGNORE neyi de gizler? || What else does INSERT IGNORE hide?
+- Yalnızca bağlantı kopmalarını || Only dropped connections
+- Hiçbir şeyi, yalnızca çift kayda bakar || Nothing, it only looks at duplicates
+* Kesilen metin gibi başka veri hatalarını || Other data errors, like text that was cut off
+why: Hatalar uyarıya döner, bozuk veri sessizce girer. Çift kayıt için ON DUPLICATE KEY UPDATE id = id daha dardır. || Errors turn into warnings and bad data gets in quietly. For duplicates, ON DUPLICATE KEY UPDATE id = id is narrower.
+
+q 4 Dış sistemden aynı olay iki kez ve sırası karışık gelebiliyor. Upsert nasıl yazılmalı? || The same event may come twice, and out of order, from an outside system. How should the upsert be written?
+* Olay id'si benzersiz, yalnızca daha yeni sürüm yazsın || Unique event id, and only a newer version writes
+- Her gelen olay son değeri koşulsuz ezsin || Every event overwrites the last value, no conditions
+- Tekrar gelen olaylar yeni satır olarak eklensin || Repeated events are added as new rows
+why: Güncellemeye sürüm ya da zaman koşulu koyarsın, eski olay yeni veriyi ezmez. || Put a version or time condition on the update so an old event can't overwrite new data.
+
+i 2 Upsert'e neden ihtiyaç duyulur? || Why do you need an upsert?
++ Yarış durumunu tek komutla çözer || One command settles the race
++ İçe aktarma ve sayaçlar || Imports and counters
++ Unique index şarttır || A unique index is a must
+
+i 3 100 bin satırlık günlük içe aktarmayı nasıl yaparsın? || How do you do a daily import of 100 thousand rows?
++ Önce ara tabloya yükler, doğrular || Loads into a staging table first and validates
++ Parça parça upsert || Upserts in batches
++ Tekrar çalıştırınca aynı sonuç || Running it again gives the same result
+
+i 4 Upsert'in kilit ve deadlock davranışını anlat. || Explain how upserts behave with locks and deadlocks.
++ Çakışan anahtarda satır ve aralık kilidi || Row and gap locks on the clashing key
++ Birden çok unique index belirsizlik yaratır || Several unique indexes make it unclear which one matched
++ Sıralı parçalar ve yeniden deneme || Batches in a fixed order, and retries
+
+@topic sql-procedures-triggers | Stored procedure ve trigger | Stored procedures and triggers
+doc: stored-routines.html
+doc: triggers.html
+doc: trigger-syntax.html
+match: CREATE PROCEDURE, CREATE TRIGGER, CREATE FUNCTION, CALL, EXEC, AFTER INSERT, BEFORE UPDATE, DELIMITER
+
+q 1 Stored procedure nedir? || What is a stored procedure?
+- Diskteki tablo dosyası || A table's file on disk
+- Kendiliğinden çalışan yedekleme || A backup that runs by itself
+* Veritabanında saklanan, çağrılan kod || Code kept in the database that you call
+why: MySQL'de CALL, SQL Server'da EXEC ile çağrılır. || You call it with CALL in MySQL and EXEC in SQL Server.
+
+q 1 Trigger ne zaman çalışır? || When does a trigger run?
+* INSERT, UPDATE ya da DELETE olunca kendiliğinden || By itself, on an INSERT, UPDATE or DELETE
+- Yalnızca elle CALL ile çağrılınca || Only when called by hand with CALL
+- Her gece belirlenen bir saatte || At a set time every night
+why: Zamanlanmış işler için event ya da dış zamanlayıcı kullanılır. || For scheduled work you use events or an outside scheduler.
+
+q 1 UPDATE trigger'ında OLD.price ne verir? || What does OLD.price give in an UPDATE trigger?
+- En eski ürünün fiyatını || The oldest product's price
+* Değişmeden önceki fiyatı || The price before the change
+- Yeni fiyatı || The new price
+why: Yeni değer NEW.price'tır. Değişiklik geçmişi böyle yazılır. || The new value is NEW.price. That's how a change history is written.
+
+q 2 Trigger içinde hata oluşursa tetikleyen UPDATE ne olur? || What happens to the UPDATE if its trigger fails?
+- UPDATE tamamlanır, hata loglanır || The UPDATE finishes and the error is logged
+- Trigger atlanır, UPDATE sürer || The trigger is skipped and the UPDATE goes on
+* UPDATE de hata verir || The UPDATE fails too
+why: Trigger aynı işlemin parçasıdır. Yavaş trigger da yazmayı yavaşlatır. || A trigger is part of the same operation. A slow one slows the write down as well.
+
+q 2 Stored procedure'ün iyi gerekçesi hangisi? || Which is a good reason for a stored procedure?
+* Çok adımlı veri işini ağda gidip gelmeden yapmak || Doing multi-step data work without network round trips
+- Kodun sürüm kontrolüne gerek kalmaması || No need to keep the code in version control
+- Ekrandaki metinleri düzenlemek || Laying out the text on screen
+why: Tabloya doğrudan yetki vermeden işi yaptırmak da bir gerekçedir. || Letting people do a job without direct rights on the table is another.
+
+q 3 Stok, trigger ile düşüyor; ekip hatayı uygulama kodunda bulamıyor. Bu neyi gösterir? || Stock is reduced by a trigger and the team can't find a bug in the application code. What does this show?
+- Trigger'ların sayı kolonlarında yanlış çalıştığını || That triggers work wrongly on numeric columns
+* Trigger'ların davranışı gözden sakladığını || That triggers hide behaviour from view
+- Her tabloda en az iki trigger gerektiğini || That each table needs at least two triggers
+why: İş kuralını açık bir serviste tut. Trigger'ı denetim kaydı gibi yan işlere ayır ve belgele. || Keep business rules in a visible service. Leave triggers for side jobs like audit records, and document them.
+
+q 3 Procedure içinde metin birleştirerek dinamik SQL kuruluyor. Risk nedir? || A procedure builds dynamic SQL by joining text. What is the risk?
+- Dinamik SQL sonuç döndüremez || Dynamic SQL can't return results
+- Procedure'ler dinamik SQL'i engeller || Procedures block dynamic SQL
+* SQL injection burada da olur || SQL injection happens here too
+why: PREPARE ... EXECUTE ... USING ya da sp_executesql ile parametre ver, tablo adlarını izinli listeden seç. || Pass parameters with PREPARE ... EXECUTE ... USING or sp_executesql, and pick table names from an allowed list.
+
+q 4 İş kuralları 400 stored procedure'de. Uygulamaya taşımaya nasıl başlarsın? || The business rules sit in 400 stored procedures. How do you start moving them to the application?
+- Hepsini bir hafta sonunda yeniden yazıp geçerek || Rewriting them all in a weekend and switching
+* Testle davranışı sabitleyip en çok değişenden başlayarak || Fixing behaviour with tests and starting with the most changed
+- Önce kullanılmayanları koda çevirerek || Turning the unused ones into code first
+why: Kullanılmayanlar silinir, çevrilmez. Ağır toplu işler veritabanında kalabilir. || Unused ones are deleted, not converted. Heavy bulk work can stay in the database.
+
+i 2 Procedure, function ve trigger farkını anlat. || Explain procedures, functions and triggers.
++ Procedure çağrılır, function sorguda değer döndürür || A procedure is called, a function returns a value in a query
++ Trigger veri değişince kendiliğinden çalışır || A trigger runs by itself when data changes
++ Her birine bir örnek || An example of each
+
+i 3 Denetim kaydını (audit) trigger ile mi uygulamada mı tutarsın? || Do you keep an audit trail with triggers or in the application?
++ Trigger her yazmayı yakalar, kullanıcıyı bilmez || A trigger catches every write but doesn't know the user
++ Uygulama bağlamı bilir, elle değişikliği kaçırır || The app knows the context but misses manual changes
++ Karma çözüm ya da CDC || A mix, or CDC
+
+i 4 İş kuralını veritabanında tutmanın lehine ve aleyhine konuş. || Argue for and against keeping business rules in the database.
++ Lehine: veriye yakın, tek yer, hız || For: close to the data, one place, speed
++ Aleyhine: test, sürüm, ölçekleme, bağımlılık || Against: testing, versions, scaling, lock-in
++ Ekibin becerisi ve sınırı yazılı kural || The team's skills, and a written rule for the line
+
+@topic sql-json | JSON kolonlar | JSON columns
+doc: json.html
+doc: json-search-functions.html
+doc: create-table-generated-columns.html
+match: JSON, JSON_EXTRACT, JSON_VALUE, JSON_TABLE, ->>, JSONB, JSON_SET, JSON_CONTAINS
+
+q 1 JSON kolon ne zaman uygundur? || When does a JSON column fit?
+* Yapısı kayıttan kayda değişen ek bilgiler || Extra details whose shape differs from record to record
+- Her satırda olan ve sürekli aranan alanlar || Fields every row has and that are searched all the time
+- İki tablo arasındaki bağlantılar || Links between two tables
+why: Telefonun ekran boyu, tişörtün kumaşı gibi özellikler buna örnektir. || A phone's screen size and a shirt's fabric are examples.
+
+q 1 attributes JSON kolonundan renk değerini metin olarak hangisi alır? (MySQL) || Which gets the colour as text from the JSON column attributes? (MySQL)
+- attributes.color || attributes.color
+* attributes->>'$.color' || attributes->>'$.color'
+- attributes['color'] || attributes['color']
+why: -> tırnaklı JSON değeri, ->> düz metin verir. || -> gives a quoted JSON value, ->> gives plain text.
+
+q 1 JSON tipi, TEXT'te JSON saklamaya göre ne sağlar? || What does the JSON type give over keeping JSON in TEXT?
+- Verinin otomatik yedeklenmesini || The data is backed up by itself
+- Her alanın kendiliğinden index'lenmesini || Every field is indexed by itself
+* Geçersiz JSON'un reddedilmesini || Invalid JSON is rejected
+why: İçindeki alanlara fonksiyonlarla da ulaşılır. || You can also reach the fields inside with functions.
+
+q 2 JSON içindeki color alanıyla çok sık arama yapılıyor. MySQL'de nasıl hızlandırırsın? || Searches by the color field inside JSON are frequent. How do you speed them up in MySQL?
+- JSON kolonunun kendisine normal index koyarak || By putting a normal index on the JSON column itself
+* Generated column oluşturup index'leyerek || By making a generated column and indexing it
+- Kolonu LONGTEXT'e çevirerek || By turning the column into LONGTEXT
+why: MySQL JSON kolonunu doğrudan index'lemez. PostgreSQL'de JSONB üzerine GIN index konur. || MySQL can't index a JSON column directly. PostgreSQL has GIN indexes on JSONB.
+
+q 2 Eksik bir alanı okuyunca ne gelir? || What do you get when you read a missing field?
+* NULL || NULL
+- Hata || An error
+- Boş metin || Empty text
+why: Yanlış yazılmış alan adı da sessizce NULL verir, bu yüzden hata zor fark edilir. || A misspelt field name also quietly gives NULL, which makes mistakes hard to spot.
+
+q 3 JSON'daki müşteri id'sine foreign key koyulabilir mi? || Can you put a foreign key on a customer id inside JSON?
+- Evet, JSON_KEY ile || Yes, with JSON_KEY
+- Evet, otomatik olarak || Yes, automatically
+* Hayır, ilişki normal kolonda tutulmalı || No, the link belongs in a normal column
+why: JSON içindeki değer silinmiş bir müşteriyi göstermeye devam edebilir. || A value inside JSON can go on pointing at a customer who was deleted.
+
+q 3 İki istek aynı JSON'un farklı alanlarını, belgeyi okuyup bütün olarak yazarak değiştiriyor. Risk nedir? || Two requests change different fields of one JSON by reading and writing the whole document. What is the risk?
+- Belge iki ayrı satıra bölünür || The document is split into two rows
+* Biri diğerinin değişikliğini siler || One wipes out the other's change
+- JSON'daki alanların sırası bozulur || The order of the fields is broken
+why: UPDATE içinde JSON_SET ile yalnızca alanı değiştir ya da sürüm kolonuyla çakışmayı yakala. || Change just the field with JSON_SET in the UPDATE, or catch the clash with a version column.
+
+q 4 Bütün tablolar id ve data JSON olarak tasarlanmış, raporlar zorlaşıyor. Ne önerirsin? || Every table was designed as an id and a JSON data column, and reports are getting hard. What do you suggest?
+- JSON'u daha derin iç içe hale getirmek || Nesting the JSON more deeply
+- Raporları her seferinde uygulamada hesaplamak || Working out the reports in the application each time
+* Sık kullanılan alanları gerçek kolonlara taşımak || Moving the fields in common use to real columns
+why: Tip, kısıt, index ve istatistik geri gelir. Yalnızca gerçekten değişken kısım JSON'da kalır. || Types, constraints, indexes and statistics come back. Only the part that truly varies stays as JSON.
+
+i 2 JSON kolonu yerine ayrı tablo ya da kolon ne zaman seçilir? || When do you pick a table or column over a JSON column?
++ Aranan, birleştirilen ya da zorunlu alanlar || Fields that are searched, joined or required
++ Kısıt ve tip gerekiyorsa || When constraints and types are needed
++ Değişken ek bilgi JSON'da kalır || Varying extras stay as JSON
+
+i 3 Dış API cevabını olduğu gibi saklamanın artı ve eksileri nedir? || What are the pros and cons of storing an outside API's response as it is?
++ Hata ayıklama ve yeniden işleme || Debugging and processing again
++ Boyut, kişisel veri ve biçim değişikliği || Size, personal data and format changes
++ Kullanılan alanlar ayrıca kolona alınır || Fields in use are also put in columns
+
+i 4 İlişkisel veritabanındaki JSON ile doküman veritabanını nasıl karşılaştırırsın? || How do you compare JSON in a relational database with a document database?
++ Tek sistem, transaction ve JOIN avantajı || One system, with transactions and JOINs
++ Belge odaklı ölçekleme ve index seçenekleri || Document-minded scaling and index options
++ Kararı erişim biçimine göre verir || Decides by how the data is accessed

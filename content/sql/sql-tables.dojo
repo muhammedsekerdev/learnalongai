@@ -1,0 +1,206 @@
+@topic sql-data-types | Veri tipleri | Data types
+doc: data-types.html
+doc: numeric-types.html
+doc: date-and-time-types.html
+match: VARCHAR, DECIMAL, BIGINT, DATETIME, TIMESTAMP, BOOLEAN, TEXT, FLOAT, DOUBLE, CHAR(, ENUM
+
+q 1 Para tutarı için hangi tip uygundur? || Which type suits an amount of money?
+- FLOAT || FLOAT
+* DECIMAL(10, 2) || DECIMAL(10, 2)
+- VARCHAR(10) || VARCHAR(10)
+why: FLOAT yaklaşık saklar, 0.1 + 0.2 tam 0.3 olmaz. DECIMAL yazdığın basamakları aynen tutar. || FLOAT is approximate, so 0.1 + 0.2 isn't exactly 0.3. DECIMAL keeps the digits you write.
+
+q 1 VARCHAR(50) ne demektir? || What does VARCHAR(50) mean?
+- Her zaman tam 50 karakter tutan metin || Text that always holds exactly 50 characters
+- 50 satıra kadar tutan bir tablo || A table that holds up to 50 rows
+* En çok 50 karakterlik metin || Text of at most 50 characters
+why: Kısa metin az yer tutar. CHAR(50) ise kısa değeri boşlukla 50'ye tamamlar. || Short text takes little room. CHAR(50) pads a short value with spaces up to 50.
+
+q 1 Telefon numarasını hangi tipte saklarsın? || Which type do you store a phone number in?
+* VARCHAR || VARCHAR
+- INT || INT
+- DECIMAL || DECIMAL
+why: Baştaki 0 ve + sayıda kaybolur, telefonla toplama da yapılmaz. || A number loses the leading 0 and the +, and nobody adds phone numbers up.
+
+q 2 Yoğun bir tabloda id INT. Hangi sınır sorun olur? || A busy table has id INT. Which limit becomes a problem?
+- Yaklaşık 65 bin || About 65 thousand
+* Yaklaşık 2,1 milyar || About 2.1 billion
+- Yaklaşık 16 milyon || About 16 million
+why: İşaretli INT 2.147.483.647'de biter ve INSERT'ler hata verir. Büyüyecek tabloda BIGINT ile başla. || A signed INT ends at 2,147,483,647 and INSERTs start failing. Start with BIGINT if the table will grow.
+
+q 2 MySQL'de TIMESTAMP'in DATETIME'dan farkı nedir? || How does TIMESTAMP differ from DATETIME in MySQL?
+- TIMESTAMP yalnızca saati, DATETIME yalnızca günü tutar || TIMESTAMP holds only the time, DATETIME only the day
+- TIMESTAMP index alamaz, DATETIME alabilir || TIMESTAMP can't be indexed, DATETIME can
+* TIMESTAMP bağlantının saat dilimine göre çevrilir || TIMESTAMP is converted by the connection's time zone
+why: TIMESTAMP UTC saklanır ve 2038'de biter. DATETIME ne yazdıysan onu verir. || TIMESTAMP is stored as UTC and ends in 2038. DATETIME gives back what you wrote.
+
+q 3 Durum kolonu için ENUM yerine ayrı bir tablo (lookup) ne kazandırır? || What does a separate lookup table give you over ENUM for a status column?
+* Yeni değer şema değişmeden eklenir || New values without a schema change
+- Sorgularda JOIN gerekmez || Queries need no JOIN
+- Kolon hiç yer kaplamaz || The column takes no space
+why: Ayrıca açıklama, sıra gibi bilgiler de tutulur. Değerler hiç değişmiyorsa ENUM ya da CHECK yeterlidir. || It can also hold a description or an order. If the values never change, ENUM or CHECK will do.
+
+q 3 Bütün metinleri VARCHAR(5000) yapmak neden iyi değildir? || Why isn't it good to make every text VARCHAR(5000)?
+- Her satır diskte 5000 karakter yer kaplar || Every row takes 5,000 characters on disk
+* Hatalı veri girer ve index sınırına takılırsın || Bad data gets in and you hit the index size limit
+- VARCHAR en çok 255 karakter olabilir || VARCHAR can be 255 characters at most
+why: Diskte yalnızca dolu kısım tutulur, ama uzunluk aynı zamanda bir kuraldır. InnoDB'de index anahtarı en çok 3072 byte'tır. || Only the used part goes on disk, but the length is also a rule. In InnoDB an index key can be 3,072 bytes at most.
+
+q 4 Dolu ve büyük bir tabloda id'yi INT'ten BIGINT'e geçirmek neden dikkat ister? || Why does moving a large, full table's id from INT to BIGINT need care?
+- BIGINT kolonlar primary key ya da foreign key olamaz || BIGINT columns can't be primary or foreign keys
+- Var olan id'ler yeniden numaralanır || The existing ids are renumbered
+* Tablo yeniden yazılır, bağlı kolonlar da değişmeli || The table is rewritten, and linked columns must change
+why: Foreign key kolonları aynı tipte olmalıdır. gh-ost gibi araçlarla ya da yeni kolona kademeli geçişle yapılır; uygulamadaki int tipleri de unutulmaz. || Foreign key columns must have the same type. Use a tool like gh-ost or move to a new column in steps, and don't forget int types in the application.
+
+i 2 Tarih ve saat için hangi tipi seçersin, neden? || Which type do you pick for date and time, and why?
++ Olay anı için UTC || UTC for the moment something happened
++ Doğum günü gibi değerler için DATE || DATE for values like a birthday
++ 2038 sınırı ve saat dilimi davranışı || The 2038 limit and time zone behaviour
+
+i 3 Primary key için BIGINT mi UUID mi? || BIGINT or UUID for a primary key?
++ BIGINT küçük ve sıralı, index için iyi || BIGINT is small and ordered, good for indexes
++ UUID dağıtık üretim ve tahmin edilemezlik || UUID can be made anywhere and can't be guessed
++ Orta yol: UUIDv7 ya da içeride BIGINT, dışarıda UUID || Middle way: UUIDv7, or BIGINT inside and UUID outside
+
+i 4 Gelecekteki bir randevuyu (yerel saatle 09:00) nasıl saklarsın? || How do you store a future appointment (09:00 local time)?
++ Yalnızca UTC yetmez, saat dilimi kuralları değişebilir || UTC alone isn't enough: time zone rules may change
++ Yerel saat ve bölge adını (Europe/Istanbul) saklar || Stores the local time and the zone name (Europe/Istanbul)
++ Sorgu için hesaplanmış UTC kolonu tutar || Keeps a computed UTC column for queries
+
+@topic sql-create-table | Tablo oluşturma ve değiştirme | Creating and altering tables
+doc: create-table.html
+doc: alter-table.html
+doc: drop-table.html
+match: CREATE TABLE, ALTER TABLE, ADD COLUMN, DROP COLUMN, DROP TABLE, RENAME, IF NOT EXISTS
+
+q 1 Var olan tabloya kolon ekleyen komut hangisi? || Which command adds a column to an existing table?
+* ALTER TABLE customers ADD COLUMN phone VARCHAR(20) || ALTER TABLE customers ADD COLUMN phone VARCHAR(20)
+- INSERT INTO customers ADD COLUMN phone VARCHAR(20) || INSERT INTO customers ADD COLUMN phone VARCHAR(20)
+- CREATE TABLE customers ADD COLUMN phone VARCHAR(20) || CREATE TABLE customers ADD COLUMN phone VARCHAR(20)
+why: CREATE yeni tablo açar, ALTER var olanı değiştirir, INSERT satır ekler. || CREATE makes a new table, ALTER changes one, INSERT adds rows.
+
+q 1 DROP TABLE customers; ne yapar? || What does DROP TABLE customers; do?
+- Yalnızca satırları siler, tablo boş kalır || It removes only the rows and leaves an empty table
+- Tabloyu gizler, sonra geri açılabilir || It hides the table, which can be shown again
+* Tabloyu ve içindeki her şeyi siler || It removes the table and everything in it
+why: MySQL'de geri alınamaz, dönüş yolu yedektir. || It can't be undone in MySQL; the way back is a backup.
+
+q 1 CREATE TABLE IF NOT EXISTS ne sağlar? || What does CREATE TABLE IF NOT EXISTS do?
+- Tablo varsa silip yeniden oluşturur || It drops the table if it exists and makes it again
+* Tablo varsa hata vermeden geçer || It moves on without an error if the table exists
+- Tablo varsa eksik kolonları ekler || It adds missing columns if the table exists
+why: Var olan tablonun kolonlarına bakmaz. Yapısı farklıysa fark etmezsin. || It doesn't look at the existing table's columns, so you won't notice if they differ.
+
+q 2 1 milyon satırlı tabloya NOT NULL kolon ekliyorsun. Eski satırlara ne yazılır? || You add a NOT NULL column to a table with 1 million rows. What goes in the old rows?
+* DEFAULT değeri || The DEFAULT value
+- Satırlar silinir || The rows are deleted
+- Her zaman NULL || Always NULL
+why: DEFAULT yazmazsan MySQL tipin boş değerini ('' ya da 0) koyar, PostgreSQL ve SQL Server hata verir. || Without a DEFAULT, MySQL puts the type's empty value ('' or 0), while PostgreSQL and SQL Server give an error.
+
+q 2 Şema değişikliklerini neden migration dosyalarıyla yaparsın? || Why make schema changes through migration files?
+- Migration'lar sorguları kendiliğinden hızlandırır || Migrations make queries faster by themselves
+- Veritabanı elle değişikliğe izin vermez || The database doesn't allow changes by hand
+* Her ortam aynı adımlarla aynı şemaya gelir || Every environment reaches the same schema the same way
+why: Değişiklik kodla birlikte gözden geçirilir ve ne zaman yapıldığı bellidir. || The change is reviewed with the code, and you can see when it was made.
+
+q 3 name kolonunu full_name yapacaksın, uygulama iki sunucuda sırayla güncelleniyor. Güvenli yol hangisi? || You're renaming name to full_name while the app is updated on two servers in turn. What is safe?
+- Kolonu deploy'dan hemen önce yeniden adlandırmak || Renaming the column right before the deploy
+* Yeni kolon ekle, ikisine de yaz, taşı, eskiyi sonra sil || Add a new column, write both, copy, drop the old one later
+- Kolonu deploy'dan hemen sonra yeniden adlandırmak || Renaming the column right after the deploy
+why: Bir süre eski ve yeni kod birlikte çalışır. Buna expand/contract denir. || Old and new code run side by side for a while. This is called expand/contract.
+
+q 3 MySQL'de bir migration'da 3 ALTER var, ikincisi hata verdi. Ne olur? || A MySQL migration has 3 ALTERs and the second fails. What happens?
+* İlk ALTER kalır, şema yarım durumda olur || The first ALTER stays and the schema is half changed
+- Transaction hepsini geri alır || The transaction undoes them all
+- Üçüncü ALTER yine de çalışır || The third ALTER still runs
+why: MySQL'de her DDL kendini commit eder. PostgreSQL'de DDL transaction içinde geri alınır. MySQL'de her migration'a tek değişiklik koy. || In MySQL each DDL statement commits itself. PostgreSQL can roll DDL back in a transaction. In MySQL put one change in each migration.
+
+q 4 Canlıda bir kolonu silmeden önce en sağlam adım hangisi? || What is the soundest step before dropping a column in production?
+- Kolonu boşaltıp hemen ardından silmek || Emptying the column and dropping it right after
+- Yalnızca kaynak kodda kolon adını aramak || Only searching the source code for the name
+* Önce kullanan kodu kaldırıp bir sürüm beklemek || Removing the code that uses it and waiting a release
+why: Raporlar, işler ve başka servisler de okuyor olabilir. MySQL'de kolonu INVISIBLE yapmak SELECT * kullananları ortaya çıkarır. || Reports, jobs and other services may read it too. In MySQL, making it INVISIBLE exposes those using SELECT *.
+
+i 2 Bir "siparişler" tablosunu baştan nasıl tasarlarsın? || How would you design an "orders" table from scratch?
++ Anahtar, müşteri bağı, durum, tutar, tarih || Key, link to customer, status, amount, dates
++ Doğru tipler, NOT NULL ve kısıtlar || Right types, NOT NULL and constraints
++ Kalemler ayrı tabloda, sık sorgulara index || Lines in their own table, indexes for common queries
+
+i 3 Kesintisiz şema değişikliğini adımlarıyla anlat. || Walk through a schema change with no downtime.
++ Genişlet, taşı, daralt || Expand, migrate, contract
++ Eski ve yeni kod aynı şemayla çalışır || Old and new code both work with the schema
++ Doldurma küçük parçalarla, geri dönüş yolu hazır || Backfill in small batches, with a way back ready
+
+i 4 Yüzlerce tablolu, kısıtsız eski bir şemayı nasıl iyileştirirsin? || How do you improve an old schema with hundreds of tables and no constraints?
++ Önce ölçer: en çok kullanılan ve en çok bozulan tablolar || Measures first: the most used and most broken tables
++ Bozuk veriyi temizleyip kısıtları tek tek ekler || Cleans bad data and adds constraints one at a time
++ Şemayı sürüm kontrolüne alır, ekiple kural koyar || Puts the schema in version control and agrees rules with the team
+
+@topic sql-constraints | Kısıtlar | Constraints
+doc: constraints.html
+doc: create-table-check-constraints.html
+doc: data-type-defaults.html
+match: NOT NULL, UNIQUE, CHECK (, DEFAULT
+
+q 1 NOT NULL kısıtı ne yapar? || What does NOT NULL do?
+- Değerin benzersiz olmasını sağlar || It makes the value unique
+* Kolonun boş bırakılmasını engeller || It stops the column being left without a value
+- Değerin sıfır olmasını engeller || It stops the value being zero
+why: 0 ve '' yine yazılabilir, yalnızca NULL yazılamaz. || 0 and '' are still allowed; only NULL isn't.
+
+q 1 Fiyatın eksi olmasını veritabanında hangisi engeller? || Which stops a negative price in the database?
+* CHECK (price >= 0) || CHECK (price >= 0)
+- DEFAULT 0 || DEFAULT 0
+- UNIQUE (price) || UNIQUE (price)
+why: DEFAULT yalnızca değer verilmeyince devreye girer. || DEFAULT only applies when no value is given.
+
+q 1 DEFAULT CURRENT_TIMESTAMP yazılı kolon ne yapar? || What does a column with DEFAULT CURRENT_TIMESTAMP do?
+- Satır her okunduğunda saati yeniler || It renews the time whenever the row is read
+- Yalnızca bugünün tarihini kabul eder || It only accepts today's date
+* Değer verilmezse eklenme anını yazar || It writes the time of insert if no value is given
+why: Güncellemede de değişsin istersen MySQL'de ON UPDATE CURRENT_TIMESTAMP eklersin. || To change it on updates as well, add ON UPDATE CURRENT_TIMESTAMP in MySQL.
+
+q 2 Bir öğrenci aynı derse iki kez yazılamasın. Hangisi doğru? || A student mustn't enrol in the same course twice. Which is right?
+- UNIQUE (student_id), UNIQUE (course_id) || UNIQUE (student_id), UNIQUE (course_id)
+* UNIQUE (student_id, course_id) || UNIQUE (student_id, course_id)
+- CHECK (student_id <> course_id) || CHECK (student_id <> course_id)
+why: İki ayrı UNIQUE, her öğrenciyi tek derse ve her dersi tek öğrenciye bağlardı. || Two separate UNIQUEs would limit each student to one course and each course to one student.
+
+q 2 Uygulama zaten doğrulama yapıyor. Kısıtlar neden yine gerekir? || The application already validates. Why are constraints still needed?
+- Kısıtlar olmadan index oluşturulamaz || Indexes can't be made without constraints
+- Kısıtlar formdaki hata mesajını hazırlar || Constraints prepare the form's error message
+* Script, başka servis ve yarış durumları da yazar || Scripts, other services and races write too
+why: İki istek aynı anda "bu e-posta yok" görebilir. Son sözü UNIQUE söyler. || Two requests can both see "this email isn't there". UNIQUE has the last word.
+
+q 3 CHECK (discount < price) var ve discount NULL. Satır kabul edilir mi? || There's CHECK (discount < price) and discount is NULL. Is the row accepted?
+* Evet, sonuç bilinmiyorsa CHECK geçer || Yes, CHECK passes when the result is unknown
+- Hayır, NULL her CHECK'i bozar || No, NULL breaks every CHECK
+- Hayır, NULL sıfır sayılır || No, NULL counts as zero
+why: CHECK yalnızca yanlış sonuçta reddeder. WHERE ise yalnızca doğru olanı alır. || CHECK rejects only when false. WHERE keeps only what's true.
+
+q 3 Kullanıcı silinince satır deleted_at ile işaretleniyor. Aynı e-postayla yeniden kayıt neden hata verir? || Users are marked deleted with deleted_at. Why does signing up again with the same email fail?
+- deleted_at kolonu index'i kapatır || The deleted_at column turns the index off
+* UNIQUE(email) silinmiş satırı da sayar || UNIQUE(email) counts the deleted row too
+- E-posta kolonları yeniden kullanılamaz || Email columns can't be used again
+why: PostgreSQL ve SQL Server'da filtreli unique index yazılır. MySQL'de silinmişte NULL olan bir generated column'a UNIQUE konur. || PostgreSQL and SQL Server have a filtered unique index. In MySQL put UNIQUE on a generated column that is NULL for deleted rows.
+
+q 4 Dolu tabloya CHECK eklemek istiyorsun ama eski satırların bir kısmı kurala uymuyor. İlk adım ne? || You want to add a CHECK to a full table, but some old rows break the rule. What comes first?
+- Kurala uymayan bütün satırları silmek || Deleting every row that breaks the rule
+- Kuralı yalnızca dokümana yazmak || Only writing the rule in the docs
+* Satırları bulup iş tarafıyla düzeltme kararı almak || Finding the rows and agreeing a fix with the business
+why: MySQL, uymayan satır varken CHECK eklemeyi reddeder. PostgreSQL'de NOT VALID ile önce yeni satırlara uygulanabilir. || MySQL refuses to add a CHECK while rows break it. PostgreSQL can apply it to new rows first with NOT VALID.
+
+i 2 Veritabanı kısıtlarını say ve her birine örnek ver. || List the database constraints with an example of each.
++ PRIMARY KEY, FOREIGN KEY, UNIQUE || PRIMARY KEY, FOREIGN KEY, UNIQUE
++ NOT NULL, CHECK, DEFAULT || NOT NULL, CHECK, DEFAULT
++ Örnek: fiyat >= 0, benzersiz e-posta || Example: price >= 0, a unique email
+
+i 3 Kısıt ihlalini uygulamada nasıl karşılarsın? || How do you handle a constraint violation in the application?
++ Hata kodunu yakalayıp anlaşılır mesaja çevirir || Catches the error code and turns it into a clear message
++ API'de 409 ya da 422 || 409 or 422 in an API
++ Önce sor sonra yaz yerine yaz ve hatayı yakala || Writes and catches the error rather than asking first
+
+i 4 Hangi kuralları veritabanına koymazsın? || Which rules do you keep out of the database?
++ Sık değişen ya da dış servise bağlı kurallar || Rules that change often or depend on outside services
++ Birkaç tabloyu ve akışı kapsayan kararlar || Decisions that span several tables and steps
++ Verinin doğruluğunu koruyan temel kurallar yine kalır || Basic rules that keep data correct still stay

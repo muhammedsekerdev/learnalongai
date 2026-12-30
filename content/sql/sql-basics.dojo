@@ -1,0 +1,417 @@
+@topic sql-select-where | SELECT ve WHERE | SELECT and WHERE
+doc: select.html
+doc: comparison-operators.html
+match: SELECT, FROM, WHERE, BETWEEN, IN (, SELECT *, DISTINCT, AND, OR
+
+q 1 WHERE ne yapar? || What does WHERE do?
+- Kolonları seçer || It picks columns
+* Satırları eler || It filters rows
+- Tabloları birleştirir || It joins tables
+why: SELECT hangi kolonların, WHERE hangi satırların geleceğini söyler. || SELECT says which columns come back, WHERE says which rows.
+
+q 1 SELECT name, city FROM customers; ne getirir? || What does SELECT name, city FROM customers; give?
+* Bütün satırların iki kolonunu || Two columns of every row
+- Yalnızca ilk iki satırı || Only the first two rows
+- Bütün satırların her kolonunu || Every column of every row
+why: WHERE yoksa bütün satırlar gelir. || Without WHERE, every row comes back.
+
+q 1 İstanbul ve Ankara'daki müşterileri getiren koşul hangisi? || Which condition gets the customers in Istanbul and Ankara?
+- WHERE city = 'İstanbul' AND city = 'Ankara' || WHERE city = 'İstanbul' AND city = 'Ankara'
+- WHERE city = 'İstanbul', 'Ankara' || WHERE city = 'İstanbul', 'Ankara'
+* WHERE city IN ('İstanbul', 'Ankara') || WHERE city IN ('İstanbul', 'Ankara')
+why: Bir satırın şehri aynı anda iki değer olamaz, AND hiçbir satır getirmez. IN, OR'un kısa yazımıdır. || One row's city can't be two values at once, so AND gives nothing. IN is short for OR.
+
+q 2 Bu sorgu hangi satırları getirir? || Which rows does this query give?
+| SELECT * FROM orders
+| WHERE status = 'paid' OR status = 'new' AND total > 100;
+- 100'den büyük olan paid ve new siparişleri || Paid and new orders over 100
+* Bütün paid siparişleri ve 100'den büyük new'leri || All paid orders, and new ones over 100
+- 100'den büyük olan bütün siparişleri || Every order over 100
+why: AND, OR'dan önce çalışır. Ne istediğini parantezle yaz: (status = 'paid' OR status = 'new') AND total > 100. || AND goes before OR. Say what you mean with brackets: (status = 'paid' OR status = 'new') AND total > 100.
+
+q 2 BETWEEN 10 AND 20 hangi değerleri kapsar? || Which values does BETWEEN 10 AND 20 cover?
+* 10 ve 20 dahil hepsini || All of them, 10 and 20 too
+- 10 dahil, 20 hariç || 10 but not 20
+- 11'den 19'a kadar || From 11 to 19
+why: İki uç da dahildir. || Both ends are included.
+
+q 3 Mart siparişleri isteniyor ama 31 Mart 15:00'teki sipariş gelmiyor. created_at DATETIME. Neden? || You want March's orders, but one from 31 March 15:00 is missing. created_at is a DATETIME. Why?
+| WHERE created_at BETWEEN '2026-03-01' AND '2026-03-31'
+- BETWEEN son günü hiç kapsamaz || BETWEEN never covers the last day
+- DATETIME kolonunda BETWEEN kullanılamaz || BETWEEN can't be used on a DATETIME
+* '2026-03-31' o günün 00:00'ı demektir || '2026-03-31' means 00:00 on that day
+why: Yarı açık aralık yaz: created_at >= '2026-03-01' AND created_at < '2026-04-01'. || Use a half-open range: created_at >= '2026-03-01' AND created_at < '2026-04-01'.
+
+q 3 Uygulama kodunda SELECT * yazmanın asıl sakıncası nedir? || What is the main drawback of SELECT * in application code?
+- Satırları her seferinde rastgele sırayla getirir || It gives the rows in random order each time
+* Gerekmeyen kolonları da okuyup taşır || It also reads and sends columns you don't need
+- WHERE ile birlikte kullanılamaz || It can't be used together with WHERE
+why: Tabloya sonradan eklenen büyük ya da gizli bir kolon da gelir ve covering index kullanılamaz. || A large or confidential column added later comes along too, and a covering index can't be used.
+
+q 4 DISTINCT eklenince sorgudaki çift satırlar kayboldu. Neye dikkat edersin? || Adding DISTINCT made a query's duplicate rows go away. What do you watch for?
+* Çiftleri yanlış bir JOIN üretiyor olabilir || A wrong JOIN may be making the duplicates
+- DISTINCT satırları tablodan da siler || DISTINCT also deletes the rows from the table
+- DISTINCT yalnızca ilk kolona bakar || DISTINCT only looks at the first column
+why: DISTINCT belirtiyi gizler, sıralama ya da hash maliyeti ekler. Önce satırların neden çoğaldığını bul; var mı sorusuysa EXISTS kullan. || DISTINCT hides the symptom and adds the cost of a sort or hash. Find why rows multiplied first; if you're asking whether something exists, use EXISTS.
+
+i 2 Bir SELECT sorgusunun parçaları hangi mantıksal sırayla işlenir? || In which logical order are the parts of a SELECT handled?
++ FROM/JOIN, WHERE, GROUP BY, HAVING || FROM/JOIN, WHERE, GROUP BY, HAVING
++ SELECT, ORDER BY, LIMIT || SELECT, ORDER BY, LIMIT
++ Bu yüzden WHERE'de SELECT'teki takma ad kullanılamaz || So WHERE can't use an alias from SELECT
+
+i 3 Kullanıcının seçtiği filtrelere göre değişen bir sorguyu nasıl yazarsın? || How do you write a query that changes with the filters a user picks?
++ Koşulları parametreyle ekler, metin birleştirmez || Adds conditions with parameters, not by joining text
++ Boş filtreyi hiç eklemez || Leaves out an empty filter altogether
++ En sık birleşimlere göre index düşünür || Thinks of indexes for the most common combinations
+
+i 4 "Bu ekran bazen eksik kayıt gösteriyor" şikâyetini SQL tarafında nasıl araştırırsın? || How do you look into "this screen sometimes misses records" on the SQL side?
++ Eksik bir satırı seçip koşulları tek tek dener || Takes one missing row and tries the conditions one by one
++ NULL, tarih sınırı, saat dilimi ve INNER JOIN'e bakar || Checks NULLs, date limits, time zones and INNER JOINs
++ Replika gecikmesi ve isolation etkisini de düşünür || Also thinks of replica lag and isolation
+
+@topic sql-order-limit | Sıralama ve LIMIT | Sorting and LIMIT
+doc: sorting-rows.html
+doc: limit-optimization.html
+match: ORDER BY, LIMIT, ASC, DESC, FETCH FIRST, TOP (
+
+q 1 Ürünleri pahalıdan ucuza sıralayan hangisi? || Which sorts products from dear to cheap?
+- ORDER BY price || ORDER BY price
+* ORDER BY price DESC || ORDER BY price DESC
+- SORT BY price DESC || SORT BY price DESC
+why: Yön yazılmazsa ASC (küçükten büyüğe) olur. || With no direction it's ASC (small to large).
+
+q 1 LIMIT 10 ne yapar? || What does LIMIT 10 do?
+- 10. satırı getirir || It gives the 10th row
+- Sorguyu 10 saniyeyle sınırlar || It limits the query to 10 seconds
+* En çok 10 satır döndürür || It gives 10 rows at most
+why: SQL Server'da TOP (10), standart SQL'de FETCH FIRST 10 ROWS ONLY yazılır. || SQL Server has TOP (10); standard SQL has FETCH FIRST 10 ROWS ONLY.
+
+q 1 ORDER BY yazmazsan satırlar hangi sırayla gelir? || In which order do rows come without ORDER BY?
+* Hiçbir sıra garanti edilmez || No order is guaranteed
+- Her zaman eklenme sırasıyla || Always in the order added
+- Her zaman alfabetik || Always by the alphabet
+why: Bugün id sırasıyla gelmesi index ve plan yüzündendir, yarın değişebilir. || If they come by id today, that's down to the index and the plan; tomorrow may differ.
+
+q 2 ORDER BY city, name DESC nasıl sıralar? || How does ORDER BY city, name DESC sort?
+- Şehir de ad da azalan || Both city and name descending
+- Önce ad azalan, sonra şehir || By name descending, then by city
+* Şehir artan, aynı şehirde ad azalan || City ascending, and name descending within a city
+why: DESC yalnızca yazıldığı kolonu etkiler. || DESC only affects the column it's written after.
+
+q 2 Kolon VARCHAR ve değerler '9', '10', '100'. ORDER BY ile artan sıra ne olur? || The column is VARCHAR with values '9', '10', '100'. What is the ascending order?
+* '10', '100', '9' || '10', '100', '9'
+- '9', '10', '100' || '9', '10', '100'
+- '100', '10', '9' || '100', '10', '9'
+why: Metin karakter karakter karşılaştırılır. Sayıları sayı tipinde sakla. || Text is compared character by character. Store numbers in a numeric type.
+
+q 3 Son 5 siparişi eskiden yeniye göstermek istiyorsun. Hangisi doğrudur? || You want the latest 5 orders shown oldest first. Which is right?
+- ORDER BY created_at ASC LIMIT 5 || ORDER BY created_at ASC LIMIT 5
+* DESC ile 5'ini al, dış sorguda ASC sırala || Take 5 with DESC, then sort ASC in an outer query
+- ORDER BY created_at DESC, created_at ASC LIMIT 5 || ORDER BY created_at DESC, created_at ASC LIMIT 5
+why: LIMIT, sıralamadan sonra uygulanır. ASC ile ilk 5, en eski 5 sipariştir. || LIMIT comes after sorting. The first 5 with ASC are the oldest 5.
+
+q 3 ORDER BY score DESC LIMIT 3 her çalışmada farklı kişiler getiriyor. Neden? || ORDER BY score DESC LIMIT 3 gives different people on each run. Why?
+- LIMIT her seferinde rastgele satır seçer || LIMIT picks random rows each time
+- DESC sıralaması kararsız çalışır || Sorting with DESC is unreliable
+* Aynı puanlıların kendi arasında sırası yok || People with the same score have no order among them
+why: Sıralamayı benzersiz bir kolonla bitir: ORDER BY score DESC, id. || End the sort with a unique column: ORDER BY score DESC, id.
+
+q 4 ORDER BY RAND() LIMIT 1 ile rastgele ürün seçmek büyük tabloda neden kötüdür? || Why is picking a random product with ORDER BY RAND() LIMIT 1 bad on a large table?
+- RAND() her satıra aynı sayıyı verir || RAND() gives every row the same number
+* Her satıra sayı üretip hepsini tarar || It makes a number for every row and goes over them all
+- LIMIT 1 rastgele sırayla kullanılamaz || LIMIT 1 can't be used with a random order
+why: Rastgele bir id seçip WHERE id >= ? ORDER BY id LIMIT 1 ile ilerle; boşluklar dağılımı biraz bozar, çoğu işte yeter. || Pick a random id and use WHERE id >= ? ORDER BY id LIMIT 1; gaps skew it a little, which is fine for most uses.
+
+i 2 ORDER BY olmadan satır sırasına güvenmek neden yanlıştır? || Why is it wrong to rely on row order without ORDER BY?
++ Tablo bir kümedir, sırası yoktur || A table is a set, with no order
++ Plan, index ve paralel okuma sırayı değiştirir || The plan, indexes and parallel reads change the order
++ Testte tutup canlıda bozulabilir || It may hold in tests and break in production
+
+i 3 Sıralaması yavaş olan bir listeyi nasıl hızlandırırsın? || How do you speed up a list that's slow to sort?
++ Filtre ve sıralamayı birlikte karşılayan index || An index that serves both the filter and the sort
++ EXPLAIN'de filesort'a bakar || Looks for a filesort in EXPLAIN
++ Az satır ve az kolon taşır || Carries few rows and few columns
+
+i 4 Türkçe metin sıralamasında (ç, ı, ş) nelere dikkat edersin? || What do you watch for when sorting Turkish text (ç, ı, ş)?
++ Sıra collation'a bağlıdır || The order depends on the collation
++ Türkçe collation ve i/ı farkı, arama ile sıralamanın etkileri || A Turkish collation, i and ı, and the effect on searching and sorting
++ Index collation ile aynı olmalı, sorguda COLLATE index'i bozabilir || The index must have the same collation; COLLATE in a query may defeat it
+
+@topic sql-null | NULL ile çalışmak | Working with NULL
+doc: working-with-null.html
+doc: problems-with-null.html
+match: NULL, IS NULL, IS NOT NULL, COALESCE, IFNULL, NOT IN, NULLIF, <=>
+
+q 1 NULL ne demektir? || What does NULL mean?
+- Sıfır || Zero
+- Boş metin || Empty text
+* Değer yok ya da bilinmiyor || No value, or not known
+why: 0 ve '' birer değerdir, NULL ise değerin yokluğudur. || 0 and '' are values; NULL is the lack of one.
+
+q 1 Telefonu olmayan müşterileri getiren koşul hangisi? || Which condition gets customers with no phone?
+* WHERE phone IS NULL || WHERE phone IS NULL
+- WHERE phone = NULL || WHERE phone = NULL
+- WHERE phone = 'NULL' || WHERE phone = 'NULL'
+why: = NULL hiçbir satır için doğru olmaz, sonucu bilinmiyordur. || = NULL is never true for any row; its result is unknown.
+
+q 1 COALESCE(phone, '-') ne verir? || What does COALESCE(phone, '-') give?
+- Her zaman '-' || Always '-'
+* Telefonu, yoksa '-' || The phone, or '-' if there's none
+- Telefonun sonuna '-' ekler || The phone with '-' at the end
+why: COALESCE ilk NULL olmayan değeri döndürür. || COALESCE returns the first value that isn't NULL.
+
+q 2 discount kolonu bazı satırlarda NULL. price - discount o satırlarda ne olur? || discount is NULL in some rows. What is price - discount there?
+- price || price
+- 0 || 0
+* NULL || NULL
+why: NULL ile yapılan hesap NULL olur. price - COALESCE(discount, 0) yaz. || Arithmetic with NULL is NULL. Write price - COALESCE(discount, 0).
+
+q 2 WHERE status <> 'cancelled' koşulu, status'u NULL olan satırları getirir mi? || Does WHERE status <> 'cancelled' give rows whose status is NULL?
+* Hayır, sonuç bilinmiyor sayılır || No, the result counts as unknown
+- Evet, NULL farklı bir değerdir || Yes, NULL is a different value
+- Hayır, sorgu hata verir || No, the query fails
+why: WHERE yalnızca doğru olan satırları alır. OR status IS NULL ekle. || WHERE only keeps rows where it's true. Add OR status IS NULL.
+
+q 3 blocked tablosunda customer_id'si NULL olan bir satır var. Bu sorgu ne getirir? || The blocked table has a row whose customer_id is NULL. What does this give?
+| SELECT * FROM customers
+| WHERE id NOT IN (SELECT customer_id FROM blocked);
+- Engellenmemiş müşterileri || The customers who aren't blocked
+* Hiçbir satır || No rows at all
+- Bütün müşterileri || Every customer
+why: "id, bilinmeyen bir değerden farklı mı?" sorusu hiç doğru olmaz. NOT EXISTS kullan. || "Is id different from an unknown value?" is never true. Use NOT EXISTS.
+
+q 3 AVG(rating) 5 satırda çalışıyor: 4, NULL, 2, NULL, 3. Sonuç nedir? || AVG(rating) runs on 5 rows: 4, NULL, 2, NULL, 3. What is the result?
+- 1.8 || 1.8
+- NULL || NULL
+* 3 || 3
+why: Toplama fonksiyonları NULL'ları atlar: 9 / 3. NULL'ı sıfır saymak istiyorsan COALESCE kullan. || Aggregates skip NULLs: 9 / 3. Use COALESCE if NULL should count as zero.
+
+q 4 UNIQUE(email) olan kolona iki satırda NULL yazmak hangi veritabanında hataya yol açar? || In which database does writing NULL twice in a UNIQUE(email) column fail?
+- MySQL || MySQL
+* SQL Server || SQL Server
+- PostgreSQL || PostgreSQL
+why: SQL Server unique index'te tek NULL'a izin verir, filtreli index ile aşılır. MySQL ve PostgreSQL varsayılan olarak NULL'ları birbirinden farklı sayar. || SQL Server allows one NULL in a unique index; a filtered index gets round it. By default MySQL and PostgreSQL treat NULLs as different from each other.
+
+i 2 NULL ile boş metin arasındaki farkı ve = NULL'ın neden çalışmadığını anlat. || Explain NULL against empty text, and why = NULL doesn't work.
++ NULL bilinmeyen, '' bilinen boş değer || NULL is unknown, '' is a known empty value
++ Karşılaştırma üç sonuç verir: doğru, yanlış, bilinmiyor || Comparing gives true, false or unknown
++ IS NULL kullanılır || Use IS NULL
+
+i 3 Bir kolonu ne zaman NOT NULL yaparsın? || When do you make a column NOT NULL?
++ Değer her zaman bilinmeliyse, varsayılan tercih olarak || When the value must always be known; as the usual choice
++ NULL'ın anlamı yazılı ve tek olmalı || NULL must have one meaning, written down
++ Var olan veriyi doldurma adımını söyler || Mentions filling in existing data
+
+i 4 NULL'ların bir raporu sessizce yanlış gösterdiği durumları say. || Name ways NULLs make a report wrong without anyone noticing.
++ NOT IN, <> ve LEFT JOIN sonrası WHERE || NOT IN, <>, and WHERE after a LEFT JOIN
++ AVG ve COUNT(kolon) paydayı değiştirir || AVG and COUNT(column) change what you divide by
++ Kontrol toplamı ve test verisiyle yakalar || Catches it with control totals and test data
+
+@topic sql-insert-update-delete | INSERT, UPDATE, DELETE | INSERT, UPDATE, DELETE
+doc: insert.html
+doc: update.html
+doc: delete.html
+match: INSERT INTO, UPDATE, DELETE FROM, SET, VALUES, TRUNCATE, RETURNING
+
+q 1 Yeni satır ekleyen komut hangisi? || Which command adds a new row?
+* INSERT INTO || INSERT INTO
+- ADD ROW || ADD ROW
+- UPDATE || UPDATE
+why: INSERT INTO customers (name) VALUES ('Ayşe') gibi yazılır. || As in INSERT INTO customers (name) VALUES ('Ayşe').
+
+q 1 UPDATE products SET price = 10; ne yapar? || What does UPDATE products SET price = 10; do?
+- Yalnızca ilk ürünün fiyatını 10 yapar || It sets only the first product's price to 10
+- Fiyatı 10 olan ürünleri getirir || It gives the products priced at 10
+* Bütün ürünlerin fiyatını 10 yapar || It sets every product's price to 10
+why: WHERE yok. Önce aynı WHERE ile SELECT çalıştırıp hangi satırların değişeceğine bak. || There's no WHERE. First run a SELECT with the same WHERE to see which rows would change.
+
+q 1 DELETE FROM orders WHERE id = 7; hangi satırı siler? || Which row does DELETE FROM orders WHERE id = 7; remove?
+- Baştan 7. satırı || The 7th row from the top
+* id'si 7 olanı || The one whose id is 7
+- Son 7 satırı || The last 7 rows
+why: Satırların sıra numarası yoktur, koşul değere bakar. || Rows have no position; the condition looks at the value.
+
+q 2 INSERT'te kolon adlarını yazmak neden iyidir? || Why is it good to name the columns in an INSERT?
+- Yazılmazsa satır her zaman boş eklenir || Without them the row is always added empty
+* Tabloya kolon eklenince sorgu bozulmaz || The query survives new columns in the table
+- Yazılmazsa index'ler güncellenmez || Without them the indexes aren't updated
+why: Adsız INSERT kolon sayısına ve sırasına bağlıdır. || An INSERT without names depends on the number and order of columns.
+
+q 2 DELETE FROM logs; ile TRUNCATE TABLE logs; arasındaki fark nedir? || What is the difference between DELETE FROM logs; and TRUNCATE TABLE logs;?
+- DELETE tabloyu da kaldırır, TRUNCATE kaldırmaz || DELETE also removes the table, TRUNCATE doesn't
+- TRUNCATE koşul alabilir, DELETE alamaz || TRUNCATE takes a condition, DELETE doesn't
+* TRUNCATE hepsini hızla boşaltır, WHERE almaz || TRUNCATE empties it all fast and takes no WHERE
+why: MySQL'de TRUNCATE geri alınamaz ve AUTO_INCREMENT'ı sıfırlar. PostgreSQL ve SQL Server'da transaction içinde geri alınabilir. || In MySQL TRUNCATE can't be rolled back and resets AUTO_INCREMENT. In PostgreSQL and SQL Server it can be rolled back in a transaction.
+
+q 3 Canlıda elle UPDATE çalıştıracaksın. En güvenli yol hangisi? || You must run an UPDATE by hand in production. What is safest?
+* Transaction'da çalıştır, satır sayısına bak, sonra COMMIT || Run it in a transaction, check the row count, then COMMIT
+- Önce gece olmasını bekle, sonra doğrudan çalıştır || Wait for the night, then run it directly
+- Aynı UPDATE'i iki kez çalıştırıp sonucu karşılaştır || Run the same UPDATE twice and compare the results
+why: Beklediğin sayı 1, sonuç 48.000 ise ROLLBACK dersin. Transaction'ı uzun süre açık bırakma, satırlar kilitli kalır. || If you expected 1 and got 48,000, you ROLLBACK. Don't leave the transaction open for long; the rows stay locked.
+
+q 3 1.000 satır eklemenin en hızlı yolu hangisidir? || What is the fastest way to add 1,000 rows?
+- Her satır için ayrı INSERT ve ayrı COMMIT || An INSERT and a COMMIT for each row
+* Çok satırlı INSERT, tek transaction içinde || Multi-row INSERTs in one transaction
+- Her satırdan önce SELECT ile kontrol || A SELECT to check before each row
+why: Her COMMIT diske yazmayı bekler, her sorgu da ağda gidip gelir. || Each COMMIT waits for the disk, and each query makes a round trip on the network.
+
+q 4 50 milyonluk tablodan 20 milyon eski satır silinecek. En uygun yol hangisi? || 20 million old rows must go from a table of 50 million. What fits best?
+- Tek DELETE ile hepsini bir transaction'da silmek || One DELETE for all of them in one transaction
+- Önce bütün index'leri silip tek DELETE çalıştırmak || Dropping every index first, then one DELETE
+* Küçük parçalarla silmek ya da partition düşürmek || Deleting in small batches, or dropping a partition
+why: Tek DELETE uzun kilit, büyük undo ve replika gecikmesi demektir. Parçalar arasında kısa ara ver. || One DELETE means long locks, a huge undo log and replica lag. Pause briefly between batches.
+
+i 2 Yanlışlıkla WHERE'siz UPDATE çalıştırmayı nasıl önlersin? || How do you keep from running an UPDATE without WHERE by mistake?
++ Önce SELECT, sonra aynı koşulla UPDATE || A SELECT first, then the UPDATE with the same condition
++ Transaction ve satır sayısı || A transaction, and the row count
++ Safe update modu ve canlıya sınırlı yetki || Safe update mode, and limited rights in production
+
+i 3 Soft delete (deleted_at) kullanmanın artı ve eksilerini anlat. || Explain the pros and cons of soft delete (deleted_at).
++ Geri alma ve geçmiş kolaylaşır || Undoing and history get easier
++ Her sorguya koşul gerekir, unique index bozulur || Every query needs a condition, and unique indexes break
++ Kişisel veride gerçek silme gerekebilir || Personal data may need real deletion
+
+i 4 Yanlış bir UPDATE commit edildi. Veriyi nasıl kurtarırsın? || A wrong UPDATE was committed. How do you get the data back?
++ Yazmayı durdurur, zamanı ve etkilenen satırları belirler || Stops writes, works out the time and the rows hit
++ Yedek ve binlog ile ayrı sunucuda o ana döner || Restores to that moment on another server, from backup and binlog
++ Yalnızca bozulan satırları geri taşır ve önlem ekler || Brings back only the damaged rows, and adds a guard
+
+@topic sql-functions | Metin, sayı ve tarih fonksiyonları | Text, number and date functions
+doc: string-functions.html
+doc: mathematical-functions.html
+doc: date-and-time-functions.html
+match: CONCAT(, SUBSTRING(, ROUND(, DATE_ADD(, DATEDIFF(, NOW(), TRIM(, REPLACE(, INTERVAL, UPPER(, LENGTH(, DATE_FORMAT(, EXTRACT(
+
+q 1 Ad ve soyadı birleştiren hangisi? || Which joins a first and a last name?
+- SUM(first_name, last_name) || SUM(first_name, last_name)
+* CONCAT(first_name, ' ', last_name) || CONCAT(first_name, ' ', last_name)
+- JOIN(first_name, last_name) || JOIN(first_name, last_name)
+why: SUM sayıları toplar, JOIN tabloları birleştirir. MySQL'de parçalardan biri NULL ise CONCAT sonucu da NULL olur. || SUM adds numbers and JOIN joins tables. In MySQL, CONCAT is NULL if any of its parts is NULL.
+
+q 1 ROUND(12.345, 2) ne verir? || What does ROUND(12.345, 2) give?
+- 12 || 12
+- 12.3 || 12.3
+* 12.35 || 12.35
+why: İkinci sayı, virgülden sonra kaç basamak kalacağını söyler. || The second number says how many decimal places to keep.
+
+q 1 TRIM('  Ayşe  ') ne yapar? || What does TRIM('  Ayşe  ') do?
+* Baştaki ve sondaki boşlukları atar || It drops the spaces at both ends
+- Metni büyük harfe çevirir || It turns the text into capitals
+- Metnin uzunluğunu verir || It gives the length of the text
+why: Formdan gelen metinlerde fazladan boşluk sık görülür. Kaydederken temizlemek, her sorguda TRIM yazmaktan iyidir. || Text from forms often has extra spaces. Cleaning it when saving beats writing TRIM in every query.
+
+q 2 MySQL'de LENGTH('ışık') neden 4'ten büyük çıkar? || Why is LENGTH('ışık') more than 4 in MySQL?
+- Tırnak işaretlerini de sayar || It counts the quotes as well
+* Karakteri değil byte'ı sayar || It counts bytes, not characters
+- Sona gizli bir boşluk ekler || It adds a hidden space at the end
+why: ı ve ş utf8mb4'te ikişer byte tutar. Karakter saymak için CHAR_LENGTH kullan. || ı and ş take two bytes each in utf8mb4. Use CHAR_LENGTH to count characters.
+
+q 2 Son 7 günün siparişlerini getiren koşul hangisi? (MySQL) || Which condition gets the last 7 days' orders? (MySQL)
+* created_at >= NOW() - INTERVAL 7 DAY || created_at >= NOW() - INTERVAL 7 DAY
+- created_at >= NOW() - 7 || created_at >= NOW() - 7
+- created_at = INTERVAL 7 DAY || created_at = INTERVAL 7 DAY
+why: Tarihten düz sayı çıkarmak MySQL'de tarihi sayıya çevirir ve yanlış sonuç verir. Birimi INTERVAL ile yaz. || In MySQL, taking a plain number from a date turns the date into a number and gives a wrong result. Give the unit with INTERVAL.
+
+q 3 SELECT 5 / 2 hangi veritabanında 2.5 verir? || In which database does SELECT 5 / 2 give 2.5?
+- SQL Server || SQL Server
+- PostgreSQL || PostgreSQL
+* MySQL || MySQL
+why: SQL Server ve PostgreSQL iki tam sayıyı bölünce tam sayı (2) verir. Oran hesaplarken 5 * 1.0 / 2 yaz ya da DECIMAL'e çevir. || SQL Server and PostgreSQL give an integer (2) when dividing two integers. For ratios write 5 * 1.0 / 2, or cast to DECIMAL.
+
+q 3 MySQL'de DATE_ADD('2026-01-31', INTERVAL 1 MONTH) ne verir? || What does DATE_ADD('2026-01-31', INTERVAL 1 MONTH) give in MySQL?
+- 2026-03-03 || 2026-03-03
+* 2026-02-28 || 2026-02-28
+- NULL || NULL
+why: Olmayan gün, ayın son gününe çekilir. Abonelikte her ay bir öncekine eklersen gün 28'e kayar; başlangıç tarihinden hesapla. || A day that doesn't exist becomes the last day of the month. If a subscription adds to the previous date each month, the day slips to 28; count from the start date.
+
+q 4 Kullanıcılar farklı ülkelerde. "Bugünün siparişleri" için hangisi en sağlamdır? || Users are in different countries. What is soundest for "today's orders"?
+* UTC sakla, günün sınırlarını kullanıcıya göre hesapla || Store UTC, work out the day's limits for the user
+- Yerel saati sakla ve DATE(created_at) = CURDATE() yaz || Store local time and write DATE(created_at) = CURDATE()
+- Her ülke için ayrı bir created_at kolonu tut || Keep a separate created_at column for each country
+why: Kullanıcının günü 00:00–24:00 aralığı UTC'ye çevrilip koşula yazılır. Böylece index de kullanılır. || The user's 00:00–24:00 is turned into UTC and put in the condition, which also lets the index be used.
+
+i 2 WHERE içinde kolonu fonksiyona sokmak neden sorun olabilir? || Why can wrapping a column in a function in WHERE be a problem?
++ Kolonun index'i aramada kullanılamaz || The column's index can't be used to search
++ Koşulu aralığa çevirir: >= ve < || Turns the condition into a range: >= and <
++ Gerekirse fonksiyonel index || A functional index if needed
+
+i 3 Veriyi SQL'de mi uygulama kodunda mı biçimlendirirsin? || Do you format data in SQL or in application code?
++ Filtre ve toplama SQL'de || Filtering and totals in SQL
++ Dil, para ve tarih gösterimi uygulamada || Language, currency and date display in the app
++ Neden: tek yer, test ve taşınabilirlik || Why: one place, tests, portability
+
+i 4 Para hesaplarında yuvarlama farklarını nasıl yönetirsin? || How do you handle rounding differences in money?
++ DECIMAL kullanır, FLOAT kullanmaz || Uses DECIMAL, not FLOAT
++ Nerede ve ne zaman yuvarlanacağını tek kural yapar || Has one rule for where and when to round
++ Satır toplamı ile fatura toplamının farkını dağıtır || Spreads the gap between line totals and the invoice total
+
+@topic sql-case | CASE ile koşul | Conditions with CASE
+doc: flow-control-functions.html
+doc: case.html
+match: CASE, WHEN, THEN, ELSE, END, IF(
+
+q 1 CASE ne işe yarar? || What is CASE for?
+- Büyük ve küçük harfi değiştirir || It changes upper and lower case
+* Koşula göre farklı değer verir || It gives a different value by condition
+- Sorguyu birden çok kez çalıştırır || It runs the query several times
+why: SQL'in if/else'idir: CASE WHEN total > 100 THEN 'büyük' ELSE 'küçük' END. || It's SQL's if/else: CASE WHEN total > 100 THEN 'large' ELSE 'small' END.
+
+q 1 CASE ifadesi hangi kelimeyle biter? || Which word ends a CASE expression?
+* END || END
+- STOP || STOP
+- ELSE || ELSE
+why: ELSE isteğe bağlıdır, END zorunludur. || ELSE is optional, END is not.
+
+q 1 total 250 olan satır için sonuç nedir? || What is the result for a row whose total is 250?
+| CASE WHEN total > 100 THEN 'A'
+|      WHEN total > 200 THEN 'B'
+|      ELSE 'C' END
+- B || B
+- C || C
+* A || A
+why: İlk doğru olan WHEN kazanır, gerisine bakılmaz. Dar koşulu önce yaz. || The first WHEN that's true wins and the rest are skipped. Put the narrower condition first.
+
+q 2 Hiçbir WHEN tutmaz ve ELSE yoksa ne olur? || What happens if no WHEN matches and there's no ELSE?
+- Sorgu hata verir || The query fails
+* Sonuç NULL olur || The result is NULL
+- Son WHEN'in değeri gelir || The last WHEN's value is used
+why: UPDATE içinde ELSE'i unutmak, eşleşmeyen satırları NULL yapar. ELSE kolon_adı yaz. || Forgetting ELSE in an UPDATE sets the rows that didn't match to NULL. Write ELSE column_name.
+
+q 2 Siparişleri önce 'new', sonra 'paid', sonra diğerleri olarak sıralamak istiyorsun. Hangisi olur? || You want orders sorted 'new' first, then 'paid', then the rest. Which works?
+- ORDER BY status = 'new', 'paid' || ORDER BY status = 'new', 'paid'
+- ORDER BY status THEN 'new', 'paid' || ORDER BY status THEN 'new', 'paid'
+* ORDER BY CASE status WHEN 'new' THEN 1 WHEN 'paid' THEN 2 ELSE 3 END || ORDER BY CASE status WHEN 'new' THEN 1 WHEN 'paid' THEN 2 ELSE 3 END
+why: CASE, ORDER BY dahil değer yazılabilen her yerde kullanılır. || CASE can go anywhere a value can, ORDER BY included.
+
+q 3 Tek sorguda ödenen ve iptal edilen sipariş sayısını yan yana veren hangisi? || Which gives the paid and cancelled counts side by side in one query?
+* SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) || SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END)
+- COUNT(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) || COUNT(CASE WHEN status = 'paid' THEN 1 ELSE 0 END)
+- COUNT(status = 'paid') || COUNT(status = 'paid')
+why: Her durum için bir SUM yazarsın. COUNT, 0'ı da sayar; COUNT ile kullanacaksan ELSE'i kaldır. || You write one SUM per status. COUNT counts the 0s too; drop the ELSE if you use COUNT.
+
+q 3 CASE status WHEN NULL THEN 'yok' ELSE status END neden 'yok' vermez? || Why does CASE status WHEN NULL THEN 'none' ELSE status END never give 'none'?
+- CASE metin kolonlarında çalışmaz || CASE doesn't work on text columns
+* status = NULL karşılaştırması yapar || It compares status = NULL
+- NULL'lar sorgudan önce silinir || NULLs are removed before the query
+why: Eşitlik NULL için doğru olmaz. CASE WHEN status IS NULL THEN ... yaz. || Equality is never true for NULL. Write CASE WHEN status IS NULL THEN ...
+
+q 4 Aynı uzun CASE (müşteri seviyesi) 12 sorguda tekrar ediyor. En iyi çözüm hangisi? || The same long CASE (customer level) is repeated in 12 queries. What is the best fix?
+- Her sorguya kuralı anlatan bir yorum satırı eklemek || Adding a comment explaining the rule to each query
+- CASE'leri iç içe geçmiş IF çağrılarına çevirmek || Turning the CASEs into nested IF calls
+* Kuralı view, tablo ya da generated column'a taşımak || Moving the rule to a view, table or generated column
+why: Kural tek yerde olunca eşik değişince 12 sorguyu aramazsın. Sınırlar sık değişiyorsa tablo en rahatıdır. || With the rule in one place you don't hunt through 12 queries when a limit changes. If limits change often, a table is easiest.
+
+i 2 CASE'i nerelerde kullandığını örnekle anlat. || Give examples of where you use CASE.
++ SELECT'te etiket, ORDER BY'da özel sıra || Labels in SELECT, a custom order in ORDER BY
++ SUM içinde koşullu sayma || Conditional counting inside SUM
++ Tek UPDATE'te farklı değerler || Different values in one UPDATE
+
+i 3 Satırları kolona çevirmeyi (pivot) CASE ile nasıl yaparsın? || How do you turn rows into columns (pivot) with CASE?
++ GROUP BY ile her kolona bir SUM(CASE) || GROUP BY with one SUM(CASE) per column
++ Kolonlar önceden bilinmeli || The columns must be known beforehand
++ Bilinmiyorsa uygulamada çevirir ya da dinamik SQL || If not, pivots in the app or uses dynamic SQL
+
+i 4 İş kuralı SQL'de mi, uygulamada mı durmalı? || Should a business rule live in SQL or in the application?
++ Tek kaynak ve test edilebilirlik ölçüt || The yardsticks are one source and testability
++ Raporlar da kullanıyorsa ortak view ya da tablo || A shared view or table if reports use it too
++ Karışık karar akışı uygulamada kalır || Complex decision flows stay in the application

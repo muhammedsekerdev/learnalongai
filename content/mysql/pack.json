@@ -1,0 +1,25 @@
+{
+  "id": "mysql",
+  "version": "0.1.0",
+  "title": {
+    "tr": "MySQL",
+    "en": "MySQL"
+  },
+  "target": "MySQL 9.7 LTS, InnoDB",
+  "checked": "2026-12-30",
+  "docs": "https://dev.mysql.com/doc/refman/9.7/en/",
+  "branches": [
+    {
+      "id": "mysql-design",
+      "tr": "Şema ve indeks",
+      "en": "Schema and indexes",
+      "needs": []
+    },
+    {
+      "id": "mysql-performance",
+      "tr": "Sorgu performansı ve kilitler",
+      "en": "Query performance and locks",
+      "needs": ["mysql-design"]
+    }
+  ]
+}
