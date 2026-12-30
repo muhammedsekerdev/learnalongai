@@ -1,0 +1,758 @@
+@topic laravel-routing | Route'lar | Routes
+doc: https://laravel.com/docs/13.x/routing
+match: Route::, ->name(, route(, prefix(, Route::resource, Route::apiResource, whereNumber, routes/web.php, routes/api.php
+
+q 1 Bu satır ne yapar? || What does this line do?
+| Route::get('/orders', [OrderController::class, 'index']);
+- OrderController'ı siler || It deletes OrderController
+* GET /orders isteğini index metoduna yollar || It sends GET /orders to the index method
+- Veritabanında orders adında tablo oluşturur || It makes a table called orders in the database
+why: Route, adresi ve HTTP metodunu çalışacak koda bağlar. || A route ties an address and an HTTP method to the code that runs.
+
+q 1 {id} bu adreste ne anlama gelir? || What does {id} mean in this address?
+| Route::get('/orders/{id}', fn (string $id) => $id);
+* Adresin değişen parçasıdır || It's the part of the address that changes
+- Adresin yazımı yanlıştır || The address is written wrong
+- Yalnızca giriş yapanlar açar || Only signed-in users can open it
+why: /orders/42 isteğinde $id "42" olur. || For /orders/42, $id is "42".
+
+q 1 Route'a ad vermenin faydası nedir? || What do you gain by naming a route?
+| Route::get('/siparisler', …)->name('orders.index');
+- Sayfa önbelleğe alınır, hızlı açılır || The page is cached and opens faster
+- Adres gizlenir || The address is hidden
+* Adres değişse de linkler bozulmaz || Links survive a change of address
+why: Linkler route('orders.index') ile üretilir; adresi tek yerde değiştirmek yeter. || Links are made with route('orders.index'), so changing the address in one place is enough.
+
+q 2 Veritabanında 42 numaralı sipariş yok. GET /orders/42 ne döndürür? || There's no order 42 in the database. What does GET /orders/42 give?
+| Route::get('/orders/{order}', fn (Order $order) => $order);
+- Boş bir Order || An empty Order
+* 404 || 404
+- 500 || 500
+why: Route model binding kaydı kendisi arar, bulamazsa 404 döner. Parametre adı ile değişken adı aynı olmalıdır. || Route model binding looks the record up and gives a 404 when there's none. The parameter and the variable need the same name.
+
+q 2 Bu iki route bu sırayla yazılmış. /orders/new isteği hangisine gider? || These two routes are in this order. Which one gets /orders/new?
+| Route::get('/orders/{id}', $show);
+| Route::get('/orders/new', $create);
+- İkincisine, çünkü birebir uyuyor || The second, as it's an exact match
+- İkisine de sırayla || Both, in turn
+* İlkine, id "new" olur || The first, with "new" as the id
+why: İlk eşleşen route kazanır. Sabit adresleri üste yaz ya da {id}'yi whereNumber ile sınırla. || The first match wins. Put fixed addresses first, or limit {id} with whereNumber.
+
+q 3 /users/{user}/orders/{order} adresinde başka kullanıcının siparişinin açılmasını ne engeller? || On /users/{user}/orders/{order}, what stops another user's order from opening?
+- Route'a ad vermek || Naming the route
+* scopeBindings() kullanmak || Using scopeBindings()
+- {order} yerine {id} yazmak || Writing {id} in place of {order}
+why: scopeBindings siparişi yalnızca o kullanıcının ilişkisinde arar. Giriş yapanın o kullanıcı olup olmadığını yine policy denetler. || scopeBindings only looks in that user's own orders. Whether the signed-in person is that user is still up to a policy.
+
+q 3 Canlıda yeni eklenen route 404 veriyor, kodda ise var. En olası neden hangisi? || In production a new route gives a 404, though it's in the code. What is most likely?
+* Eski route cache kullanılıyor || An old route cache is in use
+- Tarayıcı JavaScript'i kapalı || The browser has JavaScript off
+- Tabloda kayıt yok || The table has no rows
+why: route:cache çalıştırıldıysa route dosyaları okunmaz. Her deploy'da php artisan optimize ya da route:cache yenilenmelidir. || Once route:cache has run, the route files aren't read. Each deploy should renew it with php artisan optimize or route:cache.
+
+q 4 Mobil uygulama kullanan bir API'de cevabın yapısını kırıcı şekilde değiştireceksin. Hangisi güvenlidir? || You must make a breaking change to an API used by a mobile app. What is safe?
+- Eski route'u hemen yeni yapıya geçirmek || Moving the old route to the new shape at once
+- Cevaba iki yapıyı karışık koymak || Mixing both shapes in the response
+* /v2 açıp eskisini kullanım bitene kadar tutmak || Adding /v2 and keeping the old until nobody uses it
+why: Telefondaki eski sürümler hemen güncellenmez. Eski sürümün kullanımını ölç ve kapatma tarihini duyur. || Old versions on phones don't update at once. Measure who still uses the old one and announce when it closes.
+
+i 2 Route model binding nedir, ne kolaylık sağlar? || What is route model binding, and what does it make easier?
++ Adresteki kimlikten modeli kendiliğinden getirir || Fetches the model from the id in the address
++ Kayıt yoksa 404 || A 404 when there's no record
++ {post:slug} ile başka kolon kullanılabilir || Another column can be used with {post:slug}
+
+i 3 Büyüyen route dosyalarını nasıl düzenlersin? || How do you keep growing route files in order?
++ prefix, name ve middleware gruplarıyla || Groups with prefix, name and middleware
++ Dosyaları bölüp bootstrap/app.php'de kaydeder || Splits files and registers them in bootstrap/app.php
++ resource / apiResource kullanır || Uses resource / apiResource
+
+i 4 Bir API'nin adres yapısını ve sürümlenmesini nasıl tasarlarsın? || How do you design an API's addresses and versioning?
++ Kaynak odaklı adresler, en çok iki seviye iç içelik || Resource-based addresses, nested two levels at most
++ Kırıcı olmayan değişikliği sürümsüz yapar || Makes non-breaking changes without a new version
++ Kullanım ölçümü ve kapatma takvimi || Usage figures and a date for closing the old one
+
+@topic laravel-controllers | Controller'lar ve istek | Controllers and requests
+doc: https://laravel.com/docs/13.x/controllers
+doc: https://laravel.com/docs/13.x/requests
+match: Controller, Request $request, $request->input, response()->json, redirect()->, return view(, --resource, __invoke
+
+q 1 Controller'ın görevi nedir? || What is a controller's job?
+- Tabloları oluşturmak || Making the tables
+- Sayfanın stilini vermek || Styling the page
+* İsteği karşılayıp cevap üretmek || Taking a request and producing a response
+why: Route isteği controller metoduna yollar, metot bir görünüm, JSON ya da yönlendirme döndürür. || The route sends the request to a controller method, which gives back a view, JSON or a redirect.
+
+q 1 Formdan gelen "email" alanı nasıl okunur? || How do you read the "email" field from a form?
+* $request->input('email') || $request->input('email')
+- $form->field('email') || $form->field('email')
+- Email::get() || Email::get()
+why: Metodun parametresine Request $request yazınca Laravel o anki isteği verir. || Put Request $request in the method's parameters and Laravel hands you the current request.
+
+q 1 Bu metot tarayıcıya ne döndürür? || What does this method give the browser?
+| public function show(): array { return ['id' => 1]; }
+- Boş sayfa || An empty page
+* JSON || JSON
+- Hata || An error
+why: Laravel dönen diziyi JSON cevabına çevirir. Eloquent model ve koleksiyonları da öyle. || Laravel turns a returned array into a JSON response. Eloquent models and collections too.
+
+q 2 Kayıt formu gönderildikten sonra neden view yerine redirect döndürülür? || After a form is saved, why return a redirect and not a view?
+- Görünümler POST isteğinde çalışmaz || Views don't work on a POST request
+- Yönlendirme daha hızlıdır || A redirect is faster
+* Sayfa yenilenince form yeniden gönderilmez || Refreshing the page doesn't send the form again
+why: Buna Post/Redirect/Get denir. Yoksa F5 aynı siparişi ikinci kez oluşturabilir. || This is Post/Redirect/Get. Otherwise F5 may create the same order twice.
+
+q 2 Tek işi olan bir controller'da hangi metot yazılır? || Which method do you write in a controller with a single action?
+- index || index
+* __invoke || __invoke
+- handle || handle
+why: Route'a doğrudan sınıf verilir: Route::post('/checkout', CheckoutController::class). || The route is given the class itself: Route::post('/checkout', CheckoutController::class).
+
+q 3 $request->all() ile $request->validated() arasındaki fark neden önemlidir? || Why does the difference between $request->all() and $request->validated() matter?
+* all() beklemediğin alanları da getirir || all() also brings fields you didn't expect
+- all() yalnızca metin alanlarını getirir || all() only brings text fields
+- validated() veritabanından okur || validated() reads from the database
+why: Kullanıcı isteğe is_admin=1 ekleyebilir. validated yalnızca kuralı yazılmış alanları döndürür. || A user can add is_admin=1 to the request. validated only gives back fields that have rules.
+
+q 3 "?active=0" isteğinde hangisi doğru sonucu verir? || For "?active=0", which gives the right answer?
+- (bool) $request->has('active') || (bool) $request->has('active')
+* $request->boolean('active') || $request->boolean('active')
+- $request->filled('active') || $request->filled('active')
+why: has ve filled alanın gelip gelmediğine bakar ve true der. boolean 1, "1", true, "true", "on" ve "yes" için true, kalanı için false verir. || has and filled only look at whether the field came, and say true. boolean gives true for 1, "1", true, "true", "on" and "yes", else false.
+
+q 4 Bu controller metodu 300 satır: doğrulama, stok, ödeme, e-posta. İlk adım ne olmalı? || This controller method has 300 lines: validation, stock, payment, e-mail. What should come first?
+- Metodu private metotlara bölmek || Splitting it into private methods
+- Her şeyi modele taşımak || Moving everything to the model
+* Davranışı testle sabitlemek || Pinning its behaviour with tests
+why: Testler olmadan taşımak hatayı gizler. Sonra doğrulama form request'e, iş akışı bir action'a, e-posta kuyruğa alınır. || Moving code without tests hides breakage. Then validation goes to a form request, the flow to an action, and e-mail to a queue.
+
+i 2 Bir isteğin route'tan cevaba kadar Laravel'deki yolunu kısaca anlat. || Briefly follow a request in Laravel from the route to the response.
++ Route eşleşir, middleware'lerden geçer || The route matches, middleware run
++ Controller doğrular ve işi yaptırır || The controller validates and gets the work done
++ View, JSON ya da redirect döner || A view, JSON or a redirect comes back
+
+i 3 Controller'ları ince tutmak için neleri dışarı çıkarırsın? || What do you move out to keep controllers thin?
++ Doğrulama ve yetki: form request, policy || Validation and permission: form requests, policies
++ İş akışı: action ya da servis || The work itself: an action or service
++ Çıktı biçimi: API Resource || The output's shape: API Resources
+
+i 4 Aynı iş hem web, hem API, hem de komut satırından yapılacak. Nasıl tasarlarsın? || The same work must be possible from the web, an API and the command line. How do you design it?
++ İş, Request bilmeyen tek bir sınıftadır || The work sits in one class that knows nothing of Request
++ Girdi düz veri ya da DTO olarak verilir || Input goes in as plain data or a DTO
++ Her giriş noktası yalnızca çeviri yapar || Each entry point only translates
+
+@topic laravel-middleware | Middleware | Middleware
+doc: https://laravel.com/docs/13.x/middleware
+match: middleware, $next($request), withMiddleware, Closure $next, appendToGroup, #[Middleware, alias(
+
+q 1 Middleware ne zaman çalışır? || When does a middleware run?
+- Yalnızca controller bir hata fırlatınca || Only when the controller throws an error
+* İstek controller'a varmadan ve cevap dönerken || Before the controller, and as the response goes back
+- Yalnızca uygulama başlarken || Only when the app starts
+why: Giriş kontrolü gibi birçok route'ta gereken işler için uygundur. || It fits work that many routes need, such as checking sign-in.
+
+q 1 Bu satırda auth ne sağlar? || What does auth do in this line?
+| Route::get('/account', $show)->middleware('auth');
+* Yalnızca giriş yapanlar sayfayı görür || Only signed-in users see the page
+- Yalnızca yöneticiler sayfayı görür || Only admins see the page
+- Sayfa şifrelenir || The page is encrypted
+why: Giriş yapmamış kullanıcı giriş sayfasına yönlendirilir, JSON isteğinde 401 alır. || Someone who isn't signed in is sent to the login page, or gets a 401 on a JSON request.
+
+q 1 Middleware'de $next($request) ne yapar? || What does $next($request) do in a middleware?
+- İsteği durdurur || It stops the request
+- İsteği baştan başlatır || It starts the request over
+* İsteği sıradaki adıma geçirir || It passes the request to the next step
+why: Çağrılmazsa controller hiç çalışmaz. || If it isn't called, the controller never runs.
+
+q 2 Bu middleware neyi yanlış yapıyor? || What does this middleware do wrong?
+| public function handle(Request $request, Closure $next) {
+|     $next($request);
+| }
+- Request'i değiştiriyor || It changes the request
+* Cevabı döndürmüyor || It doesn't return the response
+- $next'i çok erken çağırıyor || It calls $next too early
+why: return $next($request); yazılmazsa cevap kaybolur ve kullanıcı boş bir sayfa görür. || Without return $next($request); the response is lost and the user sees an empty page.
+
+q 2 Laravel 11'den beri middleware'ler nerede kaydedilir? || Since Laravel 11, where are middleware registered?
+- app/Http/Kernel.php || app/Http/Kernel.php
+- config/middleware.php || config/middleware.php
+* bootstrap/app.php || bootstrap/app.php
+why: withMiddleware içinde eklenir. Kernel.php yeni projelerde yoktur, eski projelerde görebilirsin. || They're added in withMiddleware. New projects have no Kernel.php; you may see it in older ones.
+
+q 3 Cevaba güvenlik başlığı ekleyen kod nereye yazılır? || Where does code that adds a security header to the response go?
+* $next'ten sonra, dönen cevaba || After $next, on the response it gives
+- $next'ten önce, isteğe || Before $next, on the request
+- Constructor'a || In the constructor
+why: $response = $next($request); satırından sonra cevap hazırdır, başlık eklenip döndürülür. || After $response = $next($request); the response is ready: add the header and return it.
+
+q 3 Kiracıyı (tenant) bulan middleware, kullanıcıya ihtiyaç duyuyor ama null alıyor. Neden? || A middleware that finds the tenant needs the user but gets null. Why?
+- Middleware kullanıcıya ulaşamaz || A middleware can't reach the user
+* auth'tan önce çalışıyor || It runs before auth
+- Kullanıcı her istekte silinir || The user is removed on each request
+why: Sıra önemlidir. auth'tan sonra yazılır ya da middleware önceliği ayarlanır. || Order matters. Put it after auth, or set the middleware priority.
+
+q 4 Kullanım kaydını veritabanına yazan middleware her isteği 80 ms yavaşlatıyor. En iyi seçenek hangisi? || A middleware that writes usage records to the database slows each request by 80 ms. What is the best option?
+- Kaydı $next'ten önceye almak || Moving the write before $next
+- Yalnızca GET isteklerinde yazmak || Writing only on GET requests
+* Cevaptan sonraya ya da kuyruğa bırakmak || Leaving it until after the response, or to a queue
+why: terminate() ya da defer() FastCGI'de cevap gittikten sonra çalışır. Kayıp kabul edilemezse kuyruk daha güvenlidir. || terminate() or defer() run after the response has gone, under FastCGI. If losing records isn't acceptable, a queue is safer.
+
+i 2 Middleware nedir? İki örnek ver. || What is middleware? Give two examples.
++ İstek ile controller arasındaki katman || A layer between the request and the controller
++ Giriş kontrolü, CORS, dil seçimi, loglama gibi örnekler || Examples such as sign-in, CORS, language, logging
++ İsteği durdurabilir || It can stop a request
+
+i 3 Bir kural için middleware, form request ve policy arasında nasıl seçim yaparsın? || How do you choose between middleware, a form request and a policy for a rule?
++ Middleware: birçok route'u ilgilendiren genel kural || Middleware: a general rule for many routes
++ Form request: gelen verinin biçimi || Form request: the shape of the input
++ Policy: bu kullanıcı bu kaydı değiştirebilir mi || Policy: may this user change this record
+
+i 4 Middleware sırasının güvenliğe etkisini örnekle anlat. || Explain with an example how middleware order affects security.
++ Hız sınırı girişten önce mi sonra mı, neye göre || Rate limiting before or after sign-in, and keyed by what
++ Kiracı seçimi yetkiden önce olmalı || The tenant must be known before permissions
++ Yanlış sıra önbellekten başkasının cevabını verebilir || A wrong order may serve someone else's cached response
+
+@topic laravel-validation | Doğrulama | Validation
+doc: https://laravel.com/docs/13.x/validation
+match: validate(, FormRequest, rules(), authorize(), 'required', Rule::, @error, validated(), nullable, unique:
+
+q 1 Bu kural neyi ister? || What does this rule ask for?
+| $request->validate(['email' => ['required', 'email']]);
+- E-postanın users tablosunda kayıtlı olmasını || That the e-mail is in the users table
+* E-postanın dolu ve geçerli biçimde olmasını || That the e-mail is there and well-formed
+- E-postanın doğrulanmış olmasını || That the e-mail has been confirmed
+why: Kurallar sırayla denenir. Kayıtlı olup olmadığına exists ya da unique bakar. || Rules are tried in turn. Whether it's registered is for exists or unique.
+
+q 1 Normal bir formda doğrulama başarısız olunca ne olur? || What happens when validation fails on an ordinary form?
+* Kullanıcı hatalarla forma geri döner || The user goes back to the form, with the errors
+- Kayıt yapılır, hata loga yazılır || The record is saved and the error is logged
+- Uygulama kapanır || The application stops
+why: Laravel önceki sayfaya yönlendirir. Hatalar @error ile, eski değerler old() ile gösterilir. || Laravel redirects to the page before. Errors are shown with @error, and old values with old().
+
+q 1 Doğrulama yalnızca tarayıcıda JavaScript ile yapılırsa ne olur? || What if validation is only done in the browser with JavaScript?
+- Yeterlidir || That's enough
+- Laravel aynısını kendisi yapar || Laravel does the same by itself
+* İstek doğrudan gönderilip atlanabilir || It can be skipped by sending a request directly
+why: Tarayıcıdaki kontrol kolaylık içindir. Güvenlik için sunucuda da doğrulanmalıdır. || The browser's check is a convenience. For safety the server must validate too.
+
+q 2 JSON isteyen bir istekte doğrulama başarısız olursa Laravel hangi kodu döndürür? || A request that wants JSON fails validation. Which code does Laravel give?
+- 400 || 400
+- 500 || 500
+* 422 || 422
+why: Cevapta message ve alan alan errors bulunur. İstek Accept: application/json göndermelidir. || The response has a message and errors by field. The request must send Accept: application/json.
+
+q 2 Kullanıcı kendi profilini kaydederken "e-posta zaten kayıtlı" hatası alıyor. Doğru kural hangisi? || A user saving their own profile gets "the e-mail is taken". Which rule is right?
+- 'unique:users' || 'unique:users'
+* Rule::unique('users')->ignore($user) || Rule::unique('users')->ignore($user)
+- Rule::exists('users')->ignore($user) || Rule::exists('users')->ignore($user)
+why: ignore, kullanıcının kendi kaydını aramanın dışında bırakır. || ignore leaves the user's own record out of the search.
+
+q 3 'note' boş gönderilince "note metin olmalı" hatası geliyor. Kurala ne eklenmeli? || Leaving 'note' empty gives "note must be a string". What should the rule get?
+| 'note' => ['string', 'max:200']
+* nullable || nullable
+- sometimes || sometimes
+- filled || filled
+why: Laravel boş metinleri null'a çevirir (ConvertEmptyStringsToNull). nullable null'ı kabul eder; sometimes ise alan hiç gelmediğinde atlar. || Laravel turns empty text into null (ConvertEmptyStringsToNull). nullable accepts null; sometimes skips a field that didn't come at all.
+
+q 3 Siparişteki her ürünün adedi kontrol edilecek. Kural hangisi? || Each item's quantity in an order must be checked. Which rule?
+| { "items": [ { "id": 1, "qty": 2 }, { "id": 5, "qty": 1 } ] }
+- 'items' => ['qty' => 'integer|min:1'] || 'items' => ['qty' => 'integer|min:1']
+- 'items[].qty' => ['required', 'integer', 'min:1'] || 'items[].qty' => ['required', 'integer', 'min:1']
+* 'items.*.qty' => ['required', 'integer', 'min:1'] || 'items.*.qty' => ['required', 'integer', 'min:1']
+why: Yıldız dizinin her elemanını gösterir. items için de array ve max kuralı koy ki çok büyük liste gelmesin. || The star stands for each item. Give items array and max rules too, so nobody sends a huge list.
+
+q 4 unique kuralı var ama iki aynı kullanıcı kaydoldu. Neden ve çözüm ne? || There's a unique rule, yet two identical users signed up. Why, and what fixes it?
+- unique büyük harfi atlıyor; kuralı iki kez yaz || unique skips capitals; write the rule twice
+* İki istek aynı anda sorguladı; veritabanına unique index koy || Two requests asked at once; add a unique index in the database
+- Oturum süresi dolmuş; oturumu uzat || The session ran out; make it longer
+why: Doğrulama ile kayıt arasında zaman vardır. Kesin garantiyi veritabanı verir; oluşan hatayı da yakalayıp kullanıcıya anlat. || There's time between checking and saving. Only the database can guarantee it; catch its error and tell the user.
+
+i 2 Form request nedir, controller içinde validate'e göre ne sağlar? || What is a form request, and what does it give over validate in the controller?
++ Kurallar ayrı ve yeniden kullanılabilir || Rules are separate and reusable
++ authorize() ile yetki kontrolü || Permission checks with authorize()
++ Controller sade kalır || The controller stays simple
+
+i 3 Koşullu doğrulamayı nasıl yaparsın: fatura isteniyorsa vergi no zorunlu? || How do you validate conditionally: a tax number is required only when an invoice is wanted?
++ required_if ya da Rule::requiredIf || required_if or Rule::requiredIf
++ Biçim kuralları alan gelince de çalışır || Format rules still run when the field comes
++ Karmaşıksa after() ya da özel kural sınıfı || after() or a rule class when it's complex
+
+i 4 Hangi kurallar doğrulamada, hangileri iş katmanında, hangileri veritabanında olmalı? || Which rules belong in validation, which in the business layer, and which in the database?
++ Biçim ve zorunluluk doğrulamada || Format and presence in validation
++ Duruma bağlı kurallar (stok, limit) iş katmanında, kilitle || Rules about state (stock, limits) in the business layer, with locks
++ Bozulmaması gerekenler kısıt olarak veritabanında || What must never break as constraints in the database
+
+@topic laravel-blade | Blade | Blade
+doc: https://laravel.com/docs/13.x/blade
+match: .blade.php, @foreach, @if, {{, {!!, @csrf, <x-, @props, $slot, @extends, @vite
+
+q 1 {{ $name }} ne yapar? || What does {{ $name }} do?
+- Değeri veritabanına kaydeder || It saves the value to the database
+* Değeri güvenli hale getirip yazar || It prints the value, made safe
+- Değeri olduğu gibi HTML olarak yazar || It prints the value as raw HTML
+why: < ve > gibi karakterler kaçırılır, böylece kullanıcının yazdığı script çalışmaz. || Characters such as < and > are escaped, so a script typed by a user doesn't run.
+
+q 1 Blade dosyaları nerede durur? || Where do Blade files live?
+* resources/views || resources/views
+- app/Http || app/Http
+- public || public
+why: view('orders.index'), resources/views/orders/index.blade.php dosyasını açar. || view('orders.index') opens resources/views/orders/index.blade.php.
+
+q 1 Liste boşsa mesaj da göstermek için hangisi uygundur? || Which fits showing a message when the list is empty?
+- @while … @endwhile || @while … @endwhile
+- @foreach … @default … @endforeach || @foreach … @default … @endforeach
+* @forelse … @empty … @endforelse || @forelse … @empty … @endforelse
+why: @empty bölümü yalnızca eleman yokken gösterilir. || The @empty part shows only when there are no items.
+
+q 2 {!! $comment !!} neden tehlikelidir? || Why is {!! $comment !!} dangerous?
+- Sayfayı yavaşlatır || It slows the page down
+- Yorum boş olduğunda sayfa hata verir || The page fails when the comment is empty
+* Kullanıcının yazdığı script çalışabilir || A script typed by a user may run
+why: Kaçırma yapılmaz (XSS). Yalnızca kendi ürettiğin ya da temizlenmiş HTML için kullan. || Nothing is escaped (XSS). Use it only for HTML you made or cleaned.
+
+q 2 Bu component nasıl kullanılır? || How is this component used?
+| {{-- resources/views/components/alert.blade.php --}}
+| @props(['type' => 'info'])
+| <div class="alert alert-{{ $type }}">{{ $slot }}</div>
+- @alert('error', 'Stok yok') || @alert('error', 'Stok yok')
+* <x-alert type="error">Stok yok</x-alert> || <x-alert type="error">Stok yok</x-alert>
+- <alert:error>Stok yok</alert:error> || <alert:error>Stok yok</alert:error>
+why: Etiketin içi $slot'a, özellikler @props'a gelir. type verilmezse "info" olur. || What's inside the tag goes to $slot, attributes to @props. Without type it's "info".
+
+q 3 PHP verisini sayfadaki JavaScript'e vermenin güvenli yolu hangisi? || What is the safe way to hand PHP data to JavaScript on the page?
+* const o = {{ Js::from($order) }}; || const o = {{ Js::from($order) }};
+- const o = {!! $order !!}; || const o = {!! $order !!};
+- const o = "{{ $order }}"; || const o = "{{ $order }}";
+why: Js::from JSON'u script içinde güvenli olacak şekilde kaçırır. Modeli değil, yalnızca gereken alanları ver. || Js::from escapes the JSON so it's safe inside a script. Pass only the fields needed, not the whole model.
+
+q 3 Blade'de $order->customer->name yazınca 100 satırlık listede ne olabilir? || In Blade, what may $order->customer->name do in a list of 100 rows?
+- Blade ilişkileri okuyamadığı için hata çıkar || It fails, as Blade can't read relationships
+* Her satır için ayrı sorgu çalışabilir || A query may run for each row
+- Yalnızca ilk satır dolar || Only the first row is filled
+why: Müşteri önceden yüklenmediyse her satır sorgu atar (N+1). Controller'da with('customer') kullan. || If customers weren't loaded first, each row runs a query (N+1). Use with('customer') in the controller.
+
+q 4 Ortak menü verisi 30 view'da gerekiyor. En iyi yöntem hangisi? || 30 views need the same menu data. What is the best way?
+- Sorguyu Blade içinde @php ile yazmak || Writing the query in Blade with @php
+- Her controller'da aynı sorguyu tekrarlamak || Repeating the query in each controller
+* Veriyi kendisi alan bir class component || A class component that gets its own data
+why: Veri ve görünüm bir arada olur, constructor'a bağımlılık verilir ve sonuç cache'lenebilir. View composer da uygundur. || Data and view stay together, the constructor takes dependencies and the result can be cached. A view composer works too.
+
+i 2 Blade'de {{ }} ile {!! !!} farkını ve XSS ile ilişkisini anlat. || Explain {{ }} and {!! !!} in Blade, and how they relate to XSS.
++ {{ }} HTML'i kaçırır, {!! !!} kaçırmaz || {{ }} escapes HTML, {!! !!} doesn't
++ Kullanıcı verisi script olarak çalışabilir || User data may run as a script
++ Zengin metin gerekiyorsa önce temizler || Cleans rich text first when it's needed
+
+i 3 @extends/@section ile component'leri karşılaştır. || Compare @extends/@section with components.
++ Component'lerin girdisi açıktır: props ve slot || Components have clear inputs: props and slots
++ Yeniden kullanım ve test daha kolay || Easier to reuse and test
++ Eski projede ikisi bir arada olabilir || Both may live together in an older project
+
+i 4 Blade, Livewire ve Inertia (Vue/React) arasında nasıl karar verirsin? || How do you decide between Blade, Livewire and Inertia (Vue/React)?
++ Etkileşimin yoğunluğu ve ekibin bilgisi || How interactive it is, and what the team knows
++ Livewire her etkileşimde sunucuya gider || Livewire goes to the server on interaction
++ SEO, ilk yükleme ve bakım maliyeti || SEO, first load and cost of upkeep
+
+@topic laravel-container | Service container | Service container
+doc: https://laravel.com/docs/13.x/container
+match: bind(, singleton(, scoped(, app(, resolve(, $this->app, #[Singleton], #[Bind, makeWith, ->needs(
+
+q 1 Service container ne yapar? || What does the service container do?
+* Sınıfları bağımlılıklarıyla oluşturur || It makes classes along with what they need
+- Uygulamayı Docker'da çalıştırır || It runs the app in Docker
+- Dosyaları sıkıştırıp saklar || It keeps files compressed
+why: Constructor'daki tiplere bakar, gerekenleri oluşturup verir. || It looks at the types in the constructor, makes what's needed and passes it in.
+
+q 1 Controller'ın constructor'ına OrderService yazdın. Onu kim oluşturur? || You put OrderService in a controller's constructor. Who makes it?
+- Tarayıcı || The browser
+- Sen, new ile || You, with new
+* Laravel || Laravel
+why: Buna bağımlılık enjeksiyonu denir. Somut sınıflar için kayıt gerekmez. || That's dependency injection. Concrete classes need no registration.
+
+q 1 Bağımlılığı new ile oluşturmak yerine constructor'dan almanın faydası nedir? || What do you gain by taking a dependency in the constructor, not making it with new?
+- Kod daha az bellek kullanır || The code uses less memory
+* Testte yerine sahtesi konabilir || A fake can take its place in a test
+- Sınıf daha hızlı yüklenir || The class loads faster
+why: Ayrıca sınıfın neye ihtiyacı olduğu bir bakışta görülür. || It also shows at a glance what the class needs.
+
+q 2 Constructor'da interface var ve kayıt yapılmamış. Ne olur? || The constructor asks for an interface that isn't registered. What happens?
+- Laravel uygun sınıfı arayıp bulur || Laravel searches for a class that fits
+- null verilir || null is passed
+* BindingResolutionException alınır || You get a BindingResolutionException
+why: Interface'ten nesne oluşturulamaz. bind ile ya da interface üzerindeki #[Bind] ile hangi sınıfın verileceği söylenir. || An interface can't be made into an object. bind, or #[Bind] on the interface, says which class to give.
+
+q 2 bind ile singleton arasındaki fark nedir? || What is the difference between bind and singleton?
+- bind yalnızca interface'ler, singleton sınıflar içindir || bind is only for interfaces, singleton for classes
+* bind her seferinde yeni, singleton hep aynı nesneyi verir || bind gives a new object each time, singleton the same one
+- singleton yalnızca testte çalışır || singleton only works in tests
+why: Singleton, o uygulama örneği yaşadıkça bir kez oluşturulur. || A singleton is made once for the life of that application instance.
+
+q 3 Octane'de singleton yerine scoped ne zaman gerekir? || Under Octane, when do you need scoped and not singleton?
+* Nesne o isteğe ait bilgi tutuyorsa || When the object holds that request's data
+- Nesne çok küçükse || When the object is very small
+- Nesne interface uyguluyorsa || When the object has an interface
+why: Octane'de uygulama istekler arasında yaşar. scoped nesneler her istek ya da job başında temizlenir. || Under Octane the app lives between requests. scoped objects are cleared at the start of each request or job.
+
+q 3 İki sınıf aynı Filesystem interface'ini istiyor ama farklı disk kullanmalı. Hangisi çözer? || Two classes ask for the same Filesystem interface but need different disks. What solves it?
+- Aynı interface için iki kez bind || Two binds for the same interface
+- Interface'i kopyalamak || Copying the interface
+* when(...)->needs(...)->give(...) || when(...)->needs(...)->give(...)
+why: Bağlama göre binding: hangi sınıf isterse ona göre verilir. Parametrede #[Storage('s3')] gibi attribute'lar da kullanılabilir. || Contextual binding: what's given depends on who asks. Attributes such as #[Storage('s3')] on the parameter work too.
+
+q 4 İş sınıflarının içinde sık sık app(PaymentGateway::class) çağrılıyor. Asıl sorun nedir? || Business classes often call app(PaymentGateway::class) inside. What is the real problem?
+- app() yalnızca controller'da çalışır || app() only works in controllers
+* Bağımlılıklar gizlenir || Dependencies are hidden
+- Her çağrı veritabanına gider || Each call goes to the database
+why: Buna service locator denir: sınıfın neye ihtiyacı olduğu imzadan anlaşılmaz ve container olmadan test edilemez. || This is a service locator: the signature doesn't say what the class needs, and it can't be tested without the container.
+
+i 2 Bağımlılık enjeksiyonunu bir örnekle anlat. || Explain dependency injection with an example.
++ Sınıf ihtiyacını dışarıdan alır || The class is given what it needs
++ Constructor'da tip yazılır, container verir || The type goes in the constructor, the container supplies it
++ Test ve değiştirme kolaylığı || Easier tests and swapping
+
+i 3 bind, singleton ve scoped arasında nasıl seçim yaparsın? || How do you choose between bind, singleton and scoped?
++ Durumsuz ve kurması pahalı: singleton || Stateless and costly to make: singleton
++ İsteğe ait durum: scoped || State of one request: scoped
++ Octane ve kuyruk worker'larında singleton'ın yaşadığını bilir || Knows singletons live on in Octane and queue workers
+
+i 4 Container'ı fazla kullanmanın belirtileri nelerdir, nasıl sadeleştirirsin? || What are the signs of overusing the container, and how do you simplify?
++ Tek uygulamalı interface'ler, her yerde app() || Interfaces with one implementation, app() everywhere
++ Somut sınıfları kayıt olmadan kullanır || Uses concrete classes with no registration
++ Kayıtları ilgili provider'larda toplar || Gathers registrations in the provider they belong to
+
+@topic laravel-providers | Service provider'lar | Service providers
+doc: https://laravel.com/docs/13.x/providers
+match: ServiceProvider, public function register(, public function boot(, AppServiceProvider, DeferrableProvider, bootstrap/providers.php
+
+q 1 Service provider ne için kullanılır? || What is a service provider for?
+- Kullanıcıya e-posta ve bildirim göndermek için || Sending e-mail and notifications to users
+- Hosting satın almak için || Buying hosting
+* Uygulama açılırken ayar ve kayıt yapmak için || Settings and registrations as the app starts
+why: Laravel'in kendi parçaları da (veritabanı, kuyruk, route) provider'larla açılır. || Laravel's own parts (database, queue, routes) start through providers too.
+
+q 1 Yeni projede hazır gelen provider hangisidir? || Which provider comes with a new project?
+* AppServiceProvider || AppServiceProvider
+- MainProvider || MainProvider
+- UserProvider || UserProvider
+why: app/Providers/AppServiceProvider.php içindedir. Küçük projeler için çoğu zaman yeter. || It's in app/Providers/AppServiceProvider.php, and is often enough for a small project.
+
+q 1 Provider'da hangi iki metot vardır? || Which two methods does a provider have?
+- start ve stop || start and stop
+* register ve boot || register and boot
+- up ve down || up and down
+why: register container kayıtları, boot ise kayıtlar bitince yapılacak işler içindir. || register is for container bindings; boot is for what's done once they're all in.
+
+q 2 register içinde başka bir servisi kullanmak neden risklidir? || Why is it risky to use another service inside register?
+- register yalnızca canlıda çalışır || register only runs in production
+- register içinde container yoktur || There's no container in register
+* O servis henüz kaydedilmemiş olabilir || That service may not be registered yet
+why: Önce bütün provider'ların register'ı, sonra hepsinin boot'u çalışır. Servis kullanan kod boot'a yazılır. || First every provider's register runs, then every boot. Code that uses services goes in boot.
+
+q 2 Yazdığın yeni provider hangi dosyada listelenir? || In which file is a new provider listed?
+- .env || .env
+* bootstrap/providers.php || bootstrap/providers.php
+- routes/console.php || routes/console.php
+why: php artisan make:provider bunu kendisi ekler. Eski projelerde liste config/app.php içindedir. || php artisan make:provider adds it for you. In older projects the list is in config/app.php.
+
+q 3 Bu provider'ın boot metodu neden sorunludur? || Why is this provider's boot a problem?
+| public function boot(): void {
+|     View::share('settings', Setting::all());
+| }
+* Her istekte ve her komutta sorgu çalışır || A query runs on each request and each command
+- View::share boot'ta çalışmaz || View::share doesn't work in boot
+- Setting::all() yalnızca bir kayıt getirir || Setting::all() only gets one record
+why: Tablo henüz yokken migrate komutu bile patlar. View composer ya da cache ile, yalnızca gerekince yükle. || Even the migrate command fails while the table doesn't exist. Load it only when needed, with a view composer or a cache.
+
+q 3 DeferrableProvider ne kazandırır? || What does DeferrableProvider gain?
+- Provider kuyrukta çalışır || The provider runs on a queue
+- Provider yalnızca bir kez yazılır || The provider is only written once
+* Provider ancak servisi istenince yüklenir || The provider loads only when its service is asked for
+why: Yalnızca container kaydı yapan provider'lar içindir; provides() verdiği servisleri sayar. || It's for providers that only register bindings; provides() lists the services they give.
+
+q 4 Canlıda açılış süresi 200 ms. Provider'lar açısından ilk bakılacak yer neresi? || Boot takes 200 ms in production. As for providers, where do you look first?
+- Provider dosyalarının satır sayısı || How many lines the provider files have
+* boot içindeki sorgu ve dış istekler || Queries and outside calls in boot
+- Provider'ların alfabetik sırası || The alphabetical order of the providers
+why: boot her istekte çalışır. Ayrıca config, route ve event cache'lerinin açık olduğuna bak. || boot runs on each request. Also check that the config, route and event caches are on.
+
+i 2 register ile boot arasındaki farkı anlat. || Explain the difference between register and boot.
++ register: yalnızca container kayıtları || register: only container bindings
++ boot: bütün kayıtlar bittikten sonra || boot: after every registration is in
++ boot'a bir örnek: Gate, View, Model ayarları || An example for boot: Gate, View or Model settings
+
+i 3 AppServiceProvider 400 satır oldu. Nasıl bölersin? || AppServiceProvider has grown to 400 lines. How do you split it?
++ Alan başına provider: ödeme, arama || A provider per area: payments, search
++ Attribute ve otomatik keşifle gereksiz kaydı siler || Drops needless registrations through attributes and discovery
++ Sıraya bağlı kayıt varsa açıkça belirtir || Makes any order dependence explicit
+
+i 4 Kendi Laravel paketini yazarken provider'ı nasıl tasarlarsın? || How do you design the provider of a Laravel package of your own?
++ mergeConfigFrom ve publishes || mergeConfigFrom and publishes
++ Paketi yalnızca kullanılınca çalıştırır, açılışı yavaşlatmaz || Does work only when used and doesn't slow the start
++ Kullanıcının kaydı ezebilmesi: bindIf || Lets the user's binding win: bindIf
+
+@topic laravel-config | Config ve .env | Config and .env
+doc: https://laravel.com/docs/13.x/configuration
+match: env(, config(, .env, config:cache, APP_DEBUG, APP_KEY, APP_ENV, #[Config
+
+q 1 Veritabanı parolası nerede durmalı? || Where should the database password be?
+* .env dosyasında || In the .env file
+- Controller'da || In a controller
+- README dosyasında || In the README file
+why: .env git'e eklenmez. Her ortamın (bilgisayarın, canlı) kendi dosyası olur. || .env doesn't go into git. Each environment (your computer, production) has its own.
+
+q 1 Uygulama adını kodda okumanın doğru yolu hangisi? || What is the right way to read the app's name in code?
+- file_get_contents('.env') || file_get_contents('.env')
+- env('APP_NAME') || env('APP_NAME')
+* config('app.name') || config('app.name')
+why: env() yalnızca config dosyalarında çağrılır; kodun kalanı config() kullanır. || env() is only called in config files; the rest of the code uses config().
+
+q 1 APP_DEBUG canlıda ne olmalı? || What should APP_DEBUG be in production?
+- true || true
+* false || false
+- Fark etmez || It doesn't matter
+why: true iken hata sayfası kod, yol ve ayar gibi iç bilgileri gösterir. || When true, the error page shows insides such as code, paths and settings.
+
+q 2 Canlıda env('API_KEY') birden null dönmeye başladı. En olası neden hangisi? || In production env('API_KEY') suddenly gives null. What is most likely?
+- API anahtarının süresi doldu || The API key ran out
+- .env çok büyüdü || .env grew too large
+* config:cache çalıştırıldı || config:cache was run
+why: Config cache'lenince .env hiç okunmaz. Değeri config/services.php'ye koyup config() ile oku. || With the config cached, .env isn't read at all. Put the value in config/services.php and read it with config().
+
+q 2 .env içindeki FEATURE_X=false satırı için env('FEATURE_X') ne döndürür? || For FEATURE_X=false in .env, what does env('FEATURE_X') give?
+- "false" metnini || The text "false"
+* false değerini (bool) || The value false (bool)
+- null || null
+why: Laravel true, false, null ve empty sözcüklerini tipe çevirir. Kalan her şey metindir. || Laravel turns the words true, false, null and empty into their types. All else is text.
+
+q 3 APP_KEY değiştirilirse ne olur? || What happens if APP_KEY is changed?
+* Eski oturum ve şifreli veriler okunamaz || Old sessions and encrypted data can't be read
+- Bütün kullanıcı parolaları geçersiz olur || Every user's password stops working
+- Veritabanı silinir || The database is erased
+why: Anahtar Crypt ve çerezler içindir. Parolalar hash'lidir, etkilenmez. Eski anahtar APP_PREVIOUS_KEYS'e yazılırsa geçiş yumuşak olur. || The key is for Crypt and cookies. Passwords are hashed and unaffected. Listing the old key in APP_PREVIOUS_KEYS makes the change smooth.
+
+q 3 Deploy sırasında hangi sıra doğrudur? || Which order is right in a deploy?
+- config:cache, sonra .env'i güncellemek || config:cache, then updating .env
+- Yalnızca .env'i güncellemek || Only updating .env
+* .env'i güncellemek, sonra config:cache || Updating .env, then config:cache
+why: Cache eski değerleri dondurur. Worker'lar da yeni ayarı görsün diye queue:restart gerekir. || The cache freezes old values. Workers need queue:restart to see the new settings.
+
+q 4 .env dosyası yanlışlıkla git'e gönderildi. İlk yapılacak iş hangisi? || The .env file was pushed to git by mistake. What comes first?
+- Dosyayı yeni bir commit ile silmek || Deleting the file in a new commit
+* İçindeki bütün anahtarları değiştirmek || Changing every key in it
+- Depoyu özel yapmak || Making the repository private
+why: Geçmişte kalan ve belki kopyalanmış olan anahtar artık sızmıştır. Önce anahtarlar yenilenir, geçmiş sonra temizlenir. || Keys in the history, perhaps copied by now, have leaked. Renew them first and clean the history afterwards.
+
+i 2 .env ile config dosyaları arasındaki ilişkiyi anlat. || Explain how .env and the config files relate.
++ .env ortama göre değişen değerler, git'te yok || .env has values that differ by environment, not in git
++ config dosyaları env() ile okur ve varsayılan verir || Config files read them with env() and give defaults
++ Kod yalnızca config() kullanır || Code only uses config()
+
+i 3 Config cache ne sağlar, hangi hatalara yol açabilir? || What does the config cache give you, and which mistakes can it cause?
++ Bütün ayarlar tek dosyadan gelir, hız kazandırır || All settings come from one file, which is faster
++ Config dışındaki env() null döner || env() outside config gives null
++ Config'te closure cache'lenemez || A closure in config can't be cached
+
+i 4 Birçok sunucuda gizli bilgileri nasıl yönetirsin? || How do you manage secrets across many servers?
++ Secret manager ya da env:encrypt || A secret manager or env:encrypt
++ Anahtar yenileme ve en az yetki || Rotating keys and least privilege
++ Eksik ayarda açılışta hata verir, kim eriştiğini izler || Fails at the start when a setting is missing, and tracks access
+
+@topic laravel-errors | Hata yönetimi | Error handling
+doc: https://laravel.com/docs/13.x/errors
+doc: https://laravel.com/docs/13.x/logging
+match: withExceptions, report(, abort(, findOrFail, Log::, abort_if, resources/views/errors
+
+q 1 abort(404) ne yapar? || What does abort(404) do?
+- Uygulamayı bakım moduna alır || It puts the app in maintenance mode
+- Kaydı siler || It deletes the record
+* İsteği 404 cevabıyla bitirir || It ends the request with a 404 response
+why: Bir HTTP exception fırlatır; Laravel bunu hata sayfasına ya da JSON'a çevirir. || It throws an HTTP exception, which Laravel turns into an error page or JSON.
+
+q 1 Order::findOrFail(99) kayıt yoksa ne yapar? || What does Order::findOrFail(99) do when there's no record?
+- null döndürür || It gives null
+* Exception atar, kullanıcı 404 görür || It throws, and the user sees a 404
+- 99 kimliğiyle boş bir sipariş oluşturur || It makes an empty order with id 99
+why: ModelNotFoundException yakalanmazsa Laravel onu 404'e çevirir. find ise null döndürür. || A ModelNotFoundException nobody catches becomes a 404. find gives null.
+
+q 1 Yakalanmayan hatalar varsayılan olarak nereye yazılır? || Where do uncaught errors go by default?
+* storage/logs içindeki dosyaya || To a file in storage/logs
+- Veritabanındaki errors tablosuna || To the errors table in the database
+- Kullanıcının e-postasına || To the user's e-mail
+why: laravel.log dosyasıdır. Kanal config/logging.php'de değiştirilir. || It's the laravel.log file. The channel is set in config/logging.php.
+
+q 2 Kendi 404 sayfanı nasıl gösterirsin? || How do you show a 404 page of your own?
+- config/404.php yazarak || By writing config/404.php
+- Her controller'da kontrol ederek || By checking in each controller
+* resources/views/errors/404.blade.php ile || With resources/views/errors/404.blade.php
+why: Laravel, durum kodunun adını taşıyan görünümü kendiliğinden kullanır. || Laravel uses the view named after the status code by itself.
+
+q 2 E-posta gönderilemezse hata loglansın ama sipariş tamamlansın. Hangisi uygundur? || If the e-mail can't be sent, log it but finish the order. Which fits?
+- catch içinde abort(500) || abort(500) in the catch
+* catch içinde report($e) || report($e) in the catch
+- catch bloğunu boş bırakmak || Leaving the catch empty
+why: report hatayı loglar ve izleme servisine yollar, istek devam eder. || report logs the error and sends it to your monitoring, and the request goes on.
+
+q 3 InsufficientStock exception'ı her yerde 409 cevabı vermeli. En temiz yol hangisi? || The InsufficientStock exception should give a 409 everywhere. What is the cleanest way?
+* bootstrap/app.php'de render tanımlamak || Defining render in bootstrap/app.php
+- Her controller'da try/catch yazmak || Writing try/catch in each controller
+- Exception mesajına "409" yazmak || Writing "409" in the exception's message
+why: withExceptions içinde bir kez tanımlanır. Exception sınıfına render() metodu yazmak da olur. || It's defined once in withExceptions. A render() method on the exception class works too.
+
+q 3 Log satırında hangi siparişin patladığı yazmıyor. En iyi düzeltme hangisi? || The log doesn't say which order failed. What is the best fix?
+- Mesaja isteğin bütün içeriğini eklemek || Adding the request's whole body to the message
+- Log seviyesini debug yapmak || Setting the log level to debug
+* Exception'a context() metodu eklemek || Adding a context() method to the exception
+why: context order_id gibi alanları ayrı taşır ve aranabilir. Bütün istek parola ve kart bilgisi sızdırabilir. || context carries fields such as order_id separately, so they can be searched. The whole request may leak passwords and card details.
+
+q 4 Dış servis çökünce dakikada 50.000 aynı hata loglanıyor ve izleme faturası patlıyor. Ne yaparsın? || When an outside service is down, 50,000 identical errors a minute are logged and the monitoring bill explodes. What do you do?
+- Loglamayı tamamen kapatırsın || Turn logging off
+* O hatayı throttle ile örneklersin || Sample that error with throttle
+- Hatayı catch ile yok sayarsın || Swallow the error with catch
+why: withExceptions'taki throttle belli tipi oranla ya da süreyle sınırlar. Kök neden için de zaman aşımı ve circuit breaker gerekir. || throttle in withExceptions limits a type by odds or over time. The cause itself needs timeouts and a circuit breaker.
+
+i 2 Laravel'de bir exception fırlatılınca kullanıcı ne görür, geliştirici nerede bulur? || When an exception is thrown in Laravel, what does the user see and where does the developer find it?
++ APP_DEBUG'a göre ayrıntılı ya da genel sayfa || A detailed or a general page, by APP_DEBUG
++ storage/logs ya da izleme servisi || storage/logs or a monitoring service
++ JSON isteyene JSON hata || A JSON error for those who want JSON
+
+i 3 Hataları report ve render olarak ayırmak ne işe yarar? || What is the use of splitting errors into report and render?
++ report: geliştirici için kayıt, render: kullanıcı için cevap || report: a record for developers; render: a response for users
++ Beklenen hataları loglamayabilir (dontReport) || Expected errors may be left out of the log (dontReport)
++ İkisini farklı ayarlar || Tunes the two separately
+
+i 4 Canlıdaki bir uygulama için hata ve log stratejisini anlat. || Describe your error and logging strategy for a live application.
++ Yapılandırılmış log, istek kimliği (Context) || Structured logs, a request id (Context)
++ Seviyeler, saklama süresi, kişisel veriyi maskeleme || Levels, how long to keep, masking personal data
++ Etkiye göre alarm, her hataya değil || Alerts by impact, not on every error
+
+@topic laravel-lifecycle | İstek yaşam döngüsü | Request lifecycle
+doc: https://laravel.com/docs/13.x/lifecycle
+match: public/index.php, bootstrap/app.php, handleRequest, Application::configure, terminate(, defer(, Kernel
+
+q 1 Bütün web isteklerinin girdiği dosya hangisidir? || Which file does every web request come in through?
+- routes/web.php || routes/web.php
+* public/index.php || public/index.php
+- artisan || artisan
+why: Web sunucusu her isteği buna yollar. O da autoload'u ve bootstrap/app.php'yi yükler. || The web server sends every request to it. It loads the autoloader and bootstrap/app.php.
+
+q 1 Web sunucusunun kök klasörü neden public olmalı? || Why must the web server's root be the public folder?
+* Yoksa .env gibi dosyalar indirilebilir || Otherwise files such as .env can be downloaded
+- Yoksa PHP dosyaları hiç çalıştırılmaz || Otherwise PHP files don't run at all
+- Yoksa PHP kurulmaz || Otherwise PHP won't install
+why: Yalnızca index.php ve herkese açık dosyalar dışarıdan görünmelidir. || Only index.php and public files should be visible from outside.
+
+q 1 PHP-FPM'de iki istek arasında PHP değişkenlerine ne olur? || Under PHP-FPM, what happens to PHP variables between two requests?
+- Sonraki istekte kullanılır || The next request uses them
+- Diske kaydedilir || They're saved to disk
+* Silinir, her istek sıfırdan başlar || They're gone; each request starts fresh
+why: Kalıcı olması gereken veri veritabanı, cache ya da oturumda durur. || Data that must last goes in the database, the cache or the session.
+
+q 2 Doğru sıra hangisidir? || Which order is right?
+- Controller, provider'lar, middleware || Controller, providers, middleware
+* Provider'lar, middleware, controller || Providers, middleware, controller
+- Middleware, controller, provider'lar || Middleware, controller, providers
+why: Önce uygulama kurulur (provider'lar), sonra istek middleware'lerden geçip route'a ulaşır. || First the app is set up (providers), then the request goes through middleware to the route.
+
+q 2 Komut satırından çalışan php artisan aynı route middleware'lerinden geçer mi? || Does php artisan on the command line go through the same route middleware?
+- Evet, hepsinden || Yes, all of them
+- Yalnızca auth'tan || Only auth
+* Hayır, HTTP isteği yoktur || No, there's no HTTP request
+why: Provider'lar yine çalışır ama middleware ve oturum yoktur. auth()->user() bu yüzden null olur. || Providers still run, but there's no middleware and no session. That's why auth()->user() is null.
+
+q 3 defer(fn () => Metrics::send()) ne zaman çalışır? || When does defer(fn () => Metrics::send()) run?
+* Cevap gönderildikten sonra || After the response has been sent
+- Bir sonraki istekte || On the next request
+- Kuyruktaki worker'da || In a queue worker
+why: Aynı PHP sürecinde, cevaptan sonra çalışır. Süreç ölürse iş kaybolur; kaybı kabul edilemeyen iş kuyruğa gider. || It runs in the same PHP process after the response. If the process dies the work is lost, so work you can't lose goes to a queue.
+
+q 3 php artisan optimize canlıda neyi hızlandırır? || What does php artisan optimize speed up in production?
+- Veritabanı sorgularını || Database queries
+- Tarayıcının sayfayı çizmesini || The browser drawing the page
+* Uygulamanın her istekteki açılışını || The app's start on each request
+why: Config, event, route ve view'ları önceden derleyip cache'ler. Her deploy'da yeniden çalıştırılır. || It compiles and caches config, events, routes and views ahead of time. Run it again on each deploy.
+
+q 4 Boş bir route bile 120 ms sürüyor. Nereden başlarsın? || Even an empty route takes 120 ms. Where do you start?
+- Veritabanına index ekleyerek || By adding database indexes
+* OPcache'e ve açılıştaki işlere bakarak || By checking OPcache and what runs at the start
+- Sunucu ve worker sayısını artırarak || By adding servers and workers
+why: Route boşsa süre açılıştadır: OPcache kapalı, optimize çalışmamış ya da bir provider dış servise bağlanıyor olabilir. Profiler ile doğrula. || If the route is empty, the time is in the start: OPcache off, optimize not run, or a provider calling out. Confirm with a profiler.
+
+i 2 Tarayıcıdan gelen istek Laravel'de hangi adımlardan geçer? || Which steps does a browser's request go through in Laravel?
++ public/index.php ve bootstrap/app.php || public/index.php and bootstrap/app.php
++ Provider'lar: register, boot || Providers: register, boot
++ Middleware, route, controller, cevap || Middleware, route, controller, response
+
+i 3 "Paylaşılan hiçbir şey yok" (shared nothing) modelinin iyi ve kötü yanları nelerdir? || What are the good and bad sides of PHP's shared-nothing model?
++ Bir isteğin hatası ötekine geçmez || One request's fault doesn't reach another
++ Yatay ölçekleme kolay || Easy to scale out
++ Her istekte açılış maliyeti; OPcache ve Octane azaltır || A start-up cost per request, cut by OPcache and Octane
+
+i 4 İstek süresini parçalara ayırıp nasıl iyileştirirsin? || How do you break a request's time into parts and improve it?
++ Açılış, sorgu, dış çağrı ve çizimi ayrı ölçer || Measures start, queries, outside calls and rendering apart
++ Ortalamaya değil p95/p99'a bakar || Looks at p95/p99, not the average
++ Önce en büyük parçayı, ölçerek düzeltir || Fixes the biggest part first, measuring
+
+@topic laravel-facades | Facade'lar | Facades
+doc: https://laravel.com/docs/13.x/facades
+match: extends Facade, shouldReceive, getFacadeAccessor, ::swap(, getFacadeRoot
+
+q 1 Cache::get('x') yazınca Cache nedir? || In Cache::get('x'), what is Cache?
+* Bir facade || A facade
+- Bir model || A model
+- Bir tablo || A table
+why: Facade, container'daki nesneye kısa yazımla ulaştırır. || A facade is a short way to an object in the container.
+
+q 1 Facade'lar hangi namespace'tedir? || Which namespace are facades in?
+- App\Providers\Facades || App\Providers\Facades
+- Laravel\Static || Laravel\Static
+* Illuminate\Support\Facades || Illuminate\Support\Facades
+why: Dosyanın başına use Illuminate\Support\Facades\Cache; yazılır. || Put use Illuminate\Support\Facades\Cache; at the top of the file.
+
+q 1 cache('x') ile Cache::get('x') arasındaki fark nedir? || What is the difference between cache('x') and Cache::get('x')?
+- cache() ayrı bir depo kullanır || cache() uses another store
+* Aynı işi yaparlar || They do the same
+- Cache::get daha yavaştır || Cache::get is slower
+why: Yardımcı fonksiyon da container'daki aynı servise gider. || The helper goes to the same service in the container.
+
+q 2 Cache sınıfında statik bir get metodu yok. Çağrı nasıl çalışıyor? || The Cache class has no static get method. How does the call work?
+- PHP eksik metotları kendisi yazar || PHP writes missing methods itself
+- Composer kurulumda ekler || Composer adds it when installing
+* __callStatic çağrıyı asıl nesneye iletir || __callStatic hands the call to the real object
+why: getFacadeAccessor container'daki adı söyler, nesne alınır ve metot onda çağrılır. || getFacadeAccessor names the entry in the container; the object is fetched and the method called on it.
+
+q 2 Testte e-posta gönderilmesin ama gönderilmek istendiği denetlensin. Hangisi? || In a test no e-mail should go out, but you want to check one was meant to. Which?
+- Mail::stop() || Mail::stop()
+* Mail::fake() || Mail::fake()
+- Mail::delete() || Mail::delete()
+why: Ardından Mail::assertSent(OrderShipped::class) ile kontrol edilir. || Then check it with Mail::assertSent(OrderShipped::class).
+
+q 3 Facade ile gerçek statik metot arasındaki en önemli fark nedir? || What is the most important difference between a facade and a true static method?
+- Facade daha hızlı çalışır || A facade is faster
+- Facade durum tutamaz || A facade can't hold state
+* Facade testte değiştirilebilir || A facade can be swapped in tests
+why: Arkada container'daki bir nesne vardır; swap, fake ve shouldReceive onu değiştirir. || Behind it is an object in the container, which swap, fake and shouldReceive replace.
+
+q 3 Bir sınıfta 9 farklı facade kullanılıyor. Bu neyin işareti olabilir? || A class uses 9 different facades. What may that be a sign of?
+* Sınıfın çok fazla işi olduğunun || That the class does too much
+- Laravel sürümünün eski olduğunun || That the Laravel version is old
+- Cache'in dolduğunun || That the cache is full
+why: Constructor'da 9 parametre görsen fark ederdin; facade'lar bunu gizler. || You'd notice 9 constructor parameters; facades hide them.
+
+q 4 Paylaşılan bir pakette facade yerine contract'ları enjekte etmek neden tercih edilir? || In a shared package, why is injecting contracts preferred over facades?
+- Facade'lar pakette yasaktır || Facades aren't allowed in packages
+* Bağımlılık açık olur, facade kurulumu gerekmez || The need is explicit and no facade set-up is required
+- Contract'lar daha az bellek kullanır, hızlı çalışır || Contracts use less memory and run faster
+why: Paket testlerinde uygulama ve facade kökü olmayabilir. Constructor neye ihtiyaç duyulduğunu gösterir. || A package's tests may have no app and no facade root. The constructor shows what is needed.
+
+i 2 Facade nedir, nasıl kullanılır? || What is a facade, and how is it used?
++ Container'daki servise kısa yol || A short way to a service in the container
++ Statik görünür ama değildir || Looks static but isn't
++ Cache ya da Mail gibi bir örnek || An example such as Cache or Mail
+
+i 3 Facade ile constructor enjeksiyonu arasında nasıl seçim yaparsın? || How do you choose between facades and constructor injection?
++ İş sınıflarında enjeksiyon, bağımlılık görünür || Injection in business classes, so needs are visible
++ Küçük ve kenar kodda facade pratik || Facades are handy in small, outer code
++ İkisi de test edilebilir || Both can be tested
+
+i 4 Facade'ların içini ve uzun yaşayan süreçlerdeki riskini anlat. || Explain the inside of facades and their risk in long-running processes.
++ Çözülen nesne facade'da static olarak saklanır || The resolved object is kept in the facade statically
++ Octane bunu istekler arasında temizler; kendi static'ini sen temizlersin || Octane clears it between requests; your own statics are up to you
++ İsteğe ait durum tutan servislerde dikkat || Care with services that hold a request's state

@@ -1,0 +1,404 @@
+@topic laravel-jobs | Job ve kuyruklar | Jobs and queues
+doc: https://laravel.com/docs/13.x/queues
+match: ShouldQueue, dispatch(, queue:work, handle(): void, Queueable, onQueue, Bus::, #[Tries, QUEUE_CONNECTION
+
+q 1 Kuyruk ne işe yarar? || What is a queue for?
+- Kullanıcıları sırayla içeri almaya || Letting users in one at a time
+* Uzun işi isteğin dışında yapmaya || Doing long work outside the request
+- Tabloları sıralamaya || Sorting tables
+why: E-posta göndermek 3 saniye sürse de kullanıcı cevabı hemen alır. || Even if sending e-mail takes 3 seconds, the user gets the response at once.
+
+q 1 Kuyruktaki işleri çalıştıran komut hangisi? || Which command runs the jobs in a queue?
+* php artisan queue:work || php artisan queue:work
+- php artisan serve || php artisan serve
+- php artisan migrate || php artisan migrate
+why: Bu süreç (worker) sürekli açık kalır ve işleri sırayla alır. Kapalıysa işler bekler. || This process (a worker) stays open and takes jobs in turn. If it's not running, jobs wait.
+
+q 1 Job sınıfının işi yapan metodu hangisidir? || Which method of a job class does the work?
+- boot || boot
+- render || render
+* handle || handle
+why: handle'ın parametrelerine yazılan servisleri container verir. || The container supplies the services listed in handle's parameters.
+
+q 2 Job'a bir Eloquent modeli verdin. Kuyruğa ne yazılır? || You pass an Eloquent model to a job. What is written to the queue?
+- Modelin bütün verisi || All of the model's data
+* Modelin sınıfı ve kimliği || The model's class and id
+- Yalnızca tablo adı || Only the table's name
+why: Model, job çalışırken veritabanından yeniden okunur. Silinmişse ModelNotFoundException alınır. || The model is read from the database again when the job runs. If it's gone, you get a ModelNotFoundException.
+
+q 2 Kodu değiştirdin ama worker eski davranışı sürdürüyor. Neden? || You changed the code, but the worker keeps the old behaviour. Why?
+- Job'lar değiştirilemez || Jobs can't be changed
+- Kuyruk doludur || The queue is full
+* Worker kodu bellekte tutar || The worker keeps the code in memory
+why: Her deploy'da php artisan queue:restart gerekir. Geliştirirken queue:listen kodu her işte yeniden yükler. || Each deploy needs php artisan queue:restart. While developing, queue:listen reloads the code for each job.
+
+q 3 Rapor job'ları e-postaları bekletiyor. En uygun çözüm hangisi? || Report jobs keep e-mails waiting. What fits best?
+* E-postaları ayrı kuyruğa alıp öncelik vermek || Putting e-mails on their own queue with priority
+- E-postaları aynı kuyruğa iki kez eklemek || Adding e-mails to the same queue twice
+- Raporları tamamen kaldırmak || Removing the reports
+why: queue:work --queue=mail,reports önce mail'i boşaltır. Ağır işler için ayrı worker da açılabilir. || queue:work --queue=mail,reports empties mail first. Heavy work can have a worker of its own.
+
+q 3 1.000 kişiye e-posta job'ı var; hepsi bitince özet gönderilecek. Hangisi uygundur? || There are 1,000 e-mail jobs, and a summary goes out when all are done. What fits?
+- Son job'a sleep koymak || Putting a sleep in the last job
+* Bus::batch(...)->then(...) || Bus::batch(...)->then(...)
+- Bus::chain(...) || Bus::chain(...)
+why: batch işleri paralel yürütür ve bitince then çalışır. chain sırayla yürütür, biri hata verirse durur. || A batch runs jobs in parallel and calls then at the end. A chain runs them in order and stops if one fails.
+
+q 4 retry_after 90, job'ın timeout'u 120 saniye. Ne olabilir? || retry_after is 90 and the job's timeout is 120 seconds. What may happen?
+- Job hiç başlamaz || The job never starts
+- Job 90 saniyede temizce biter || The job ends cleanly at 90 seconds
+* İş sürerken ikinci kez başlatılır || The work is started again while still running
+why: Kuyruk 90 saniye sonra işi kayıp sayıp başka worker'a verir. timeout her zaman retry_after'dan kısa olmalıdır. || After 90 seconds the queue takes the job as lost and gives it to another worker. The timeout must always be shorter than retry_after.
+
+i 2 Hangi işleri kuyruğa alırsın? Bir örnekle anlat. || Which work do you put on a queue? Explain with an example.
++ Yavaş ya da dış servise bağlı işler || Slow work or work that calls outside services
++ Kullanıcının sonucu hemen görmesi gerekmeyenler || Work whose result the user needn't see at once
++ Worker'ın çalışması gerektiği || That a worker must be running
+
+i 3 Bir job başarısız olunca ne olur, nasıl izler ve yeniden çalıştırırsın? || What happens when a job fails, and how do you watch and rerun it?
++ Deneme hakkı bitince failed_jobs tablosuna yazılır || Once out of tries it goes to the failed_jobs table
++ failed() metodu ve alarm || The failed() method, and alerts
++ queue:retry, önce nedeni düzeltir || queue:retry, after fixing the cause
+
+i 4 Kuyruk sürücüsünü (database, Redis, SQS) nasıl seçersin? || How do you choose a queue driver (database, Redis, SQS)?
++ database: az yük, ek altyapı yok, aynı transaction || database: light load, nothing extra to run, same transaction
++ Redis: hız ve Horizon, bellek ve kalıcılık || Redis: speed and Horizon; memory and durability
++ SQS: yönetilen, görünürlük süresi ve en az bir kez teslim || SQS: managed, visibility timeout, at-least-once delivery
+
+@topic laravel-events | Event ve listener'lar | Events and listeners
+doc: https://laravel.com/docs/13.x/events
+match: event(, Event::, Listener, Dispatchable, Observer, #[ObservedBy, ShouldQueueAfterCommit, ::dispatch(
+
+q 1 Event ne bildirir? || What does an event announce?
+- Yapılması gereken bir işi || Something to be done
+* Olmuş bir şeyi || Something that has happened
+- Bir hatayı || An error
+why: OrderPlaced: sipariş verildi. Ne yapılacağına dinleyenler karar verir. || OrderPlaced: an order was placed. What to do about it is up to the listeners.
+
+q 1 Listener nedir? || What is a listener?
+- Tarayıcıdaki bir düğme || A button in the browser
+- Veritabanı bağlantısı || A database connection
+* Event olunca çalışan sınıf || A class that runs when the event happens
+why: Bir event'in birden çok listener'ı olabilir: e-posta, stok, istatistik. || One event may have many listeners: e-mail, stock, statistics.
+
+q 1 Laravel listener'ları nasıl bulur? || How does Laravel find listeners?
+* app/Listeners klasörünü tarayarak || By scanning the app/Listeners folder
+- Dosya boyutuna bakarak || By looking at file size
+- Her seferinde sana sorarak || By asking you each time
+why: handle metodundaki parametre tipi hangi event'i dinlediğini söyler. || The type of handle's parameter says which event it listens to.
+
+q 2 Event kullanmanın siparişi oluşturan koda faydası nedir? || What do events give the code that makes an order?
+- Bu kod daha az bellek ve işlemci kullanır || This code uses less memory and CPU
+* E-posta, stok gibi işleri bilmesi gerekmez || It needn't know about e-mail, stock and the like
+- Sipariş veritabanına yazılmaz || The order isn't written to the database
+why: Yeni bir tepki eklemek için var olan kod değişmez, yeni bir listener yazılır. || To add a reaction you write a new listener; the existing code doesn't change.
+
+q 2 Listener'ın kuyrukta çalışması için ne yapılır? || What makes a listener run on a queue?
+- Adı Queue ile başlatılır || Its name starts with Queue
+- handle metodu static yapılır || Its handle method is made static
+* ShouldQueue uygulanır || It implements ShouldQueue
+why: Uygulanmazsa listener isteğin içinde, aynı anda çalışır ve kullanıcıyı bekletir. || Otherwise it runs within the request, and the user waits.
+
+q 3 Kuyrukta olmayan bir listener exception atarsa ne olur? || What if a listener that isn't queued throws an exception?
+* Event'i yayan kod da hatayı alır || The code that raised the event gets it too
+- Hata sessizce atlanır || The error is skipped in silence
+- Listener sonra yeniden denenir || The listener is tried again later
+why: Aynı istekte çalışır; e-posta hatası siparişi bozabilir. Kritik olmayanı kuyruğa al. || It runs in the same request, so an e-mail error could break the order. Queue what isn't critical.
+
+q 3 Order modelindeki created observer'ı, sipariş geri alınsa da e-posta yolluyor. Çözüm hangisi? || An observer's created sends an e-mail even when the order is rolled back. What fixes it?
+- Observer'ı iki kez kaydetmek || Registering the observer twice
+- created yerine creating kullanmak || Using creating in place of created
+* ShouldHandleEventsAfterCommit uygulamak || Implementing ShouldHandleEventsAfterCommit
+why: Observer, transaction commit edilene kadar bekler. Geri alınırsa çalışmaz. || The observer waits for the transaction to commit. If it's rolled back, it doesn't run.
+
+q 4 Sipariş akışı 9 event ve 14 listener'a yayılmış, kimse sırayı bilmiyor. En doğru yön hangisi? || The order flow is spread over 9 events and 14 listeners, and nobody knows the order. What is the best direction?
+- Her listener'a bir öncelik numarası vermek || Giving each listener a priority number
+* Zorunlu adımları tek bir akış sınıfına almak || Moving required steps into one class for the flow
+- Bütün listener'ları tek dosyaya koymak || Putting all the listeners in one file
+why: Sırası ve sonucu önemli olan adımlar açıkça çağrılmalıdır. Event, akışın bilmesi gerekmeyen yan tepkiler içindir. || Steps whose order and outcome matter should be called plainly. Events are for side reactions the flow needn't know about.
+
+i 2 Event/listener yapısını sipariş örneğiyle anlat. || Explain events and listeners with an order as the example.
++ OrderPlaced event'i ve birkaç listener || An OrderPlaced event and a few listeners
++ Kod birbirinden ayrılır || The parts are kept apart
++ Yavaş olan kuyruğa alınır || Slow ones go on a queue
+
+i 3 Model observer'larının artıları ve eksileri neler? || What are the pros and cons of model observers?
++ Ortak tepkiyi tek yerde toplar || Gathers a common reaction in one place
++ Gizli çalışır, toplu güncellemede çalışmaz || Works unseen, and not on mass updates
++ Test ve seed sırasında yan etki || Side effects in tests and seeding
+
+i 4 Uygulama içi event ile servisler arası mesajı (broker) nasıl ayırırsın? || How do you tell in-app events from messages between services (a broker)?
++ Dışarı çıkan event sürümlü bir sözleşmedir || An event that goes outside is a versioned contract
++ Outbox ile güvenilir yayın || Reliable publishing with an outbox
++ Sıra, tekrar ve idempotency || Order, repeats and idempotency
+
+@topic laravel-cache | Cache | Cache
+doc: https://laravel.com/docs/13.x/cache
+match: Cache::, remember(, cache(, rememberForever, Cache::flexible, Cache::forget, Cache::tags, CACHE_STORE, Cache::memo
+
+q 1 Cache ne için kullanılır? || What is a cache for?
+* Pahalı bir sonucu saklayıp yeniden kullanmak için || Keeping a costly result to use again
+- Veriyi kalıcı olarak yedeklemek için || Backing data up for good
+- Kullanıcı parolalarını tutmak için || Holding users' passwords
+why: Cache'teki veri her an silinebilir; asıl kaynak veritabanıdır. || Anything in a cache may go at any time; the real source is the database.
+
+q 1 Bu satır ne yapar? || What does this line do?
+| Cache::remember('cats', 600, fn () => Category::all());
+- Kategorileri 600 kez okur || It reads the categories 600 times
+- Kategorileri 10 dakikada bir arka planda yeniler || It renews the categories in the background every 10 minutes
+* Varsa cache'ten verir, yoksa okuyup 10 dakika saklar || It gives the cached one, or reads and keeps it for 10 minutes
+why: 600 saniye = 10 dakika. Fonksiyon yalnızca cache boşken çalışır. || 600 seconds = 10 minutes. The function runs only when the cache is empty.
+
+q 1 Cache'teki bir değeri silen hangisi? || Which one removes a value from the cache?
+- Cache::stop('cats') || Cache::stop('cats')
+* Cache::forget('cats') || Cache::forget('cats')
+- Cache::close('cats') || Cache::close('cats')
+why: Veri değişince ilgili anahtar silinir; sonraki okuma yenisini hesaplar. || When data changes, remove its key; the next read works out the new value.
+
+q 2 Kullanıcıya özel sepeti 'cart' anahtarıyla cache'ledin. Ne olur? || You cached each user's cart under the key 'cart'. What happens?
+- Cache her kullanıcıyı kendisi ayırır || The cache tells each user apart by itself
+- Sepet hiç saklanmaz || The cart isn't kept at all
+* Kullanıcılar birbirinin sepetini görür || Users see each other's carts
+why: Anahtarda kullanıcı kimliği olmalıdır: "cart:{$user->id}". Kiracı ve dil de gerekiyorsa eklenir. || The key needs the user's id: "cart:{$user->id}". Add tenant and language when they matter.
+
+q 2 Üç sunuculu uygulamada file cache neden sorundur? || Why is a file cache a problem in an app with three servers?
+* Her sunucunun ayrı cache'i olur || Each server has a cache of its own
+- Dosyalar Linux'ta okunamaz || The files can't be read on Linux
+- file yalnızca metin saklar || file only stores text
+why: Birinde silinen değer ötekilerde eski kalır. Redis ya da veritabanı gibi ortak bir depo kullan. || A value removed on one stays old on the others. Use a shared store such as Redis or the database.
+
+q 3 Popüler anahtarın süresi dolunca 500 istek aynı anda sorguyu çalıştırıyor. Laravel'de çözüm hangisi? || When a popular key expires, 500 requests run the query at once. What solves it in Laravel?
+- Süreyi 1 saniyeye indirmek || Cutting the time to 1 second
+- Cache::rememberForever kullanmak || Using Cache::rememberForever
+* Cache::flexible kullanmak || Using Cache::flexible
+why: flexible eskimiş değeri verirken arkada bir kez yeniler (stale-while-revalidate). Cache::lock da kullanılabilir. || flexible serves the stale value while renewing it once in the background (stale-while-revalidate). Cache::lock works too.
+
+q 3 Laravel 13'te yeni projede cache'e koyduğun nesne geri okununca kullanılamıyor. Neden? || In a new Laravel 13 project, an object you put in the cache can't be used when read back. Why?
+since: Laravel 13
+- Cache yalnızca sayı ve metin saklayabilir || The cache can only store numbers and text
+* serializable_classes varsayılan olarak kapalı || serializable_classes is off by default
+- Nesneler cache'te 1 saniye durur || Objects stay for 1 second
+why: Bu, nesne enjeksiyonu saldırılarını önler. Dizi sakla ya da sınıfı izin listesine ekle. || This prevents object injection attacks. Store arrays, or add the class to the allow-list.
+
+q 4 Ürün güncellenince önce cache siliniyor, sonra veritabanı yazılıyor. Hangi sorun çıkar? || On a product update the cache is cleared first, then the database is written. What goes wrong?
+* Aradaki istek eski değeri yeniden cache'ler || A request in between caches the old value again
+- Cache iki kez silinir || The cache is cleared twice
+- Veritabanı güncellemeyi reddeder || The database refuses the update
+why: Önce yaz, commit'ten sonra sil ve yine de bir süre ver. || Write first, clear after the commit, and set an expiry anyway.
+
+i 2 Neyi cache'lersin, neyi cache'lemezsin? || What do you cache, and what don't you?
++ Sık okunan, az değişen, pahalı sonuçlar || Results read often, changed seldom and costly to make
++ Anlık doğru olması gereken bakiye gibi veriler değil || Not data that must be exact now, such as a balance
++ Önce sorguyu iyileştirir || Improves the query first
+
+i 3 Cache geçersizleştirme stratejilerini karşılaştır. || Compare strategies for cache invalidation.
++ Süre (TTL), olayla silme, sürümlü anahtar || Expiry (TTL), clearing on events, versioned keys
++ Hangi eskiliğin kabul edilebileceğini sorar || Asks how stale is acceptable
++ Tag'lerin her sürücüde olmadığını bilir || Knows not every driver has tags
+
+i 4 Redis çökerse uygulama ne yapmalı? Tasarla. || What should the app do if Redis goes down? Design it.
++ Cache yedek yolu ve veritabanının yükü kaldırıp kaldırmayacağı || A fallback, and whether the database can take the load
++ Oturum, kuyruk ve cache'i ayrı örneklerde tutar || Keeps sessions, queues and cache on separate instances
++ Kısa zaman aşımı, circuit breaker, ısıtma || Short timeouts, a circuit breaker, warming up
+
+@topic laravel-scheduling | Zamanlanmış görevler | Scheduled tasks
+doc: https://laravel.com/docs/13.x/scheduling
+match: Schedule::, ->daily(, ->everyMinute(, withoutOverlapping, onOneServer, schedule:run, schedule:work, ->cron(
+
+q 1 Schedule ne için kullanılır? || What is Schedule for?
+- Kullanıcıya takvim göstermek için || Showing users a calendar
+- Sayfaları tarihe göre sıralamak için || Sorting pages by date
+* Komutları belli zamanlarda çalıştırmak için || Running commands at set times
+why: Örnek: her gece eski kayıtları temizlemek. || For example, cleaning up old records every night.
+
+q 1 Sunucuda cron'a kaç satır eklenir? || How many lines go into the server's cron?
+* Bir tane: her dakika schedule:run || One: schedule:run every minute
+- Her görev için bir tane || One for each task
+- Hiç || None
+why: Hangi görevin zamanı geldiğine Laravel karar verir. || Laravel works out which tasks are due.
+
+q 1 Görevler Laravel 13'te hangi dosyada tanımlanır? || In which file are tasks defined in Laravel 13?
+- config/cron.php || config/cron.php
+* routes/console.php || routes/console.php
+- app/Console/Kernel.php || app/Console/Kernel.php
+why: Kernel.php eski projelerdedir. bootstrap/app.php'deki withSchedule de kullanılabilir. || Kernel.php is in older projects. withSchedule in bootstrap/app.php works too.
+
+q 2 Dakikada bir çalışan görev bazen 3 dakika sürüyor. Üst üste binmesini ne önler? || A task that runs each minute sometimes takes 3. What stops runs from overlapping?
+- ->daily() || ->daily()
+- ->runInBackground() || ->runInBackground()
+* ->withoutOverlapping() || ->withoutOverlapping()
+why: Cache'te kilit tutar. Süreç çökerse kilit varsayılan 24 saat kalır; daha kısa bir süre verebilirsin. || It holds a lock in the cache. If the process crashes the lock stays for 24 hours by default; you can give a shorter time.
+
+q 2 Üç sunucuda da cron var ve rapor üç kez gönderiliyor. Çözüm hangisi? || Cron runs on three servers and the report is sent three times. What fixes it?
+- ->withoutOverlapping() || ->withoutOverlapping()
+* ->onOneServer() || ->onOneServer()
+- ->once() || ->once()
+why: Görevi ilk alan sunucu kilidi alır. Sunucuların ortak bir cache'i olmalıdır. || The first server to take the task gets the lock. The servers need a shared cache.
+
+q 3 Görev 02:30'da çalışıyor ama kullanıcılar Türkiye'de ve saat 05:30 oluyor. Neden? || The task runs at 02:30, but for users in Turkey that's 05:30. Why?
+* Zamanlama UTC'ye göre || The schedule is in UTC
+- Cron 3 saat geç kalır || Cron is 3 hours late
+- Laravel yaz saatini kullanır || Laravel uses summer time
+why: ->timezone('Europe/Istanbul') ya da schedule_timezone ayarla. Yaz saati olan bölgelerde gece görevi atlanabilir ya da iki kez çalışabilir. || Set ->timezone('Europe/Istanbul') or schedule_timezone. Where clocks change, a night task may be skipped or run twice.
+
+q 3 Görev bir gün hiç çalışmadı ve kimse fark etmedi. En iyi önlem hangisi? || One day a task didn't run and nobody noticed. What is the best guard?
+- Görevi iki kez yazmak || Writing the task twice
+- Hata loglarını her sabah elle okumak || Reading the error logs by hand each morning
+* Beklenen sinyal gelmeyince uyaran izleme || Monitoring that warns when an expected ping is missing
+why: ->thenPing($url) ile çalıştığı bildirilir; sinyal gelmezse servis haber verir. Hata logu hiç çalışmayan görevi göstermez. || ->thenPing($url) reports each run, and the service warns when none comes. An error log doesn't show a task that never ran.
+
+q 4 Gece görevi 200.000 aboneliği tek komutta yeniliyor ve bazen yarıda kalıyor. En sağlam tasarım? || A nightly command renews 200,000 subscriptions in one go and sometimes stops halfway. What is the soundest design?
+- memory_limit'i kaldırıp tekrar denemek || Removing memory_limit and trying again
+* Komut yalnızca abonelik başına job üretir || The command only creates a job per subscription
+- Bütün görevi saatte bir baştan çalıştırmak || Running the whole task again every hour
+why: Her abonelik ayrı denenir ve yarım kalan bilinir. Çift çekim olmasın diye job idempotent olmalıdır. || Each subscription is retried alone and what's unfinished is known. The job must be idempotent, so nobody is charged twice.
+
+i 2 Laravel'de zamanlanmış görev nasıl kurulur? || How do you set up a scheduled task in Laravel?
++ Komutu yazar, Schedule ile zamanı verir || Writes the command and sets the time with Schedule
++ Cron'a tek satır || One line in cron
++ schedule:list ve schedule:work || schedule:list and schedule:work
+
+i 3 Bir göreve withoutOverlapping, onOneServer ve runInBackground'dan hangilerini ne zaman eklersin? || When do you add withoutOverlapping, onOneServer and runInBackground to a task?
++ Uzun sürebilen, çok sunuculu, ötekileri bekleten || Runs that may be long, several servers, tasks that hold others up
++ Kilitlerin ortak cache istediğini bilir || Knows the locks need a shared cache
++ Kilit süresini bilinçli seçer || Chooses the lock's time with care
+
+i 4 Kaçırılan görevleri (sunucu kapalıydı) nasıl telafi edersin? || How do you make up for missed tasks (the server was down)?
++ Laravel geçmişi telafi etmez, durumu veri tutar || Laravel doesn't catch up, so the data keeps the state
++ "Bugünü işle" yerine "işlenmemiş olanları işle" || "Handle what's unhandled", not "handle today"
++ Yeniden çalıştırmak zararsız olmalı || Running again must do no harm
+
+@topic laravel-retries | Yeniden deneme ve idempotency | Retries and idempotency
+doc: https://laravel.com/docs/13.x/queues#dealing-with-failed-jobs
+match: #[Backoff, #[Tries, backoff(, retryUntil, ShouldBeUnique, WithoutOverlapping, ->release(, failed(, Idempotency-Key, #[Timeout
+
+q 1 Idempotent bir işlem ne demektir? || What does it mean for an operation to be idempotent?
+- İşlem yalnızca bir kez çalışabilir || The operation can only run once
+* Tekrar çalışınca sonuç değişmez || Running it again doesn't change the result
+- Çok hızlı çalışır || It runs very fast
+why: "Durumu ödendi yap" idempotenttir, "bakiyeye 100 ekle" değildir. || "Set the status to paid" is idempotent; "add 100 to the balance" isn't.
+
+q 1 Bir job varsayılan olarak kaç kez denenir? || How many times is a job tried by default?
+* 1 || 1
+- 3 || 3
+- Sonsuz || Forever
+why: Artırmak için #[Tries(3)] ya da queue:work --tries=3 yazılır. || To raise it, write #[Tries(3)] or queue:work --tries=3.
+
+q 1 Hangi hatada yeniden denemek işe yarar? || For which error does trying again help?
+- E-posta adresi hatalı || The e-mail address is wrong
+- Siparişteki ürün artık bulunamıyor || The ordered product can't be found any more
+* Servis geçici olarak cevap vermiyor || The service isn't answering for now
+why: Geçici hatalar düzelebilir. Kalıcı hatayı denemek yalnızca kuyruğu doldurur. || Temporary errors may pass. Retrying a permanent one only fills the queue.
+
+q 2 #[Backoff([10, 60, 300])] ne sağlar? || What does #[Backoff([10, 60, 300])] do?
+- Job'ı üç kuyruğa yollar || It sends the job to three queues
+- Job'ı en çok 300 saniye çalıştırır || It runs the job for 300 seconds at most
+* Denemeler arasını giderek açar || It waits longer between tries each time
+why: Çökmüş servis art arda isteklerle boğulmaz. || A service that's down isn't flooded with one request after another.
+
+q 2 Kalıcı bir hatada kalan denemeleri boşa harcamamak için ne çağrılır? || What do you call to avoid wasting the tries left on a permanent error?
+- $this->release() || $this->release()
+* $this->fail($e) || $this->fail($e)
+- return true || return true
+why: fail job'ı hemen başarısız sayar. release ise geri koyar ve yeniden denetir. || fail marks the job as failed at once. release puts it back to be tried again.
+
+q 3 Job kartı çekti, sonra veritabanına yazarken çöktü. Yeniden deneme neye yol açar? || A job charged the card, then crashed while writing to the database. What does a retry cause?
+* Kart ikinci kez çekilebilir || The card may be charged twice
+- Para kendiliğinden iade edilir || The money is refunded by itself
+- Kuyruk job'ı çalıştırmayı reddeder || The queue refuses to run the job
+why: Ödeme isteğine siparişe bağlı sabit bir Idempotency-Key gönder; servis ikinci isteği aynı işlem sayar. || Send a fixed Idempotency-Key tied to the order; the provider treats the second request as the same payment.
+
+q 3 ShouldBeUnique ile WithoutOverlapping arasındaki fark nedir? || What is the difference between ShouldBeUnique and WithoutOverlapping?
+- İlki işlerin sırasını, ikincisi önceliğini belirler || The first sets the order of jobs, the second their priority
+- İkisi de aynı kilidi kullanır || Both use the same lock
+* İlki kuyruğa girmeyi, ikincisi birlikte çalışmayı önler || The first stops queueing twice, the second running together
+why: Unique olan job bekleyen eşi varken hiç eklenmez. WithoutOverlapping ise eklenir ama sırasını bekler. || A unique job isn't added while its twin waits. With WithoutOverlapping it's added, but waits its turn.
+
+q 4 Webhook'lar bazen iki kez geliyor, bazen aynı anda. Tek işlenmeyi en sağlam ne garanti eder? || Webhooks sometimes come twice, sometimes at the same moment. What guarantees handling once most soundly?
+- Gelen kimliği cache'te 5 dakika tutmak || Keeping the id in the cache for 5 minutes
+* Olay kimliğini unique kolona aynı transaction'da yazmak || Writing the event id to a unique column in the same transaction
+- Önce select ile bakmak, kayıt yoksa olayı işlemek || Looking with a select first, and handling the event if absent
+why: İkinci kayıt veritabanında reddedilir ve etkisi de birlikte geri alınır. Cache silinebilir; önce bakmak yarış durumudur. || The second insert is refused by the database and its effects are rolled back with it. A cache may be cleared, and looking first is a race.
+
+i 2 Idempotency nedir, neden kuyrukta önemlidir? || What is idempotency, and why does it matter in queues?
++ Aynı işin tekrarı sonucu değiştirmez || Repeating the work doesn't change the result
++ Kuyruk bir işi birden çok kez teslim edebilir || A queue may deliver a job more than once
++ Ödeme ya da e-posta örneği || An example with payment or e-mail
+
+i 3 Dış API'ye bağlı bir job için deneme ayarlarını nasıl seçersin? || How do you set retries for a job that calls an outside API?
++ Deneme, artan bekleme ve biraz rastgelelik || Tries, growing waits and some randomness
++ HTTP zaman aşımı < job timeout < retry_after || HTTP timeout < job timeout < retry_after
++ 429 ve 5xx'i dener, 4xx'i denemez || Retries 429 and 5xx, not other 4xx
+
+i 4 "Tam olarak bir kez" işleme mümkün müdür? Ne tasarlarsın? || Is "exactly once" possible? What do you design?
++ Teslim en az bir kezdir, etki bir kez yapılır || Delivery is at least once; the effect is made once
++ Unique anahtar, aynı transaction, durum makinesi || A unique key, the same transaction, a state machine
++ Dış servis için idempotency anahtarı ve mutabakat || An idempotency key for outside services, and reconciling
+
+@topic laravel-horizon | Horizon ve worker'ları işletmek | Horizon and running workers
+doc: https://laravel.com/docs/13.x/horizon
+doc: https://laravel.com/docs/13.x/queues#supervisor-configuration
+match: horizon, supervisor, queue:restart, queue:monitor, maxProcesses, balanceCooldown, --max-jobs, --max-time, --memory, queue:failed
+
+q 1 Horizon ne sağlar? || What does Horizon give you?
+* Redis kuyrukları için panel ve ayar || A dashboard and settings for Redis queues
+- PHP için daha hızlı bir sunucu || A faster server for PHP
+- Veritabanı yedekleri || Database backups
+why: Bekleyen, çalışan ve başarısız işleri gösterir, worker sayısını yönetir. || It shows waiting, running and failed jobs, and manages the number of workers.
+
+q 1 Worker kapanırsa kim yeniden başlatır? || Who starts a worker again if it stops?
+- Tarayıcı || The browser
+* Supervisor gibi bir süreç yöneticisi || A process manager such as Supervisor
+- Composer'ın autoload dosyası || Composer's autoload file
+why: Worker sıradan bir süreçtir, çökebilir. Süreç yöneticisi onu izler. || A worker is an ordinary process and may crash. A process manager watches it.
+
+q 1 Horizon hangi kuyruk sürücüsüyle çalışır? || Which queue driver does Horizon work with?
+- database || database
+- sync || sync
+* Redis || Redis
+why: Başka sürücülerde queue:monitor ya da genel izleme araçları kullanılır. || With other drivers use queue:monitor or general monitoring tools.
+
+q 2 queue:restart çalışan işleri yarıda keser mi? || Does queue:restart cut running jobs short?
+- Evet, hemen öldürür || Yes, it kills them at once
+- Evet, ama yarım kalan işler geri alınır || Yes, but unfinished work is undone
+* Hayır, eldeki iş bitince çıkarlar || No, workers leave once their job is done
+why: Cache'e bir işaret yazılır; worker sıradaki işten önce görür ve çıkar. Süreç yöneticisi yeni kodla başlatır. || A mark is written to the cache; the worker sees it before the next job and leaves. The process manager starts it with the new code.
+
+q 2 queue:work'e --max-jobs=1000 vermek ne işe yarar? || What is --max-jobs=1000 on queue:work for?
+* Biriken belleği düzenli olarak boşaltmaya || Letting go of memory that builds up
+- Kuyruğu 1.000 işle sınırlamaya || Limiting the queue to 1,000 jobs
+- Aynı anda 1.000 iş çalıştırmaya || Running 1,000 jobs at once
+why: Worker 1.000 işten sonra çıkar, süreç yöneticisi temiz bir tane başlatır. || The worker leaves after 1,000 jobs, and the process manager starts a clean one.
+
+q 3 Horizon paneli canlıda herkese açık kalmamalı. Erişim nerede ayarlanır? || The Horizon dashboard mustn't be open to all in production. Where do you set access?
+- .env içindeki HORIZON_PASSWORD değerinde || In the HORIZON_PASSWORD value in .env
+* HorizonServiceProvider'daki viewHorizon gate'inde || In the viewHorizon gate in HorizonServiceProvider
+- robots.txt dosyasında || In robots.txt
+why: Panel job verisini gösterir ve işleri yeniden çalıştırabilir. local dışındaki ortamlarda gate'e bakılır. || The dashboard shows job data and can rerun jobs. Outside local, the gate decides.
+
+q 3 Worker'lar için en erken uyarı veren ölçü hangisi? || Which figure warns you earliest about workers?
+- Sunucunun disk boyutu || The server's disk size
+- Projedeki job sınıflarının sayısı || The number of job classes in the project
+* En eski işin bekleme süresi || How long the oldest job has waited
+why: İş sayısı tek başına yanıltır: 10.000 hızlı iş sorun değildir, 5 dakikadır bekleyen tek iş olabilir. Horizon waits ile uyarır. || The number of jobs alone misleads: 10,000 quick ones may be fine, one waiting 5 minutes may not. Horizon warns through waits.
+
+q 4 Worker sayısını 10'dan 100'e çıkardın, işler daha da yavaşladı. En olası neden hangisi? || You went from 10 workers to 100 and jobs got slower. What is the most likely cause?
+* Veritabanı ya da dış servis doydu || The database or an outside service is saturated
+- Redis 10'dan çok worker kabul etmez || Redis takes no more than 10 workers
+- Laravel fazlasını kapatır || Laravel shuts down the extra ones
+why: Darboğaz worker değildir: bağlantı sınırı, kilitler ya da API kotası dolmuştur. Önce onu ölç ve eşzamanlılığı ona göre sınırla. || Workers aren't the bottleneck: connections, locks or an API quota are used up. Measure that first and limit concurrency to match.
+
+i 2 Kuyruk worker'larını canlıda nasıl ayakta tutarsın? || How do you keep queue workers up in production?
++ Supervisor ya da systemd || Supervisor or systemd
++ Deploy'da queue:restart / horizon:terminate || queue:restart / horizon:terminate on deploy
++ Başarısız işler için uyarı || Warnings for failed jobs
+
+i 3 Kuyrukları ve worker havuzlarını nasıl bölersin? || How do you split queues and pools of workers?
++ Hız ve önceliğe göre: kritik, varsayılan, uzun || By speed and priority: critical, default, long
++ Her havuza uygun timeout ve bellek || A timeout and memory limit to suit each pool
++ Gürültülü kiracının ötekileri bekletmemesi || One noisy tenant not holding up the rest
+
+i 4 Kuyrukta 2 milyon iş birikti. Olayı nasıl yönetirsin? || 2 million jobs have piled up. How do you handle the incident?
++ Önce neden: giriş mi arttı, işleme mi yavaşladı || The cause first: more coming in, or slower handling
++ Kritik işleri ayırır, gereksiz olanı atar ya da durdurur || Separates critical jobs, drops or pauses what isn't needed
++ Darboğazı aşmadan ölçekler, tekrarını önler || Scales within the bottleneck, and prevents a repeat

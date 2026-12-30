@@ -1,0 +1,609 @@
+@topic php-types | Tipler ve karşılaştırma | Types and comparison
+doc: https://www.php.net/manual/en/language.types.type-juggling.php
+doc: https://www.php.net/manual/en/language.operators.comparison.php
+match: ===, !==, strict_types, intval, is_numeric, is_string, settype, (int), (string), match (
+
+q 1 === ile == arasındaki fark nedir? || What is the difference between === and ==?
+- === yalnızca sayılarla çalışır || === only works with numbers
+* === tipi de karşılaştırır || === compares the type as well
+- İkisi arasında fark yoktur || There's no difference
+why: == gerekirse tipi dönüştürüp karşılaştırır. === için hem değer hem tip aynı olmalıdır. || == converts types when it needs to. For === both the value and the type must be the same.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| var_dump("5" == 5, "5" === 5);
+- false, true || false, true
+- true, true || true, true
+* true, false || true, false
+why: == metni sayıya çevirir ve eşit bulur. === için string ile int farklı tiplerdir. || == turns the text into a number and finds them equal. For ===, string and int are different types.
+
+q 1 Hangi değer if içinde false sayılır? || Which value counts as false in an if?
+* "0" || "0"
+- "false" || "false"
+- [0] || [0]
+why: Boş string, "0", 0, 0.0, null ve boş dizi false sayılır. "false" dolu bir metindir, [0] ise dolu bir dizidir. || An empty string, "0", 0, 0.0, null and an empty array count as false. "false" is text with content, and [0] is an array with an item.
+
+q 2 Bu kod PHP 8'de ne yazar? || What does this print in PHP 8?
+| var_dump(0 == "elma");
+- true || true
+* false || false
+- TypeError || TypeError
+why: PHP 8'den beri sayı, sayısal olmayan bir metinle karşılaştırılınca sayı metne çevrilir: "0" ile "elma". PHP 7'de sonuç true idi. || Since PHP 8 a number compared with non-numeric text is turned into text: "0" and "elma". PHP 7 said true.
+
+q 2 Dosyanın başında declare(strict_types=1) var. Bu çağrı ne yapar? || The file starts with declare(strict_types=1). What does this call do?
+| function twice(int $n): int { return $n * 2; }
+| echo twice("4");
+- 8 yazar || It prints 8
+- 44 yazar || It prints 44
+* TypeError fırlatır || It throws a TypeError
+why: Strict modda metin int'e kendiliğinden çevrilmez. Tek istisna, int'in float isteyen yere verilebilmesidir. || In strict mode text isn't turned into an int for you. The one exception: an int may go where a float is wanted.
+
+q 3 strict_types hangi çağrılara uygulanır? || Which calls does strict_types apply to?
+* Bildirimin olduğu dosyadan yapılan çağrılara || Calls made from the file that declares it
+- Projedeki bütün dosyalardan yapılan çağrılara || Calls made from every file in the project
+- O dosyadaki fonksiyonlara gelen bütün çağrılara || Every call that reaches that file's functions
+why: Kural çağıran dosyaya göre işler. Fonksiyonun tanımlandığı dosya strict olsa da çağıran değilse dönüşüm yapılır. || The calling file decides. Even if the function's own file is strict, a caller that isn't still gets conversion.
+
+q 3 Bu kod ne yapar? || What does this code do?
+| $status = 3;
+| echo match ($status) {
+|     1 => 'yeni',
+|     2 => 'ödendi',
+| };
+- Hiçbir şey yazmaz || It prints nothing
+* UnhandledMatchError fırlatır || It throws an UnhandledMatchError
+- "ödendi" yazar || It prints "ödendi"
+why: match === ile karşılaştırır ve eşleşen kol yoksa hata verir. switch ise sessizce geçerdi. || match compares with === and fails when no arm fits. A switch would pass by in silence.
+
+q 4 Ödeme servisinden gelen imzayı kendi hesapladığınla karşılaştırıyorsun. Hangisi doğru? || You compare a payment provider's signature with the one you worked out. Which is right?
+- $given == $expected || $given == $expected
+- strcmp($given, $expected) || strcmp($given, $expected)
+* hash_equals($expected, $given) || hash_equals($expected, $given)
+why: hash_equals süreyi sabit tutar, böylece imza süre ölçülerek tahmin edilemez. == ayrıca "0e1" gibi iki sayısal metni eşit sayabilir. || hash_equals takes constant time, so the signature can't be guessed by timing. == may also find two numeric texts such as "0e1" equal.
+
+i 2 == ve === arasındaki farkı ve hangisini ne zaman kullandığını anlat. || Explain the difference between == and ===, and when you use each.
++ == tip dönüştürür, === dönüştürmez || == converts types, === doesn't
++ Varsayılan olarak === kullanır || Uses === by default
++ Şaşırtan bir örnek verir: "0" ya da null || Gives a surprising example: "0" or null
+
+i 3 strict_types ne kazandırır, neyi değiştirmez? || What does strict_types gain you, and what doesn't it change?
++ Yanlış tipte argüman dönüştürülmez, TypeError olur || An argument of the wrong type gives a TypeError, not a conversion
++ Dosya başınadır ve çağıran dosyaya bakar || It's per file and looks at the calling file
++ == karşılaştırmasını değiştirmez || It doesn't change how == compares
+
+i 4 Eski ve tipsiz bir PHP projesini tip güvenli hale nasıl getirirsin? || How would you bring type safety to an old, untyped PHP project?
++ PHPStan gibi statik analizi düşük seviyeden başlatır, eskileri baseline'a alır || Starts static analysis such as PHPStan at a low level, with a baseline for what's there
++ Sınırlardan başlar: istek, veritabanı, dış servis || Begins at the edges: requests, database, outside services
++ Değişen dosyalarda strict_types açar ve testle korur || Turns strict_types on in files being changed, guarded by tests
+
+@topic php-arrays | Diziler | Arrays
+doc: https://www.php.net/manual/en/language.types.array.php
+doc: https://www.php.net/manual/en/ref.array.php
+match: array_map, array_filter, array_merge, array_key_exists, in_array, foreach, usort, array_column, array_slice, array_keys
+
+q 1 Bu dizide "Ada" değerine nasıl ulaşırsın? || How do you get "Ada" out of this array?
+| $user = ['name' => 'Ada', 'age' => 36];
+- $user->name || $user->name
+* $user['name'] || $user['name']
+- $user[0] || $user[0]
+why: Anahtar verilmişse değere o anahtarla ulaşılır. -> nesneler içindir, 0 anahtarı ise bu dizide yok. || With a key given, the value is reached by that key. -> is for objects, and this array has no key 0.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| $list = [10, 20];
+| $list[] = 30;
+| echo count($list);
+- 2 || 2
+- 30 || 30
+* 3 || 3
+why: Boş köşeli parantez değeri sona ekler. || Empty square brackets add the value at the end.
+
+q 1 Bir PHP dizisi için hangisi doğrudur? || Which is true of a PHP array?
+* Sıralı bir anahtar-değer yapısıdır || It's an ordered map of keys and values
+- Yalnızca aynı tipte değer tutar || It only holds values of one type
+- Boyu baştan belirlenmelidir || Its size must be set at the start
+why: Liste ve sözlük aynı yapıdır. Anahtarlar int ya da string olur, sıra korunur. || Lists and dictionaries are the same structure. Keys are ints or strings, and the order is kept.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| $a = [1, 2];
+| $b = $a;
+| $b[] = 3;
+| echo count($a);
+* 2 || 2
+- 3 || 3
+- 5 || 5
+why: Diziler değer gibi kopyalanır. $b'yi değiştirmek $a'yı etkilemez. || Arrays are copied as values. Changing $b leaves $a alone.
+
+q 2 array_filter sonrası dizi JSON'da nesneye dönüşüyor. Çözüm hangisi? || After array_filter the array becomes an object in JSON. What fixes it?
+| $even = array_filter([1, 2, 3, 4], fn ($n) => $n % 2 === 0);
+| echo json_encode($even); // {"1":2,"3":4}
+- json_encode'u iki kez çağırmak || Calling json_encode twice
+* array_values($even) kullanmak || Using array_values($even)
+- (array) $even yazmak || Writing (array) $even
+why: array_filter eski anahtarları korur: 1 ve 3. Anahtarlar 0'dan sırayla gitmeyince JSON nesne olur; array_values yeniden numaralar. || array_filter keeps the old keys: 1 and 3. When keys don't run from 0, JSON gets an object; array_values numbers them again.
+
+q 3 İki dizide de string anahtar "a" var. $x + $y ile array_merge($x, $y) nasıl ayrılır? || Both arrays have the string key "a". How do $x + $y and array_merge($x, $y) differ?
+- İkisi de soldakini tutar || Both keep the left one
+- + sağdakini, array_merge soldakini tutar || + keeps the right one, array_merge the left
+* + soldakini, array_merge sağdakini tutar || + keeps the left one, array_merge the right
+why: + yalnızca eksik anahtarları ekler. array_merge aynı string anahtarı sonrakiyle ezer, sayısal anahtarları ise yeniden numaralar. || + only adds keys that are missing. array_merge overwrites a string key with the later one, and renumbers numeric keys.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| $n = [1, 2, 3];
+| foreach ($n as &$x) { $x *= 2; }
+| foreach ($n as $x) {}
+| echo implode(',', $n);
+- 2,4,6 || 2,4,6
+* 2,4,4 || 2,4,4
+- 1,2,3 || 1,2,3
+why: İlk döngüden sonra $x hâlâ son elemanı gösterir ve ikinci döngü her değeri ona yazar. Döngüden sonra unset($x) gerekir. || After the first loop $x still points at the last item, and the second loop writes each value into it. It needs unset($x) after the loop.
+
+q 4 100.000 kimliğin içinde defalarca arama yapıyorsun, in_array yavaş kalıyor. En iyi çözüm? || You look things up again and again among 100,000 ids, and in_array is slow. What's best?
+* array_flip ile çevirip isset kullanmak || Flipping it with array_flip and using isset
+- Diziyi önce sort ile sıralamak || Sorting the array first with sort
+- in_array'e true parametresi vermek || Passing true to in_array
+why: in_array baştan sona arar. Anahtar araması hash tablosuyla yapılır ve boydan neredeyse etkilenmez. || in_array searches from the start. A key lookup uses the hash table and hardly depends on the size.
+
+i 2 PHP'de liste ile ilişkisel dizi arasında ne fark var? || What is the difference between a list and an associative array in PHP?
++ İkisi de aynı array tipidir || Both are the same array type
++ Listenin anahtarları 0'dan sırayla gider || A list's keys run from 0 in order
++ json_encode'da biri dizi, diğeri nesne olur || In json_encode one becomes an array, the other an object
+
+i 3 array_map, array_filter ve foreach arasında nasıl seçim yaparsın? || How do you choose between array_map, array_filter and foreach?
++ Dönüştürme ve eleme için map/filter niyeti gösterir || map and filter show the intent when changing or dropping items
++ Erken çıkış ya da yan etki varsa foreach || foreach when leaving early or for side effects
++ filter'ın anahtarları koruduğunu bilir || Knows that filter keeps the keys
+
+i 4 PHP dizilerinin bellek davranışını (copy-on-write) ve büyük veride sonuçlarını anlat. || Explain how PHP arrays use memory (copy-on-write) and what it means for large data.
++ Atamada kopya hemen çıkmaz, ilk yazmada çıkar || Assigning doesn't copy at once; the first write does
++ Gereksiz & kullanımı hız kazandırmaz || Needless & doesn't make it faster
++ Büyük veride generator ya da parça parça okuma önerir || Suggests generators or reading in chunks for large data
+
+@topic php-null-safety | Null güvenliği | Null safety
+doc: https://www.php.net/manual/en/language.oop5.basic.php#language.oop5.basic.nullsafe
+doc: https://www.php.net/manual/en/language.operators.comparison.php#language.operators.comparison.coalesce
+match: ??, ?->, ??=, isset(, is_null, === null, ?string, ?int, empty(
+
+q 1 Bu kod ne yazar? || What does this code print?
+| $name = null;
+| echo $name ?? 'Misafir';
+* Misafir || Misafir
+- null || null
+- Boş satır || An empty line
+why: ?? sol taraf null ya da tanımsızsa sağdakini verir. || ?? gives the right side when the left is null or not set.
+
+q 1 ?string tipinin anlamı nedir? || What does the type ?string mean?
+- Boş olamayan bir metin || Text that can't be empty
+* Metin ya da null || Text or null
+- Tipi belli olmayan bir değer || A value of unknown type
+why: ?string, string|null yazmanın kısa yoludur. || ?string is short for string|null.
+
+q 1 $user null olabilir. Hangisi hata vermeden null döndürür? || $user may be null. Which one gives null without an error?
+- $user->getName() || $user->getName()
+- $user::getName() || $user::getName()
+* $user?->getName() || $user?->getName()
+why: ?-> soldaki null ise metodu çağırmaz ve null döndürür. || With null on its left, ?-> doesn't call the method and gives null.
+
+q 2 $data['note'] var ve değeri null. Hangisi true döndürür? || $data['note'] is there, and its value is null. Which gives true?
+- isset($data['note']) || isset($data['note'])
+* array_key_exists('note', $data) || array_key_exists('note', $data)
+- !empty($data['note']) || !empty($data['note'])
+why: isset null için false döner. Anahtarın varlığını yalnızca array_key_exists söyler. || isset says false for null. Only array_key_exists tells you the key is there.
+
+q 2 Adet 0 gelebiliyor. Bu kodun sorunu nedir? || The quantity may be 0. What is wrong with this code?
+| if (empty($qty)) { throw new InvalidArgumentException('Adet gerekli'); }
+* 0 da boş sayılır ve reddedilir || 0 counts as empty and is refused
+- empty sayılarla çalışmaz || empty doesn't work with numbers
+- null değeri yakalamaz || It doesn't catch null
+why: empty, false sayılan her değer için true döner: 0, "0", "", null, []. Burada $qty === null daha doğrudur. || empty is true for everything that counts as false: 0, "0", "", null, []. Here $qty === null is better.
+
+q 3 $a->b null iken bu satır ne yapar? || $a->b is null. What does this line do?
+| $city = $a->b?->address->city;
+- address için hata verir || It fails at address
+- Boş string döndürür || It gives an empty string
+* Zincirin kalanını atlar, null döndürür || It skips the rest of the chain and gives null
+why: ?-> null görünce zincirin geri kalanını hiç çalıştırmaz (kısa devre). Ama b dolu, address null ise uyarı alırsın. || When ?-> meets null, the rest of the chain never runs (short-circuit). With b set and address null, though, you'd get a warning.
+
+q 3 Bu satır ne yapar? || What does this line do?
+| $options['limit'] ??= 20;
+- limit false sayılıyorsa 20 yapar || Sets 20 if limit counts as false
+* limit null ya da yoksa 20 yapar || Sets 20 if limit is null or missing
+- limit'i her zaman 20 yapar || Always sets limit to 20
+why: ??= yalnızca null ya da tanımsızken atar. limit 0 ise 0 olarak kalır. || ??= assigns only when it's null or not set. A limit of 0 stays 0.
+
+q 4 findUser() bulamayınca null dönüyor ve her çağıran kontrolü unutuyor. En sağlam çözüm hangisi? || findUser() gives null when nothing is found, and callers forget to check. What is the soundest fix?
+- Bulamayınca boş bir User nesnesi döndürmek || Giving an empty User object when nothing is found
+* Bulunması şart olan yerler için exception atan ayrı metot || A separate method that throws, for where it must exist
+- Her çağrının başına @ koymak || Putting @ before every call
+why: İki niyet ayrılır: find null dönebilir, getOrFail dönemez. Boş nesne hatayı saklar ve başka yerde ortaya çıkarır. || The two intents part ways: find may give null, getOrFail can't. An empty object hides the mistake until later.
+
+i 2 isset, empty ve is_null arasındaki farkları anlat. || Explain the differences between isset, empty and is_null.
++ isset: tanımlı ve null değil || isset: it's set and isn't null
++ empty: 0 ve "0" dahil false sayılan her şey || empty: anything that counts as false, 0 and "0" included
++ is_null tanımsız değişkende uyarı verir || is_null warns for a variable that isn't set
+
+i 3 ?-> operatörünü fazla kullanmak neden kötü kokabilir? || Why can using ?-> a lot be a bad smell?
++ Null'ın nereden geldiğini saklar || It hides where the null came from
++ Uzun zincir, nesnelerin içini fazla bildiğini gösterir || A long chain shows the code knows too much about others' insides
++ Null'ı sınırda çözmeyi önerir || Suggests dealing with null at the edge
+
+i 4 Bir kod tabanında null kaynaklı hataları kalıcı olarak nasıl azaltırsın? || How do you lastingly cut null-related bugs in a codebase?
++ Null olabilen tipleri açıkça yazar, statik analizle denetler || Writes nullable types out and checks them with static analysis
++ Veritabanında NOT NULL ve anlamlı varsayılanlar || NOT NULL and sensible defaults in the database
++ Exception, null object ve boş koleksiyon arasında duruma göre seçer || Picks between exceptions, null objects and empty collections by the case
+
+@topic php-exceptions | Exception'lar | Exceptions
+doc: https://www.php.net/manual/en/class.throwable.php
+doc: https://www.php.net/manual/en/class.exception.php
+match: try {, catch (, finally, throw new, Throwable, extends Exception, RuntimeException, getMessage()
+
+q 1 Hata fırlatan kod nereye yazılır ki yakalanabilsin? || Where does code that may throw go, so that it can be caught?
+- catch bloğuna || In the catch block
+* try bloğuna || In the try block
+- finally bloğuna || In the finally block
+why: try içinde fırlatılan exception, tipi uyan ilk catch bloğuna gider. || An exception thrown in try goes to the first catch block whose type fits.
+
+q 1 finally bloğu ne zaman çalışır? || When does a finally block run?
+- Yalnızca hata olursa || Only if there's an error
+- Yalnızca hata olmazsa || Only if there's no error
+* Hata olsa da olmasa da || Whether there's an error or not
+why: Dosya ya da kilit bırakmak gibi her durumda gereken işler için uygundur. || It fits what must always happen, such as closing a file or releasing a lock.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| try {
+|     throw new Exception('bir');
+|     echo 'iki';
+| } catch (Exception $e) {
+|     echo $e->getMessage();
+| }
+* bir || bir
+- iki || iki
+- biriki || biriki
+why: throw sonrasındaki satır çalışmaz, akış catch'e geçer. || The line after throw never runs; the flow moves to catch.
+
+q 2 Bu catch TypeError'ı yakalar mı? || Does this catch a TypeError?
+| try { strlen([]); } catch (Exception $e) { echo 'yakalandı'; }
+- Evet, her hata Exception'dır || Yes, every error is an Exception
+* Hayır, TypeError bir Error'dır || No, a TypeError is an Error
+- Evet, ama uyarı da verir || Yes, but it warns too
+why: Exception ve Error ayrı sınıflardır; ikisi de Throwable'dır. Hepsini yakalamak için Throwable yazılır. || Exception and Error are separate classes; both are Throwable. To catch all of them, write Throwable.
+
+q 2 İki exception tipini aynı şekilde ele alacaksın. Doğru yazım hangisi? || You handle two exception types the same way. Which is written right?
+- catch (A && B $e) || catch (A && B $e)
+- catch (A, B $e) || catch (A, B $e)
+* catch (A | B $e) || catch (A | B $e)
+why: Tipler | ile ayrılır. || The types are separated by |.
+
+q 3 Servis hatasını kendi exception'ına çeviriyorsun. Asıl hatayı kaybetmemek için ne yaparsın? || You turn a service's error into your own exception. How do you keep the original?
+- Mesajını yeni mesaja eklersin || Add its message to the new message
+* Onu $previous parametresiyle verirsin || Pass it as the $previous parameter
+- Onu önce echo ile yazdırırsın || Print it with echo first
+why: new OrderFailed('…', previous: $e) zinciri korur; log iki hatanın da izini gösterir. || new OrderFailed('…', previous: $e) keeps the chain, so the log shows the trace of both.
+
+q 3 PHP 8.6'da bu kod hakkında hangisi doğru? || Which is true of this code in PHP 8.6?
+| function load(): array {
+|     try { throw new RuntimeException('dosya yok'); }
+|     finally { return []; }
+| }
+- Exception çağırana ulaşır || The exception reaches the caller
+- Kod derlenmez || The code doesn't compile
+* Exception kaybolur, [] döner || The exception is lost and [] is returned
+why: finally içindeki return, yoldaki exception'ı sessizce siler. PHP 8.6 bunu deprecated sayar ve uyarır. || A return in finally silently drops the exception on its way. PHP 8.6 deprecates it and says so.
+
+q 4 Bu kod canlıda siparişlerin sessizce kaybolmasına yol açtı. En doğru düzeltme hangisi? || In production this code made orders vanish in silence. What is the best fix?
+| try { $this->save($order); } catch (Throwable) { }
+- catch içine bir sleep ve yeniden deneme eklemek || Adding a sleep and a retry in the catch
+* Beklenen tipi yakalamak, kalanını yukarı bırakmak || Catching the type you expect and letting the rest go up
+- Throwable yerine Exception yakalamak || Catching Exception in place of Throwable
+why: Ne yapacağını bildiğin hatayı yakala. Diğerleri yukarı çıkmalı, loglanmalı ve kullanıcı başarısızlığı görmeli. || Catch what you know how to handle. The rest should go up, be logged, and the user should see that it failed.
+
+i 2 Exception ile Error arasındaki fark nedir? || What is the difference between Exception and Error?
++ Error motorun hataları: TypeError, DivisionByZeroError || Error is for the engine's faults: TypeError, DivisionByZeroError
++ İkisi de Throwable'dır || Both are Throwable
++ Error genelde kod hatasıdır, düzeltilir || An Error is usually a bug to be fixed
+
+i 3 Kendi exception sınıflarını ne zaman yazarsın? || When do you write exception classes of your own?
++ Çağıran o durumu ayırt edip farklı davranacaksa || When the caller must tell the case apart and act on it
++ Alan diliyle adlandırır: InsufficientStock || Names it in the domain's words: InsufficientStock
++ Bağlam taşır: sipariş no, istenen adet || Carries context: order id, quantity asked for
+
+i 4 Bir uygulamada hata yönetimini katmanlar arasında nasıl kurarsın? || How do you arrange error handling across an application's layers?
++ Alt katman hatasını anlamlı tipe çevirir, previous'ı korur || Turns lower-level errors into meaningful types and keeps previous
++ Tek bir üst noktada loglar ve cevaba çevirir || Logs and turns them into a response in one place at the top
++ Kullanıcıya iç ayrıntı göstermez || Shows users no internal details
+
+@topic php-composer | Composer ve autoload | Composer and autoloading
+doc: https://getcomposer.org/doc/01-basic-usage.md
+doc: https://getcomposer.org/doc/articles/versions.md
+match: composer, composer.json, autoload, psr-4, namespace, vendor/, require-dev
+
+q 1 Composer ne işe yarar? || What is Composer for?
+- PHP kodunu derler || It compiles PHP code
+- Veritabanını yönetir || It manages the database
+* Projenin paketlerini yönetir || It manages the project's packages
+why: composer.json'da istenen paketleri vendor/ klasörüne indirir ve autoload dosyasını üretir. || It downloads the packages composer.json asks for into vendor/ and writes the autoload file.
+
+q 1 vendor/ klasörü git'e eklenir mi? || Does the vendor/ folder go into git?
+* Hayır, composer install yeniden kurar || No, composer install brings it back
+- Evet, yoksa kod çalışmaz || Yes, or the code won't run
+- Yalnızca canlı sunucuda || Only on the production server
+why: composer.json ve composer.lock yeterlidir. vendor/ bunlardan aynen kurulur. || composer.json and composer.lock are enough. vendor/ is rebuilt from them exactly.
+
+q 1 namespace ne sağlar? || What does a namespace give you?
+- Kodun daha hızlı çalışmasını || Faster code
+* Aynı adlı sınıfların karışmamasını || Classes with the same name don't clash
+- Sınıfın gizli kalmasını || The class stays hidden
+why: App\Models\User ile Vendor\User farklı sınıflardır. || App\Models\User and Vendor\User are different classes.
+
+q 2 Canlıya çıkarken hangi komut kullanılır? || Which command is used when deploying?
+- composer update || composer update
+* composer install --no-dev || composer install --no-dev
+- composer require --dev || composer require --dev
+why: install lock dosyasındaki sürümleri aynen kurar. update yeni sürümler seçer ve test edilmemiş kod getirebilir. || install puts in the exact versions of the lock file. update picks new ones and may bring in untested code.
+
+q 2 Sürüm kısıtı ^2.3 hangilerine izin verir? || Which versions does the constraint ^2.3 allow?
+- Yalnızca 2.3.x || Only 2.3.x
+- 2.3 ve sonrası, 3.0 dahil || 2.3 and later, 3.0 included
+* 2.3 ve sonrası, 3.0 hariç || 2.3 and later, 3.0 not included
+why: ^ kırıcı değişiklik beklenmeyen sürümleri kabul eder; ana sürüm değişince durur. || ^ accepts versions where no breaking change is expected, and stops at the next major one.
+
+q 3 PSR-4 ayarı "App\\": "app/" iken App\Services\Billing\Invoice sınıfı nerede olmalı? || With the PSR-4 setting "App\\": "app/", where must the class App\Services\Billing\Invoice be?
+* app/Services/Billing/Invoice.php || app/Services/Billing/Invoice.php
+- app/Invoice.php || app/Invoice.php
+- App/services/billing/invoice.php || App/services/billing/invoice.php
+why: Namespace klasöre, sınıf adı dosyaya birebir karşılık gelir. Büyük/küçük harf farkı Windows'ta çalışıp Linux'ta patlar. || The namespace maps to folders and the class name to the file, letter for letter. Wrong case may work on Windows and break on Linux.
+
+q 3 İki paket aynı kütüphanenin farklı ana sürümlerini istiyor. Composer ne yapar? || Two packages want different major versions of the same library. What does Composer do?
+- İki sürümü de yan yana kurar || Installs both side by side
+* Kurmaz, çakışmayı bildirir || Refuses and reports the conflict
+- Sessizce yenisini seçer || Silently picks the newer
+why: PHP'de bir sınıf bir kez tanımlanabilir, bu yüzden paketin tek sürümü olur. composer why-not nedenini gösterir. || A class can be defined once in PHP, so a package has one version. composer why-not shows the reason.
+
+q 4 Canlıda composer dump-autoload --classmap-authoritative ne kazandırır, riski nedir? || What does composer dump-autoload --classmap-authoritative gain in production, and what's the risk?
+- Sınıflar önceden belleğe yüklenir; bellek dolar || Classes are loaded into memory first; memory fills up
+- Paketler otomatik güncellenir; kod bozulabilir || Packages update by themselves; code may break
+* Dosya sistemi aranmaz; sonradan üretilen sınıf bulunmaz || The file system isn't searched; classes made later aren't found
+why: Haritada olmayan sınıf için diske hiç bakılmaz. Çalışırken sınıf üreten kod varsa bulunamaz. || For a class not in the map the disk is never checked, so code that writes classes while running would break.
+
+i 2 composer.json ile composer.lock arasındaki fark nedir? || What is the difference between composer.json and composer.lock?
++ json izin verilen aralıkları, lock kurulan kesin sürümleri tutar || json holds the ranges allowed, lock the exact versions installed
++ Uygulamada lock git'e eklenir || In an application the lock file goes into git
++ install lock'a, update json'a bakar || install reads the lock, update the json
+
+i 3 Projeye yeni bir paket eklemeden önce nelere bakarsın? || What do you check before adding a package to a project?
++ Bakımı, sürüm geçmişi, açık sorunları || Its upkeep, release history, open issues
++ Lisansı ve getirdiği diğer bağımlılıklar || Its licence and the dependencies it brings
++ composer audit ile bilinen açıklar || Known holes with composer audit
+
+i 4 Bağımlılık tedarik zinciri risklerini bir ekipte nasıl yönetirsin? || How do you manage dependency supply-chain risks in a team?
++ Lock dosyası, CI'da composer audit, düzenli küçük güncellemeler || The lock file, composer audit in CI, small regular updates
++ Eklenti ve script çalıştırma iznini kısıtlar (allow-plugins) || Limits which plugins and scripts may run (allow-plugins)
++ Kritik paketleri aynalar ya da kendi içine alır || Mirrors or brings in-house the critical packages
+
+@topic php-enums-readonly | Enum ve readonly | Enums and readonly
+doc: https://www.php.net/manual/en/language.enumerations.php
+doc: https://www.php.net/manual/en/language.oop5.properties.php#language.oop5.properties.readonly-properties
+match: enum, readonly, tryFrom, ::from(, ::cases(), BackedEnum
+
+q 1 Enum ne için kullanılır? || What is an enum for?
+* Belli sayıdaki seçeneği tip yapmak için || Making a fixed set of choices a type
+- Sayıları hızlı toplamak için || Adding numbers fast
+- Diziyi sıralı tutmak için || Keeping an array sorted
+why: Sipariş durumu gibi değerler için: yanlış bir metin yazmak artık mümkün olmaz. || For values such as an order's status: writing a wrong text is no longer possible.
+
+q 1 Bu enum'un Paid değerine nasıl ulaşılır? || How do you get to this enum's Paid?
+| enum Status { case Pending; case Paid; }
+- Status->Paid || Status->Paid
+* Status::Paid || Status::Paid
+- new Status('Paid') || new Status('Paid')
+why: Case'lere sabit gibi :: ile ulaşılır. Enum new ile oluşturulamaz. || Cases are reached with ::, like constants. An enum can't be made with new.
+
+q 1 readonly bir özelliğe değer atandıktan sonra ne olur? || What happens to a readonly property once it has a value?
+- Yalnızca aynı sınıf değiştirebilir || Only the same class can change it
+- Her istekte sıfırlanır || It's reset on each request
+* Bir daha değiştirilemez || It can't be changed again
+why: İkinci atama Error fırlatır, sınıfın içinden bile olsa. || A second assignment throws an Error, even from inside the class.
+
+q 2 Veritabanından gelen metin geçersiz olabilir. Hangisi hata yerine null döndürür? || The text from the database may be invalid. Which gives null and not an error?
+| enum Status: string { case Pending = 'pending'; case Paid = 'paid'; }
+- Status::from($text) || Status::from($text)
+* Status::tryFrom($text) || Status::tryFrom($text)
+- Status::cases($text) || Status::cases($text)
+why: from geçersiz değerde ValueError fırlatır, tryFrom null döndürür. || from throws a ValueError for an invalid value, tryFrom gives null.
+
+q 2 Bu iki satır ne yazar? || What do these two lines print?
+| enum Status: string { case Paid = 'paid'; }
+| echo Status::Paid->name, ' ', Status::Paid->value;
+* Paid paid || Paid paid
+- paid Paid || paid Paid
+- Status paid || Status paid
+why: name case'in adı, value ise saklanan karşılığıdır. value yalnızca değerli (backed) enum'larda vardır. || name is the case's name, value what is stored for it. Only backed enums have value.
+
+q 3 readonly bir özellik nesne tutuyor. Bu kod ne yapar? || A readonly property holds an object. What does this code do?
+| class Order { public function __construct(public readonly DateTime $at) {} }
+| $o = new Order(new DateTime('2026-01-01'));
+| $o->at->modify('+1 day');
+- Error fırlatır || It throws an Error
+- Hiçbir şey değişmez || Nothing changes
+* Tarihi bir gün ileri alır || It moves the date on by a day
+why: readonly yalnızca yeniden atamayı engeller, içteki nesneyi dondurmaz. DateTimeImmutable kullanmak bunu çözer. || readonly only stops reassignment; it doesn't freeze the object inside. DateTimeImmutable solves that.
+
+q 3 readonly nesnenin tek alanını değiştirilmiş bir kopyasını nasıl alırsın (PHP 8.5+)? || How do you get a copy of a readonly object with one field changed (PHP 8.5+)?
+since: PHP 8.5
+- $copy = $order; $copy->total = 5; || $copy = $order; $copy->total = 5;
+* clone($order, ['total' => 5]) || clone($order, ['total' => 5])
+- $order->with->total = 5; || $order->with->total = 5;
+why: clone yeni değerleri kopyaya yazar, asıl nesne değişmez. readonly özelliğin sınıf dışından verilebilmesi için public(set) olması gerekir. || clone writes the new values into the copy; the original stays. To set a readonly property from outside the class, it must be public(set).
+
+q 4 Durum enum'una her yeni case eklenince unutulan yerler hata çıkarıyor. Hangisi bunu erken yakalar? || Each new case in the status enum breaks places nobody remembered. What catches this early?
+- Her match'e default kolu eklemek || Adding a default arm to every match
+* default'suz match ve statik analiz || match without a default, and static analysis
+- Enum yerine sabitler kullanmak || Using constants in place of the enum
+why: default yeni case'i sessizce yutar. Kolları tam yazılmış match'te PHPStan eksik case'i kod çalışmadan bildirir. || A default swallows the new case in silence. When a match lists its arms, PHPStan reports the missing case before the code runs.
+
+i 2 Sipariş durumunu string yerine enum yapmanın faydası nedir? || What do you gain by making an order's status an enum, not a string?
++ Yazım hataları ve geçersiz değerler engellenir || Typos and invalid values are stopped
++ Fonksiyon imzası neyi kabul ettiğini söyler || The function's signature says what it accepts
++ Etiket gibi davranışlar enum'a metot olur || Behaviour such as labels becomes methods on the enum
+
+i 3 Pure enum ile backed enum arasında nasıl seçim yaparsın? || How do you choose between a pure and a backed enum?
++ Veritabanı ya da API'ye yazılıyorsa backed || Backed when it goes to a database or an API
++ Saklanan değer değişirse eski kayıtlar bozulur || Changing the stored value breaks old records
++ from ve tryFrom'u sınırda kullanır || Uses from and tryFrom at the edge
+
+i 4 Durum geçiş kurallarını (hangi durumdan hangisine geçilebilir) nerede tutarsın? || Where do you keep the rules for moving from one state to another?
++ Tek yerde: enum metodu ya da durum makinesi || In one place: an enum method or a state machine
++ Geçişi veritabanında koşullu güncellemeyle de korur || Also guards the move with a conditional update in the database
++ Geçiş geçmişini kaydeder || Records the history of moves
+
+@topic php-closures | Closure'lar | Closures
+doc: https://www.php.net/manual/en/functions.anonymous.php
+doc: https://www.php.net/manual/en/functions.arrow.php
+match: fn, callable, Closure, __invoke, array_map, usort, use (&, (...)
+
+q 1 Bu kod ne yazar? || What does this code print?
+| $double = fn ($n) => $n * 2;
+| echo $double(4);
+- fn || fn
+* 8 || 8
+- 4 || 4
+why: Ok fonksiyonu tek bir ifadenin sonucunu döndürür ve değişken gibi saklanabilir. || An arrow function returns the result of one expression and can be kept in a variable.
+
+q 1 Closure nedir? || What is a closure?
+- Kapatılmış bir dosya || A closed file
+- Değiştirilemeyen bir sınıf || A class that can't change
+* Değişkene konabilen adsız fonksiyon || A nameless function you can put in a variable
+why: Başka fonksiyonlara parametre olarak da verilebilir: array_map, usort gibi. || It can also be passed to other functions, such as array_map and usort.
+
+q 1 Normal closure dışarıdaki $rate değişkenini nasıl görür? || How does an ordinary closure see the outer variable $rate?
+* use ($rate) ile || With use ($rate)
+- global $rate ile || With global $rate
+- Kendiliğinden || By itself
+why: function () için dış değişkenler use ile verilir. Ok fonksiyonu ise onları kendiliğinden alır. || With function () outer variables are handed in by use. An arrow function takes them by itself.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| $rate = 10;
+| $f = function () use ($rate) { return $rate; };
+| $rate = 20;
+| echo $f();
+- 20 || 20
+* 10 || 10
+- Hata verir || It fails
+why: use değeri closure oluşurken kopyalar. Sonraki değişiklik görünmez; görünmesi için use (&$rate) gerekir. || use copies the value when the closure is made. Later changes aren't seen; for that you'd need use (&$rate).
+
+q 2 Bu kod ne yazar? || What does this code print?
+| $total = 0;
+| $add = fn ($n) => $total += $n;
+| $add(5);
+| echo $total;
+- 5 || 5
+- Hata verir || It fails
+* 0 || 0
+why: Ok fonksiyonu dış değişkeni kopya olarak alır; içeride değiştirmek dışarıyı etkilemez. || An arrow function gets a copy of the outer variable; changing it inside doesn't affect the outside.
+
+q 3 strtoupper'ı closure olarak vermenin PHP 8.1+ yazımı hangisi? || How do you pass strtoupper as a closure in PHP 8.1+?
+- array_map(strtoupper, $names) || array_map(strtoupper, $names)
+* array_map(strtoupper(...), $names) || array_map(strtoupper(...), $names)
+- array_map(&strtoupper, $names) || array_map(&strtoupper, $names)
+why: f(...) fonksiyonu çağırmaz, ondan bir Closure üretir. $obj->method(...) ile metotlar da böyle verilir. || f(...) doesn't call the function, it makes a Closure of it. Methods go the same way: $obj->method(...).
+
+q 3 PHP 8.6'da bu satır ne üretir? || What does this line make in PHP 8.6?
+since: PHP 8.6
+| $slug = str_replace(' ', '-', ?);
+- Söz dizimi hatası || A syntax error
+- Boş bir string || An empty string
+* Tek parametre bekleyen bir closure || A closure waiting for one argument
+why: ? yerine sonradan verilecek argüman gelir (partial application): $slug('a b') sonucu "a-b" olur. || ? stands for an argument given later (partial application): $slug('a b') gives "a-b".
+
+q 4 Uzun yaşayan bir worker'da sınıf içindeki closure'lar belleği şişiriyor. En olası neden hangisi? || In a long-running worker, closures made in a class bloat the memory. What is the likely cause?
+- Closure'lar her çağrıda diske yazılır || Closures are written to disk on each call
+* Closure $this'i tutar ve nesneyi canlı bırakır || A closure holds $this and keeps the object alive
+- Closure'ların belleği hiç geri verilmez || A closure's memory is never given back
+why: Sınıfta oluşan closure $this'e bağlanır. Bir listede saklanırsa nesne de serbest kalmaz; gerekmiyorsa static fn kullan. || A closure made in a class is bound to $this. Kept in a list, it keeps the object too; use static fn when $this isn't needed.
+
+i 2 function () use (...) ile fn () arasındaki farklar neler? || What are the differences between function () use (...) and fn ()?
++ fn tek ifadedir ve sonucu kendiliğinden döner || fn is one expression and returns its result
++ fn dış değişkenleri kendiliğinden, kopya olarak alır || fn takes outer variables by itself, as copies
++ Çok satırlı iş için function || function for work of several lines
+
+i 3 callable, Closure ve __invoke'lu sınıf arasında nasıl seçim yaparsın? || How do you choose between callable, Closure and a class with __invoke?
++ Closure tipi özelliklerde de yazılabilir, callable yazılamaz || Closure can type a property, callable can't
++ Bağımlılığı ya da testi olan iş için sınıf || A class for work with dependencies or tests
++ f(...) ile var olan metodu verir || Hands over an existing method with f(...)
+
+i 4 Closure'ların kuyruk ve cache gibi serileştirilen yerlerdeki sorunlarını anlat. || Explain the trouble with closures where things are serialized, such as queues and caches.
++ PHP closure'ı kendisi serileştiremez || PHP itself can't serialize a closure
++ Laravel kaynak kodunu imzalayıp saklar; deploy sonrası eski kod çalışabilir || Laravel stores the source, signed; after a deploy old code may run
++ Kalıcı işler için adlı sınıf önerir || Suggests named classes for lasting work
+
+@topic php-generators | Generator'lar ve bellek | Generators and memory
+doc: https://www.php.net/manual/en/language.generators.php
+doc: https://www.php.net/manual/en/features.gc.php
+match: yield, yield from, Generator, iterable, memory_get_usage, memory_limit, SplFileObject, fgets, gc_collect_cycles
+
+q 1 İçinde yield olan fonksiyon çağrılınca ne döner? || What does calling a function with yield in it give you?
+* Generator nesnesi || A Generator object
+- İlk değer || The first value
+- Dolu bir dizi || A full array
+why: Fonksiyonun gövdesi çağrıda çalışmaz; değerler foreach istedikçe üretilir. || The function's body doesn't run at the call; values are made as foreach asks for them.
+
+q 1 Generator'ın diziye göre asıl avantajı nedir? || What is a generator's main advantage over an array?
+- Elemanlara rastgele erişim sağlar || It gives random access to items
+* Bütün değerleri bellekte tutmaz || It doesn't hold every value in memory
+- Değerleri kendiliğinden sıralar || It sorts the values by itself
+why: Bir seferde tek değer üretir. Büyük dosya ya da sorgu sonucu küçük bellekle işlenir. || It makes one value at a time, so a large file or query result needs little memory.
+
+q 1 memory_limit aşılınca ne olur? || What happens when memory_limit is exceeded?
+- PHP limiti kendisi yükseltir || PHP raises the limit itself
+- Yalnızca bir uyarı yazılır || Only a warning is written
+* Script ölümcül hatayla durur || The script stops with a fatal error
+why: "Allowed memory size exhausted" hatası try/catch ile yakalanamaz. || The "Allowed memory size exhausted" error can't be caught with try/catch.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| function gen() { echo 'A'; yield 1; echo 'B'; }
+| $g = gen();
+| echo 'C';
+- AC || AC
+* C || C
+- ABC || ABC
+why: gen() çağrısı gövdeyi başlatmaz. İlk değer istenene kadar 'A' yazılmaz. || Calling gen() doesn't start its body. 'A' isn't printed until the first value is asked for.
+
+q 2 2 GB'lık CSV dosyasını işleyeceksin. Hangisi uygundur? || You have a 2 GB CSV file to process. Which fits?
+- file() ile bütün satırları almak || Getting all the lines with file()
+- file_get_contents ve explode || file_get_contents and explode
+* fgetcsv ile satır satır yield etmek || yielding line by line with fgetcsv
+why: İlk ikisi dosyanın tamamını belleğe alır. Satır satır okumada bellek dosya boyundan bağımsızdır. || The first two take the whole file into memory. Reading by line, memory doesn't depend on the file's size.
+
+q 3 Aynı generator üzerinde ikinci kez foreach çalıştırınca ne olur? || What happens when you foreach over the same generator a second time?
+- Baştan aynı değerleri verir || It gives the same values from the start
+- Sessizce hiçbir şey vermez || It silently gives nothing
+* Exception fırlatır || It throws an exception
+why: Bitmiş generator geri sarılamaz. Yeniden dolaşmak için fonksiyonu tekrar çağırmak gerekir. || A finished generator can't be rewound. To go over it again, call the function again.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| function inner() { yield 1; yield 2; }
+| function outer() { yield 0; yield from inner(); }
+| echo count(iterator_to_array(outer()));
+- 3 || 3
+* 2 || 2
+- 1 || 1
+why: yield from iç anahtarları (0, 1) korur, bu yüzden 0 anahtarı ezilir. preserve_keys: false ile sonuç 3 olur. || yield from keeps the inner keys (0, 1), so key 0 is overwritten. With preserve_keys: false the count is 3.
+
+q 4 Kuyruk worker'ının belleği her işte biraz artıyor. En olası neden hangisi? || A queue worker's memory grows a little with each job. What is the most likely cause?
+* Static dizide biriken veri || Data piling up in a static array
+- Yerel değişkenlerin silinmemesi || Local variables not being freed
+- OPcache'in kapalı olması || OPcache being off
+why: Yerel değişkenler fonksiyon bitince serbest kalır. İstekler arası yaşayan static özellikler, singleton'lar ve sorgu logları birikir. || Locals are freed when the function ends. What lives on piles up: static properties, singletons, query logs.
+
+i 2 yield ile return arasındaki farkı bir örnekle anlat. || Explain the difference between yield and return with an example.
++ return bitirir, yield duraklatır ve kaldığı yerden sürer || return ends it, yield pauses and goes on from there
++ Büyük dosya ya da aralık örneği verir || Gives a large file or a range as an example
++ foreach ile tüketilir || It's consumed with foreach
+
+i 3 Generator'ı ne zaman kullanmazsın? || When would you not use a generator?
++ Veri küçükse ve birkaç kez dolaşılacaksa || When the data is small and is gone over several times
++ Sayı, sıralama ya da rastgele erişim gerekiyorsa || When a count, sorting or random access is needed
++ Geç çalışan hata, çağrıdan uzakta ortaya çıkar || Errors show up late, far from the call
+
+i 4 PHP'nin bellek yönetimini ve uzun yaşayan süreçlerde nasıl izlediğini anlat. || Explain how PHP manages memory and how you watch it in long-running processes.
++ Referans sayımı ve döngüler için ayrı toplayıcı || Reference counting, and a separate collector for cycles
++ memory_get_usage/peak'i iş başına ölçer || Measures memory_get_usage/peak per job
++ Worker'ı belli iş sayısı ya da bellekten sonra yeniden başlatır || Restarts the worker after some jobs or an amount of memory

@@ -1,0 +1,478 @@
+@topic laravel-csrf-xss | CSRF ve XSS | CSRF and XSS
+doc: https://laravel.com/docs/13.x/csrf
+doc: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+match: @csrf, csrf_token, {!!, PreventRequestForgery, VerifyCsrfToken, preventRequestForgery, Content-Security-Policy, strip_tags
+
+q 1 CSRF saldırısı nedir? || What is a CSRF attack?
+- Sunucunun çok sayıda istekle çökertilmesi || Bringing a server down with many requests
+* Başka sitenin, kullanıcı adına istek göndermesi || Another site sending requests in the user's name
+- Parolanın deneyerek bulunması || Finding a password by guessing
+why: Tarayıcı çerezleri kendiliğinden eklediği için istek kullanıcıdan gelmiş gibi görünür. || The browser adds cookies by itself, so the request looks like the user's own.
+
+q 1 Blade'deki POST formuna ne eklenir? || What do you add to a POST form in Blade?
+* @csrf || @csrf
+- @post || @post
+- @secure || @secure
+why: Gizli bir _token alanı ekler. Eksik ve istek doğrulanamıyorsa Laravel 419 döndürür. || It adds a hidden _token field. When it's missing and the request can't be verified, Laravel answers 419.
+
+q 1 XSS saldırısında ne olur? || What happens in an XSS attack?
+- Veritabanı silinir || The database is erased
+- Saldırganın sorgusu veritabanında çalışır || The attacker's query runs in the database
+* Saldırganın script'i kullanıcının tarayıcısında çalışır || The attacker's script runs in the user's browser
+why: Script, kullanıcının oturumuyla istek atabilir ve sayfadaki her şeyi okuyabilir. || The script can send requests with the user's session and read all that's on the page.
+
+q 2 Hangi istek CSRF kontrolünden geçmez, çünkü veri değiştirmemelidir? || Which request isn't checked for CSRF, because it shouldn't change data?
+- POST || POST
+- DELETE || DELETE
+* GET || GET
+why: Bu yüzden silme gibi işler GET linkiyle yapılmaz: bir resim adresi bile onu tetikler. || That's why deleting is never done with a GET link: even an image's address could trigger it.
+
+q 2 Ürün açıklamasında kalın yazı gibi HTML'e izin verilecek. Güvenli yol hangisi? || Product descriptions may have HTML such as bold text. What is the safe way?
+- {!! $product->description !!} yeterlidir || {!! $product->description !!} is enough
+* HTML'i izinli etiket listesiyle temizleyip yazmak || Cleaning the HTML with a list of allowed tags, then printing it
+- İçindeki script sözcüklerini str_replace ile silmek || Removing the word script with str_replace
+why: Bir HTML temizleyici (HTML Purifier, Symfony HtmlSanitizer) kullan. Tek sözcüğü silmek onerror gibi yolları açık bırakır. || Use an HTML sanitizer (HTML Purifier, Symfony HtmlSanitizer). Removing one word leaves ways in such as onerror.
+
+q 3 Laravel 13'te PreventRequestForgery önce neye bakar? || What does PreventRequestForgery look at first in Laravel 13?
+since: Laravel 13
+* Tarayıcının Sec-Fetch-Site başlığına || The browser's Sec-Fetch-Site header
+- Kullanıcının IP adresine || The user's IP address
+- Kullanıcının oturum süresine || How old the user's session is
+why: Aynı kaynaktan gelen istek hemen kabul edilir. Başlık yoksa (eski tarayıcı ya da HTTP) token kontrolüne geçilir. || A same-origin request is let through at once. Without the header (an old browser, or plain HTTP) it falls back to the token.
+
+q 3 Ödeme servisinin webhook'u 419 alıyor. Doğru çözüm hangisi? || A payment provider's webhook gets a 419. What is the right fix?
+- CSRF korumasını bütün uygulamada kapatmak || Turning CSRF protection off for the whole app
+- Webhook'u GET yapmak || Making the webhook a GET
+* O adresi hariç tutup imzayı doğrulamak || Excluding that address and checking the signature
+why: Webhook tarayıcıdan gelmez, token taşıyamaz. Kimin gönderdiği imza ile anlaşılır. || A webhook doesn't come from a browser and can't carry a token. The signature shows who sent it.
+
+q 4 XSS'e karşı ikinci savunma katmanı olarak hangisi en etkilidir? || As a second line of defence against XSS, what works best?
+- JavaScript dosyalarını küçültüp tek dosyada toplamak || Minifying the JavaScript into a single file
+* Nonce kullanan sıkı bir Content-Security-Policy || A strict Content-Security-Policy with nonces
+- Oturum süresini uzatmak || Making sessions last longer
+why: CSP izin verilmeyen script'in çalışmasını engeller; kaçırma unutulsa bile zarar azalır. Vite::useCspNonce() nonce üretir. || CSP stops scripts that aren't allowed, so harm is smaller even if escaping is forgotten. Vite::useCspNonce() makes the nonce.
+
+i 2 CSRF ile XSS arasındaki farkı anlat. || Explain the difference between CSRF and XSS.
++ CSRF: başka site istek yollar, cevabı okuyamaz || CSRF: another site sends a request but can't read the answer
++ XSS: script senin sitende çalışır || XSS: a script runs on your own site
++ Laravel'de korunma: @csrf ve {{ }} || Protection in Laravel: @csrf and {{ }}
+
+i 3 Token ile çalışan bir API'de CSRF gerekir mi? || Does an API that uses tokens need CSRF protection?
++ Authorization başlığı kendiliğinden eklenmez, gerekmez || The Authorization header isn't added by itself, so no
++ Çerezle giriş yapan SPA'da gerekir || A SPA that signs in with cookies does need it
++ SameSite çerezinin etkisini bilir || Knows what SameSite cookies do
+
+i 4 Kullanıcıların HTML ve dosya yüklediği bir uygulamada XSS'i nasıl önlersin? || How do you prevent XSS where users upload HTML and files?
++ Temizleme ve bağlama uygun kaçırma || Sanitizing, and escaping for the context
++ Yüklenen dosyayı ayrı alan adından, doğru başlıkla sunma (SVG dahil) || Serving uploads from another domain with the right headers (SVG too)
++ CSP, HttpOnly çerez, düzenli test || CSP, HttpOnly cookies, regular testing
+
+@topic laravel-passwords | Parola ve hash | Passwords and hashing
+doc: https://laravel.com/docs/13.x/hashing
+doc: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+match: Hash::, bcrypt(, 'hashed', password_hash, needsRehash, Password::min, Auth::attempt, Crypt::
+
+q 1 Parola veritabanında nasıl saklanır? || How is a password stored in the database?
+- Düz metin olarak || As plain text
+* Hash'lenmiş olarak || Hashed
+- Base64 olarak || As Base64
+why: Hash'ten parolaya dönülemez. Base64 ise herkesin geri çevirebildiği bir yazım biçimidir. || A hash can't be turned back into the password. Base64 is just a notation anyone can reverse.
+
+q 1 Girilen parolayı kontrol eden hangisi? || Which one checks the password typed in?
+* Hash::check($plain, $user->password) || Hash::check($plain, $user->password)
+- $plain === $user->password || $plain === $user->password
+- Hash::make($plain) === $user->password || Hash::make($plain) === $user->password
+why: Aynı parolanın hash'i her seferinde farklı çıkar, bu yüzden make sonucu karşılaştırılamaz. || The same password hashes differently each time, so results of make can't be compared.
+
+q 1 'password' => 'hashed' cast'i ne yapar? || What does the cast 'password' => 'hashed' do?
+- Parolayı JSON'da yıldızlarla gösterir || It shows the password as stars in JSON
+- Parolayı e-postayla gönderir || It sends the password by e-mail
+* Atanan parolayı kendiliğinden hash'ler || It hashes the password you assign, by itself
+why: Yeni projelerdeki User bununla gelir. $user->password = 'gizli' yazınca hash saklanır. || User has it in new projects. Writing $user->password = 'secret' stores the hash.
+
+q 2 Hash ile şifreleme (encryption) arasındaki fark nedir? || What is the difference between hashing and encryption?
+- Hash daha uzun, şifreleme daha kısa metin üretir || Hashing makes longer text, encryption shorter
+* Şifreleme anahtarla geri açılır, hash açılmaz || Encryption opens again with the key, a hash doesn't
+- Şifreleme yalnızca dosyalar içindir || Encryption is only for files
+why: Parola için hash, geri okunması gereken API anahtarı için Crypt kullanılır. || Use a hash for passwords, and Crypt for something you must read again, such as an API key.
+
+q 2 Hash'teki tuz (salt) neyi önler? || What does the salt in a hash prevent?
+* Aynı parolaların aynı hash'i vermesini || Equal passwords giving equal hashes
+- Parolanın formda yanlış yazılmasını || The password being mistyped in the form
+- Veritabanının yavaşlamasını || The database slowing down
+why: Böylece hazır tablolarla (rainbow table) toplu kırma işe yaramaz. bcrypt tuzu kendisi ekler. || So ready-made tables (rainbow tables) are no use for cracking in bulk. bcrypt adds the salt itself.
+
+q 3 Parola için md5 ya da sha256 neden uygun değildir? || Why aren't md5 or sha256 suitable for passwords?
+- Sonuçları çok kısadır || Their results are too short
+- PHP bunları desteklemez || PHP doesn't support them
+* Çok hızlıdırlar || They're too fast
+why: Ekran kartı saniyede milyarlarca deneme yapar. bcrypt ve argon2 bilerek yavaştır, maliyeti artırılabilir. || A graphics card tries billions a second. bcrypt and argon2 are slow on purpose, and their cost can be raised.
+
+q 3 BCRYPT_ROUNDS 10'dan 12'ye çıkarıldı. Eski parolalar ne olur? || BCRYPT_ROUNDS went from 10 to 12. What about old passwords?
+- Geçersiz olur, sıfırlanmaları gerekir || They stop working and need a reset
+* Çalışır, girişte yeniden hash'lenir || They work, and are rehashed at sign-in
+- Kendiliğinden hemen güncellenir || They're all updated at once
+why: Maliyet hash'in içinde yazar, eski hash yine kontrol edilir. Laravel girişte rehash yapar; elle Hash::needsRehash ile bakılır. || The cost is written in the hash, so old ones still check out. Laravel rehashes at sign-in; by hand, use Hash::needsRehash.
+
+q 4 "Bu e-posta kayıtlı değil" mesajı giriş ve parola sıfırlamada neden sorundur? || Why is the message "this e-mail isn't registered" a problem at sign-in and password reset?
+- Mesaj çok uzundur || The message is too long
+- Kullanıcının dilinde yazılmamıştır || It isn't in the user's language
+* Kimlerin üye olduğunu ele verir || It gives away who is a member
+why: Saldırgan e-posta listesini dener (user enumeration). İki durumda da aynı mesaj ve benzer süre verilmelidir. || An attacker tries a list of e-mails (user enumeration). Give the same message, in about the same time, in both cases.
+
+i 2 Parolaları neden hash'leriz, Laravel'de nasıl yapılır? || Why do we hash passwords, and how is it done in Laravel?
++ Veritabanı sızarsa parola okunamaz || Passwords can't be read if the database leaks
++ Hash::make/check ya da hashed cast || Hash::make/check or the hashed cast
++ bcrypt ya da argon2, md5 değil || bcrypt or argon2, not md5
+
+i 3 Güvenli bir parola sıfırlama akışı nasıl olur? || What does a safe password reset flow look like?
++ Tek kullanımlık, süreli, rastgele token || A random token, for one use, with a time limit
++ Hesabın olup olmadığını söylemez, hız sınırı vardır || Doesn't reveal whether an account exists; is rate limited
++ Sıfırlayınca öteki oturumları kapatır || Ends other sessions after a reset
+
+i 4 Eski sistemde 2 milyon kullanıcı md5 parolayla duruyor. Nasıl taşırsın? || An old system has 2 million users with md5 passwords. How do you move them?
++ md5 değerlerini hemen bcrypt ile sarar || Wraps the md5 values in bcrypt at once
++ Girişte düz bcrypt'e geçirir || Moves to plain bcrypt at sign-in
++ Uzun süre gelmeyenleri sıfırlamaya zorlar, md5 kolonunu siler || Forces a reset for those long absent, and drops the md5 column
+
+@topic laravel-sanctum | Sanctum ve API girişi | Sanctum and API sign-in
+doc: https://laravel.com/docs/13.x/sanctum
+match: auth:sanctum, createToken, HasApiTokens, plainTextToken, tokenCan, currentAccessToken, statefulApi, personal_access_tokens, bearerToken
+
+q 1 API token'ı ne işe yarar? || What is an API token for?
+* İsteği kimin gönderdiğini gösterir || It shows who sent the request
+- Cevabı sıkıştırıp küçültür || It compresses the response
+- Veritabanını yedekler || It backs up the database
+why: Kullanıcı bir kez giriş yapar, sonraki isteklerde token'ı gönderir. || The user signs in once and sends the token with later requests.
+
+q 1 Token istekte nereye konur? || Where does the token go in a request?
+- Adresin sonuna, ?token= diye || At the end of the address, as ?token=
+* Authorization: Bearer … başlığına || In the Authorization: Bearer … header
+- Cevabın içine || In the response
+why: Adrese yazılan token sunucu loglarında ve tarayıcı geçmişinde kalır. || A token in the address stays in server logs and browser history.
+
+q 1 Route'u yalnızca token'lı kullanıcılara açan middleware hangisi? || Which middleware opens a route only to users with a token?
+- throttle:api || throttle:api
+- guest || guest
+* auth:sanctum || auth:sanctum
+why: Token geçersizse 401 döner. || An invalid token gives a 401.
+
+q 2 createToken('mobil')->plainTextToken neden yalnızca bir kez görülebilir? || Why can createToken('mobile')->plainTextToken be seen only once?
+- Token bir kez kullanılınca silinir || A token is deleted after one use
+- Laravel onu yalnızca e-postayla gönderir || Laravel only sends it by e-mail
+* Veritabanında yalnızca hash'i durur || The database only holds its hash
+why: Sızan veritabanından token çıkarılamaz. Kullanıcı kaybederse yenisi üretilir. || Tokens can't be taken from a leaked database. If the user loses it, make a new one.
+
+q 2 Aynı alan adındaki kendi SPA'n (Vue/React) için Sanctum ne önerir? || What does Sanctum advise for your own SPA (Vue/React) on the same domain?
+* Çerez tabanlı oturum || Sessions with cookies
+- localStorage'da token || A token in localStorage
+- Her istekte parola || The password on each request
+why: HttpOnly çereze JavaScript ulaşamaz; localStorage'daki token XSS ile çalınabilir. || JavaScript can't reach an HttpOnly cookie; a token in localStorage can be stolen through XSS.
+
+q 3 Kullanıcı "bu cihazdan çık" dedi. Yalnızca o token'ı silen hangisi? || A user chose "sign out of this device". Which removes only that token?
+- $request->user()->tokens()->delete() || $request->user()->tokens()->delete()
+* $request->user()->currentAccessToken()->delete() || $request->user()->currentAccessToken()->delete()
+- Auth::logout() || Auth::logout()
+why: tokens()->delete() bütün cihazlardan çıkarır. || tokens()->delete() signs out of every device.
+
+q 3 Token yalnızca sipariş okuyabilsin. createToken('rapor', ['orders:read']) yeterli mi? || A token may only read orders. Is createToken('report', ['orders:read']) enough?
+- Evet, Laravel gerisini kendisi engeller || Yes, Laravel blocks the rest by itself
+- Hayır, ability yalnızca Passport'ta kullanılabilir || No, abilities only work in Passport
+* Hayır, tokenCan ya da middleware ile denetlenmeli || No, check it with tokenCan or middleware
+why: Ability yalnızca bir etikettir. Route'ta abilities: middleware'i ya da kodda tokenCan gerekir. Kullanıcının kendi yetkisi ayrıca denetlenir. || An ability is only a label. It takes the abilities: middleware on the route, or tokenCan in code. The user's own permissions are checked as well.
+
+q 4 Sanctum token'ları varsayılan olarak ne zaman sona erer? Buna göre ne yapılmalı? || When do Sanctum tokens expire by default, and what follows from it?
+- 1 saat sonra; süreyi sen uzatırsın || After 1 hour; you make it longer
+* Hiç; süre ve temizlik sen ayarlarsın || Never; you set expiry and pruning
+- Oturum kapanınca; bir şey gerekmez || When the session ends; nothing to do
+why: expiration ayarı ya da createToken'ın üçüncü parametresi verilir, sanctum:prune-expired zamanlanır. || Set expiration, or the third parameter of createToken, and schedule sanctum:prune-expired.
+
+i 2 Oturum (çerez) ile token tabanlı girişi karşılaştır. || Compare signing in with sessions (cookies) and with tokens.
++ Çerezi tarayıcı kendisi yollar, CSRF gerekir || Browsers send cookies by themselves, so CSRF matters
++ Token'ı istemci saklar ve ekler || The client keeps and adds the token
++ Web için oturum, mobil için token || Sessions for the web, tokens for mobile
+
+i 3 Mobil uygulama için token akışını nasıl kurarsın? || How do you set up tokens for a mobile app?
++ Cihaz adıyla token, güvenli depoda saklama || A token named by device, kept in secure storage
++ Süre, iptal ve cihaz listesi || Expiry, revoking and a list of devices
++ Giriş ucunda hız sınırı || Rate limiting on sign-in
+
+i 4 Sanctum, Passport ve hazır kimlik sağlayıcı (Auth0, Keycloak) arasında nasıl karar verirsin? || How do you decide between Sanctum, Passport and a ready identity provider (Auth0, Keycloak)?
++ Kendi istemcilerin için Sanctum || Sanctum for your own clients
++ Üçüncü taraflara OAuth2 gerekiyorsa Passport || Passport when third parties need OAuth2
++ Birçok uygulamada tek giriş ve kurumsal gereksinimde sağlayıcı || A provider for single sign-on and enterprise needs
+
+@topic laravel-policies | Policy ve gate'ler | Policies and gates
+doc: https://laravel.com/docs/13.x/authorization
+match: Policy, Gate::, authorize(, ->can(, #[Authorize, Response::deny, @can, before(User
+
+q 1 Authentication ile authorization farkı nedir? || How do authentication and authorization differ?
+- İkisi aynı şeydir || They're the same
+- İlki neye iznin olduğu, ikincisi kim olduğun || The first: what you may do; the second: who you are
+* İlki kim olduğun, ikincisi neye iznin olduğu || The first: who you are; the second: what you may do
+why: Giriş yapmak kimliği gösterir. Policy ve gate izinleri denetler. || Signing in shows identity. Policies and gates check permissions.
+
+q 1 Policy sınıfı neyi toplar? || What does a policy class gather?
+* Bir modelle ilgili izin kurallarını || The permission rules for one model
+- Parola kurallarını || Password rules
+- Formun doğrulama kurallarını || A form's validation rules
+why: PostPolicy içinde view, update ve delete gibi metotlar bulunur ve true ya da false döner. || PostPolicy has methods such as view, update and delete that return true or false.
+
+q 1 Policy izin vermezse kullanıcı hangi kodu alır? || Which code does the user get when a policy refuses?
+- 200 || 200
+* 403 || 403
+- 404 || 404
+why: 403 "kim olduğunu biliyorum ama iznin yok" demektir. Varlığı da gizlemek için denyAsNotFound ile 404 verilebilir. || 403 means "I know who you are, but you may not". To hide that it exists, denyAsNotFound gives a 404.
+
+q 2 Yazıyı yalnızca sahibi değiştirebilsin. Policy metodu hangisi? || Only its owner may change a post. Which policy method?
+- update(User $user): bool { return true; } || update(User $user): bool { return true; }
+- update(User $user, Post $post): bool { return $user->exists; } || update(User $user, Post $post): bool { return $user->exists; }
+* update(User $user, Post $post): bool { return $user->id === $post->user_id; } || update(User $user, Post $post): bool { return $user->id === $post->user_id; }
+why: Laravel giriş yapan kullanıcıyı ve modeli verir. || Laravel passes the signed-in user and the model.
+
+q 2 Blade'de Düzenle düğmesini @can ile gizledin. Bu yeterli mi? || You hid the Edit button in Blade with @can. Is that enough?
+- Evet, düğme yoksa istek de olmaz || Yes: no button, no request
+* Hayır, route'ta da yetki denetlenmeli || No, the route must check permission too
+- Evet, @can isteği de engeller || Yes, @can also blocks the request
+why: İstek elle gönderilebilir. Gizlemek yalnızca kullanım kolaylığıdır. || The request can be sent by hand. Hiding is only a convenience.
+
+q 3 Policy'deki before metodu yöneticiye true, ötekilere false döndürüyor. Sonuç ne olur? || A policy's before gives true for admins and false for everyone else. What happens?
+* Yönetici olmayan herkes reddedilir || Everyone who isn't an admin is refused
+- Ötekilerde asıl metot çalışır || The real method runs for the others
+- Herkese izin verilir || Everyone is allowed
+why: null dışındaki her sonuç kesindir. Asıl metoda geçmek için null döndürülmelidir. || Any result other than null is final. Return null to go on to the real method.
+
+q 3 Policy yazdın ama giriş yapmamış ziyaretçiye hep "yasak" çıkıyor. Neden? || You wrote a policy, but visitors who aren't signed in are always refused. Why?
+- Policy'ler yalnızca API'de çalışır || Policies only work in APIs
+* User parametresi null kabul etmiyor || The User parameter doesn't accept null
+- Policy'nin eski hali önbellekte kalmıştır || An old version of the policy is cached
+why: Laravel misafir için metodu hiç çağırmaz. ?User $user yazılırsa çağırır. || Laravel doesn't call the method for guests. Write ?User $user and it does.
+
+q 4 Liste ucu herkesin faturalarını döndürüyor, tek fatura ucu ise korumalı. Doğru düzeltme hangisi? || The list endpoint returns everyone's invoices, though the single one is guarded. What is the right fix?
+- Listede her fatura için policy çağırıp 403 vermek || Calling the policy for each invoice and giving a 403
+- Başkalarının faturalarını frontend'de gizlemek || Hiding other people's invoices in the frontend
+* Sorguyu kullanıcının görebildikleriyle sınırlamak || Limiting the query to what the user may see
+why: Policy tek kayıt içindir. Listede izin sorgunun koşulu olmalıdır; yoksa sayfalama da yanlış olur. || A policy is for one record. For a list, permission belongs in the query's condition, or paging goes wrong too.
+
+i 2 Gate ile policy arasındaki fark nedir? || What is the difference between a gate and a policy?
++ Gate: modele bağlı olmayan basit izin || A gate: a simple permission not tied to a model
++ Policy: bir modelin izinleri tek sınıfta || A policy: one model's permissions in a class
++ Her birine örnek || An example of each
+
+i 3 Yetki kontrolünü nerelerde yaparsın: route, controller, form request, servis? || Where do you check permission: route, controller, form request, service?
++ Kural tek yerde (policy), çağrı girişte || The rule in one place (policy), called at the entrance
++ Komut ve job'ların o yoldan geçmediğini bilir || Knows commands and jobs don't come that way
++ Unutulan route için test ya da genel kural || A test or a general rule for forgotten routes
+
+i 4 Rol, izin ve kaynak sahipliğini birleştiren bir yetki modeli tasarla. || Design a permission model that joins roles, permissions and ownership.
++ Kod rolü değil, izni sorar || Code asks for permissions, not roles
++ Kiracı ve sahiplik koşulu policy'de ve sorguda || Tenant and ownership in the policy and in the query
++ Denetim kaydı ve izin değişince önbelleğin temizlenmesi || An audit log, and clearing caches when permissions change
+
+@topic laravel-sql-injection | SQL injection | SQL injection
+doc: https://laravel.com/docs/13.x/queries#raw-expressions
+doc: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+match: DB::raw, whereRaw, selectRaw, orderByRaw, DB::select, DB::statement, orderBy($request, havingRaw
+
+q 1 SQL injection nedir? || What is SQL injection?
+* Kullanıcı girdisinin SQL komutu olarak çalışması || User input running as an SQL command
+- Kullanıcının veritabanı parolasını tahmin etmesi || A user guessing the database password
+- Tabloya çok kayıt eklenmesi || Adding many rows to a table
+why: Girdi sorgu metnine eklenirse saldırgan sorgunun anlamını değiştirebilir. || If input is joined into the query's text, an attacker can change what the query means.
+
+q 1 Hangisi güvenlidir? || Which one is safe?
+- DB::select("select * from users where email = '$email'") || DB::select("select * from users where email = '$email'")
+- User::whereRaw("email = '$email'")->first() || User::whereRaw("email = '$email'")->first()
+* User::where('email', $email)->first() || User::where('email', $email)->first()
+why: where değeri sorgudan ayrı gönderir (binding), SQL olarak okunmaz. || where sends the value apart from the query (a binding), so it's never read as SQL.
+
+q 1 Binding ne demektir? || What does binding mean?
+- İki tabloyu birleştirmek || Joining two tables
+* Değerin ? yerine ayrıca gönderilmesi || Sending the value separately, in place of a ?
+- Sorgunun sonucunu dosyaya kaydetmek || Saving the query's result to a file
+why: Veritabanı sorguyu ve değeri ayrı alır; değer komuta dönüşemez. || The database gets the query and the value apart, so the value can't become a command.
+
+q 2 whereRaw kullanman gerekiyor. Güvenli yazımı hangisi? || You need whereRaw. What is the safe way to write it?
+- whereRaw("total > $min") || whereRaw("total > $min")
+* whereRaw('total > ?', [$min]) || whereRaw('total > ?', [$min])
+- whereRaw('total > ' . e($min)) || whereRaw('total > ' . e($min))
+why: Ham sorgularda da ikinci parametre binding alır. e() HTML içindir, SQL'i korumaz. || Raw queries take bindings too, as the second parameter. e() is for HTML and doesn't protect SQL.
+
+q 2 Bu kodda açık var mı? || Is there a hole in this code?
+| $users = User::orderBy($request->input('sort'))->get();
+- Hayır, orderBy her zaman güvenlidir || No, orderBy is always safe
+- Evet, yalnızca kayıt çoksa || Yes, but only with many records
+* Evet, kolon adı binding olamaz || Yes, a column name can't be a binding
+why: Laravel kolon adlarının güvenliğini garanti etmez. İzin verilen adların listesiyle karşılaştır. || Laravel doesn't promise that column names are safe. Check them against a list of allowed names.
+
+q 3 Aramada kullanıcı "%" yazınca bütün kayıtlar geliyor. Bu nedir? || Typing "%" in the search brings every record. What is this?
+| Product::where('name', 'like', "%{$term}%")->get();
+- SQL injection, binding çalışmıyor || SQL injection; bindings aren't working
+* Injection değil, ama % ve _ kaçırılmalı || Not injection, but % and _ should be escaped
+- Laravel'in bilinen bir hatası || A known bug in Laravel
+why: Değer yine binding ile gider; % ve _ LIKE içinde jokerdir. addcslashes($term, '%_\\') ile kaçırılabilir. || The value still goes as a binding; % and _ are wildcards in LIKE. Escape them with addcslashes($term, '%_\\').
+
+q 3 Uygulamanın veritabanı kullanıcısı için en doğru yetki hangisi? || What is the right permission for the app's database user?
+* Yalnızca gereken tablolarda okuma ve yazma || Reading and writing only the tables it needs
+- Sorun çıkmaması için bütün yetkiler || Every permission, to avoid trouble
+- Yalnızca okuma || Reading only
+why: Bir açık bulunsa bile zarar sınırlı kalır. Migration'lar için ayrı, daha yetkili bir kullanıcı kullanılabilir. || Even if a hole is found, the harm is limited. Migrations can use a separate user with more rights.
+
+q 4 Büyük bir kod tabanında SQL injection riskini en verimli nasıl tararsın? || How do you search a large codebase for SQL injection most efficiently?
+- Bütün dosyaları baştan sona tek tek okuyarak || By reading every file from start to end
+- Giriş formuna örnek saldırılar yazıp deneyerek || By trying sample attacks in the login form
+* Raw çağrıları bulup değişken karışanları inceleyerek || By finding raw calls and checking those with variables
+why: DB::raw, *Raw, DB::select, statement ve unprepared aranır; statik analiz kuralı da CI'a eklenir. || Look for DB::raw, *Raw, DB::select, statement and unprepared, and add a static analysis rule to CI.
+
+i 2 SQL injection'ı bir örnekle anlat. Eloquent nasıl korur? || Explain SQL injection with an example. How does Eloquent protect you?
++ ' OR 1=1 gibi bir girdi örneği || An input such as ' OR 1=1
++ PDO binding || PDO bindings
++ Raw metotlarda korumanın kalktığı || Raw methods lose that protection
+
+i 3 Kullanıcının kolon, sıralama yönü ve filtre seçtiği bir listeyi güvenli yaz. || Write a list safely where users choose column, direction and filters.
++ Kolonlar için izin listesi || An allow-list for columns
++ Yön yalnızca asc ya da desc || Direction only asc or desc
++ Değerler binding ile, doğrulanmış || Values by binding, validated
+
+i 4 Canlıda SQL injection açığı bildirildi. Adım adım ne yaparsın? || A SQL injection hole is reported in production. What do you do, step by step?
++ Açığı kapatır, gerekirse ucu geçici kapatır || Closes the hole, switching the endpoint off if need be
++ Loglardan kullanılıp kullanılmadığını ve sızan veriyi araştırır || Looks in the logs for abuse and leaked data
++ Anahtarları yeniler, bildirir, benzerlerini tarar ve test ekler || Renews keys, notifies, looks for similar ones and adds tests
+
+@topic laravel-rate-limiting | Hız sınırlama | Rate limiting
+doc: https://laravel.com/docs/13.x/routing#rate-limiting
+doc: https://laravel.com/docs/13.x/rate-limiting
+match: throttle:, RateLimiter::, Limit::perMinute, tooManyAttempts, ->by(, 429, Retry-After
+
+q 1 Hız sınırlama ne yapar? || What does rate limiting do?
+- Yavaş sayfaları bulup hızlandırır || It finds slow pages and speeds them up
+* Belli sürede atılabilecek isteği sınırlar || It limits requests within a period
+- İnternet hızını artırır || It makes the internet faster
+why: Parola denemelerini, kötüye kullanımı ve hatalı istemcileri durdurur. || It stops password guessing, abuse and faulty clients.
+
+q 1 throttle:60,1 ne demektir? || What does throttle:60,1 mean?
+* Dakikada 60 istek || 60 requests a minute
+- 60 dakikada 1 istek || 1 request in 60 minutes
+- 60 saniyelik bekleme || A 60-second wait
+why: İlk sayı istek, ikinci sayı dakikadır. || The first number is requests, the second is minutes.
+
+q 1 Sınır aşılınca hangi HTTP kodu döner? || Which HTTP code comes back when the limit is passed?
+- 404 || 404
+- 500 || 500
+* 429 || 429
+why: Too Many Requests. Retry-After başlığı ne kadar beklenmesi gerektiğini söyler. || Too Many Requests. The Retry-After header says how long to wait.
+
+q 2 Bu sınırlayıcıda by ne işe yarar? || What is by for in this limiter?
+| RateLimiter::for('api', fn (Request $r) =>
+|     Limit::perMinute(60)->by($r->user()?->id ?: $r->ip()));
+- Sınırı kimin tanımladığını belirtir || It says who defined the limit
+- Kullanıcıları sıraya sokar || It puts users in a queue
+* Sayacı kullanıcı ya da IP başına ayırır || It keeps a counter per user or IP
+why: by olmazsa herkes aynı sayacı paylaşır ve tek kişi herkesi engelleyebilir. || Without by, everyone shares a counter and one person could block them all.
+
+q 2 Sayaçlar nerede tutulur? || Where are the counters kept?
+- Kullanıcının çerezinde || In the user's cookie
+* Uygulamanın cache'inde || In the app's cache
+- .env dosyasında || In the .env file
+why: Birden çok sunucu varsa cache ortak olmalıdır (Redis gibi), yoksa sınır sunucu başına işler. || With several servers the cache must be shared (such as Redis), or the limit counts per server.
+
+q 3 Uygulama yük dengeleyicinin arkasında ve herkes aynı anda 429 alıyor. Neden? || The app is behind a load balancer and everyone gets a 429 at once. Why?
+- 429 kodu yük dengeleyicide yasaktır || Load balancers don't allow 429
+- Sayaçlar cache yerine veritabanındadır || The counters are in the database, not a cache
+* Bütün istekler aynı IP'den geliyor görünür || All requests seem to come from one IP
+why: ip() dengeleyicinin adresini verir. trustProxies ile yalnızca kendi proxy'ne güven; herkese güvenmek IP'nin taklit edilmesine izin verir. || ip() gives the balancer's address. Trust only your own proxy with trustProxies; trusting everyone lets the IP be faked.
+
+q 3 Girişte yalnızca IP başına sınır var. Hangi saldırı geçer? || Sign-in is limited only by IP. Which attack gets through?
+* Birçok IP'den aynı hesaba deneme || Guessing at one account from many IPs
+- Aynı IP'den hızlı deneme || Fast guessing from one IP
+- Boş parola göndermek || Sending an empty password
+why: E-posta başına da sınır koy. Yalnızca hesaba göre sınır ise başkasını kilitlemeye yarar; ikisini birleştir. || Limit by e-mail as well. A limit by account alone could be used to lock others out, so combine the two.
+
+q 4 Dakikada 100 sınırı var ama istemci dakika dönümünde 2 saniyede 200 istek atabiliyor. Neden? || The limit is 100 a minute, yet a client can send 200 in 2 seconds around the turn of the minute. Why?
+- Sayaç yanlış tipte tutulur || The counter has the wrong type
+* Sayaç sabit pencereyle sıfırlanır || The counter resets in fixed windows
+- Sunucu saati geridedir || The server's clock is behind
+why: Kısa pencere ekle (saniyede 5) ya da kayan pencere veya token bucket kullan. || Add a short window (5 a second), or use a sliding window or a token bucket.
+
+i 2 Hız sınırlamayı nerelerde kullanırsın, neden? || Where do you use rate limiting, and why?
++ Giriş, parola sıfırlama, SMS || Sign-in, password reset, SMS
++ Genel API ve pahalı uçlar || Public APIs and costly endpoints
++ 429 ve Retry-After || 429 and Retry-After
+
+i 3 Ücretsiz ve ücretli paketler için farklı sınırları nasıl kurarsın? || How do you set different limits for free and paid plans?
++ RateLimiter::for içinde kullanıcının paketine göre Limit || A Limit by the user's plan in RateLimiter::for
++ Kısa ve uzun pencereyi birlikte kullanır || Uses short and long windows together
++ Kalan hakkı başlıkta gösterir || Shows what's left in the headers
+
+i 4 Sınırlamayı uygulamada mı, gateway'de mi, CDN'de mi yaparsın? || Do you limit in the app, at the gateway or at the CDN?
++ Kaba ve büyük saldırılar kenarda || Large, crude attacks at the edge
++ Kullanıcı ve iş kuralına bağlı olan uygulamada || Limits tied to users and business rules in the app
++ Cache çökerse açık mı kapalı mı kalacağına karar verir || Decides whether to let requests in when the cache is down
+
+@topic laravel-oauth | OAuth ve Passport | OAuth and Passport
+doc: https://laravel.com/docs/13.x/passport
+doc: https://www.rfc-editor.org/rfc/rfc9700.html
+match: Passport, Socialite, oauth, client_id, client_secret, redirect_uri, code_challenge, refresh_token, tokensCan
+
+q 1 "Google ile giriş yap" neyi sağlar? || What does "Sign in with Google" give you?
+- Google'ın veritabanını kullanmayı || Use of Google's database
+- Google parolanı uygulamaya vermeyi || Handing your Google password to the app
+* Parolanı uygulamaya vermeden girişi || Signing in without giving the app your password
+why: Google kimliği doğrular ve uygulamaya bir kod yollar. Parola yalnızca Google'a yazılır. || Google checks who you are and sends the app a code. The password is typed only at Google.
+
+q 1 Laravel'de Google ya da GitHub ile giriş için hangi resmi paket vardır? || Which official Laravel package is for signing in with Google or GitHub?
+* Socialite || Socialite
+- Horizon || Horizon
+- Telescope || Telescope
+why: Passport tersini yapar: senin uygulamanı OAuth sunucusu haline getirir. || Passport does the reverse: it makes your app an OAuth server.
+
+q 1 OAuth'ta scope ne belirler? || What does a scope decide in OAuth?
+- Token'ın kaç karakter olacağını || How many characters the token has
+* Token ile nelerin yapılabileceğini || What can be done with the token
+- Sunucunun yerini || Where the server is
+why: Örnek: yalnızca siparişleri okuma izni. Kullanıcı onay ekranında scope'ları görür. || For example, permission only to read orders. The user sees the scopes on the consent screen.
+
+q 2 Passport ne zaman Sanctum'dan daha uygundur? || When does Passport fit better than Sanctum?
+- Kendi mobil uygulaman varsa || When you have a mobile app of your own
+- Kullanıcıların parolayla giriş yapıyorsa || When your users sign in with a password
+* Başka şirketler kullanıcı adına bağlanacaksa || When other companies connect on users' behalf
+why: Bu OAuth2 gerektirir. Kendi istemcilerin için Sanctum daha basittir. || That takes OAuth2. For your own clients Sanctum is simpler.
+
+q 2 Yetki kodu (authorization code) akışında access token nasıl alınır? || In the authorization code flow, how do you get the access token?
+* Kod, sunucudan token ile değiştirilir || The code is exchanged for a token
+- Token dönüş adresinin içinde gelir || The token comes in the return address
+- Kullanıcı token'ı elle yazar || The user types the token in
+why: Kod kısa ömürlü ve tek kullanımlıktır. Token tarayıcının adres satırından geçmez. || The code is short-lived and works once. The token never passes through the browser's address bar.
+
+q 3 Mobil uygulamada client_secret saklamak neden çözüm değildir? || Why isn't keeping a client_secret in a mobile app the answer?
+- Mobil uygulama HTTPS kullanamaz || Mobile apps can't use HTTPS
+* Uygulamanın içinden çıkarılabilir || It can be taken out of the app
+- secret çok uzundur || The secret is too long
+why: Gizli tutamayan istemciler PKCE kullanır: her girişte üretilen code_verifier kodu çalanın işine yaramaz hale getirir. || Clients that can't keep a secret use PKCE: a code_verifier made for each sign-in makes a stolen code useless.
+
+q 3 state parametresi neyi önler? || What does the state parameter prevent?
+- Token'ın süresinin kullanıcı girişteyken dolmasını || The token running out during sign-in
+- Kullanıcının çıkış yapmasını || The user signing out
+* Başkasının başlattığı girişin sana bağlanmasını || A sign-in someone else began being tied to you
+why: Dönen state, oturumdakiyle aynı olmalıdır (CSRF koruması). Socialite bunu kendisi yapar. || The state that comes back must match the one in the session (CSRF protection). Socialite does this by itself.
+
+q 4 Access token 1 yıl geçerli. Daha güvenli tasarım hangisi? || Access tokens last a year. Which design is safer?
+* Kısa access token, dönen refresh token || Short access tokens and rotating refresh tokens
+- Süresiz access token, güçlü parola || Endless access tokens and strong passwords
+- Token'ı her cevapta göndermek || Sending the token in every response
+why: Çalınan token kısa sürer. Refresh token her kullanımda değişir; eskisi yine gelirse çalındığı anlaşılır. || A stolen token soon ends. The refresh token changes on each use, and an old one coming back shows it was stolen.
+
+i 2 OAuth'ı "Google ile giriş" üzerinden adım adım anlat. || Explain OAuth step by step with "Sign in with Google".
++ Yönlendirme, onay, kodla dönüş || Redirect, consent, back with a code
++ Kodun token'a çevrilmesi || Exchanging the code for a token
++ Uygulama parolayı hiç görmez || The app never sees the password
+
+i 3 Sosyal girişte aynı e-postaya sahip mevcut hesabı nasıl bağlarsın? || With social sign-in, how do you link an existing account with the same e-mail?
++ Sağlayıcının e-postayı doğruladığını denetler || Checks that the provider verified the e-mail
++ Bağlamadan önce mevcut hesapla giriş ister || Asks for a sign-in to the existing account first
++ Sağlayıcı kimliğini saklar, e-postaya güvenmez || Stores the provider's id rather than trusting the e-mail
+
+i 4 API'ni iş ortaklarına açıyorsun. OAuth sunucusunu nasıl işletirsin? || You open your API to partners. How do you run the OAuth server?
++ Client kaydı, tam eşleşen redirect_uri, dar scope'lar || Client registration, exact redirect_uri, narrow scopes
++ PKCE zorunlu, password ve implicit grant kapalı || PKCE required, password and implicit grants off
++ Anahtar yenileme, iptal, izleme ve kota || Key rotation, revoking, monitoring and quotas

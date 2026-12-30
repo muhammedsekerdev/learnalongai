@@ -1,0 +1,702 @@
+@topic eloquent-models | Model ve mass assignment | Models and mass assignment
+doc: https://laravel.com/docs/13.x/eloquent
+match: extends Model, #[Fillable, $fillable, $guarded, ::create(, ->save(), ->fill(, #[Table, firstOrCreate, updateOrCreate
+
+q 1 Order modeli varsayılan olarak hangi tabloyu kullanır? || Which table does the Order model use by default?
+- order || order
+* orders || orders
+- tbl_order || tbl_order
+why: Sınıf adının küçük harfli çoğulu kullanılır. Farklıysa #[Table('…')] ile belirtilir. || It's the class name in lower case and plural. If it differs, say so with #[Table('…')].
+
+q 1 Id'si 5 olan siparişi getiren hangisidir? || Which one gets the order with id 5?
+- Order::get(5) || Order::get(5)
+- Order::row(5) || Order::row(5)
+* Order::find(5) || Order::find(5)
+why: find kayıt yoksa null döndürür. findOrFail ise exception atar. || find gives null when there's no record. findOrFail throws.
+
+q 1 created_at ve updated_at kolonlarını kim doldurur? || Who fills in created_at and updated_at?
+* Eloquent || Eloquent
+- Tarayıcı || The browser
+- Her seferinde sen || You, every time
+why: Model kaydedilirken kendiliğinden yazılır. Tabloda bu kolonlar yoksa #[WithoutTimestamps] ile kapatılır. || They're written when the model is saved. If the table lacks them, turn this off with #[WithoutTimestamps].
+
+q 2 #[Fillable(['name', 'email'])] ne sağlar? || What does #[Fillable(['name', 'email'])] do?
+- Kaydederken bu alanları zorunlu yapar || It makes these fields required when saving
+- Bu alanlara index ekler || It adds indexes to these fields
+* Toplu atamada yalnızca bunlara izin verir || It lets only these be mass assigned
+why: create ve fill ile gelen diğer alanlar yazılmaz. Eski projelerde aynı şey $fillable özelliğiyle yapılır. || Other fields passed to create and fill aren't written. Older projects do the same with the $fillable property.
+
+q 2 Bu satırın tehlikesi nedir? User'da Unguarded var. || What is the danger of this line? User is Unguarded.
+| User::create($request->all());
+- Aynı kullanıcı iki kez oluşur || The same user is made twice
+* İstekle is_admin=1 gönderilebilir || is_admin=1 can be sent in the request
+- Parola boş kalır || The password stays empty
+why: Buna mass assignment açığı denir. validated() kullan ve Fillable listesini dar tut. || This is a mass assignment hole. Use validated() and keep the Fillable list short.
+
+q 3 Yeni eklenen phone alanı create ile gönderiliyor ama kaydedilmiyor, hata da yok. Neden? || A new phone field is passed to create but isn't saved, and there's no error. Why?
+* Fillable'da yok, sessizce atılıyor || It isn't in Fillable, so it's dropped in silence
+- create yalnızca metin kaydeder || create only saves text
+- Tablo önbellekte kalmış || The table is stuck in a cache
+why: Model::preventSilentlyDiscardingAttributes() geliştirmede bunu hataya çevirir. || Model::preventSilentlyDiscardingAttributes() turns this into an error while developing.
+
+q 3 Bu sorgudan sonra updated olayı kaç kez çalışır? 200 sipariş uyuyor. || How often does the updated event fire after this query? 200 orders match.
+| Order::where('status', 'new')->update(['status' => 'old']);
+- 200 || 200
+- 1 || 1
+* 0 || 0
+why: Toplu güncelleme modelleri hiç yüklemeden tek SQL çalıştırır; model olayları ve observer'lar çalışmaz. || A mass update runs one SQL statement without loading models, so model events and observers don't run.
+
+q 4 İki istek aynı anda updateOrCreate çalıştırıyor ve bazen çift kayıt oluşuyor. Kalıcı çözüm nedir? || Two requests run updateOrCreate at once, and sometimes there are duplicates. What is the lasting fix?
+- updateOrCreate'i iki kez çağırmak || Calling updateOrCreate twice
+* Kolonlara unique index eklemek || Adding a unique index on the columns
+- Araya sleep koymak || Putting a sleep in between
+why: Önce arayıp sonra yazmak atomik değildir. Unique index ikincisini reddeder; upsert tek sorguda yapar. || Looking first and writing later isn't atomic. A unique index refuses the second; upsert does it in one query.
+
+i 2 Eloquent modeli nedir? find, first ve get farkını anlat. || What is an Eloquent model? Explain find, first and get.
++ Model tablodaki bir satırı temsil eder || A model stands for a row in a table
++ find kimlikle, first ilk kayıt, get koleksiyon || find by id, first the first record, get a collection
++ find ve first null dönebilir, get boş koleksiyon || find and first may give null, get an empty collection
+
+i 3 Mass assignment nedir, nasıl korunursun? || What is mass assignment, and how do you protect against it?
++ Diziyle birçok alanın birden atanması || Setting many fields at once from an array
++ Fillable ve validated() || Fillable and validated()
++ Rol gibi alanları açıkça, ayrı atar || Sets fields such as role explicitly, apart
+
+i 4 Active Record (Eloquent) ile Data Mapper yaklaşımını karşılaştır. || Compare Active Record (Eloquent) with Data Mapper.
++ Active Record hızlı ve yalın, model tabloya bağlı || Active Record is quick and lean, with the model tied to the table
++ Data Mapper'da alan modeli veritabanını bilmez || In Data Mapper the domain model doesn't know the database
++ Karmaşık kurallı projede sınırı nasıl çizeceğini söyler || Says how to draw the line in a project with complex rules
+
+@topic laravel-migrations | Migration'lar | Migrations
+doc: https://laravel.com/docs/13.x/migrations
+match: Schema::, Blueprint, $table->, foreignId, constrained, artisan migrate, migrate:rollback, up(): void
+
+q 1 Migration ne işe yarar? || What is a migration for?
+* Tablo değişikliklerini kodla kaydeder || It records table changes as code
+- Verileri başka sunucuya taşır || It moves data to another server
+- PHP sürümünü yükseltir || It upgrades the PHP version
+why: Ekipteki herkes ve canlı ortam aynı tabloları aynı sırayla oluşturur. || Everyone on the team, and production, builds the same tables in the same order.
+
+q 1 Bekleyen migration'ları çalıştıran komut hangisi? || Which command runs waiting migrations?
+- php artisan db:start || php artisan db:start
+* php artisan migrate || php artisan migrate
+- composer migrate || composer migrate
+why: Çalışanlar migrations tablosuna yazılır, ikinci kez çalıştırılmaz. || Those that have run are noted in the migrations table and don't run again.
+
+q 1 down metodu ne yapmalıdır? || What should the down method do?
+- Uygulamayı bakım moduna almalı || Put the app in maintenance mode
+- Bütün verileri silmeli || Delete all the data
+* up'ın yaptığını geri almalı || Undo what up did
+why: migrate:rollback son grubun down metotlarını çalıştırır. || migrate:rollback runs the down methods of the last batch.
+
+q 2 Bu satır ne oluşturur? || What does this line create?
+| $table->foreignId('user_id')->constrained();
+- Yalnızca user_id kolonunu || Only a user_id column
+* user_id kolonunu ve users'a foreign key'i || A user_id column and a foreign key to users
+- user_id kolonunu ve yeni bir users tablosunu || A user_id column and a new users table
+why: Tablo adını kolon adından çıkarır. Silme davranışı cascadeOnDelete ya da restrictOnDelete ile belirtilir. || It works out the table from the column's name. What happens on delete is set by cascadeOnDelete or restrictOnDelete.
+
+q 2 Canlıda çalışmış bir migration'da kolon tipini yanlış yazdığını fark ettin. Ne yaparsın? || You notice a wrong column type in a migration that has already run in production. What do you do?
+* Yeni bir migration yazarım || I write a new migration
+- Eski dosyayı düzeltirim || I correct the old file
+- Tabloyu elle değiştiririm || I change the table by hand
+why: Çalışmış dosya tekrar çalışmaz; değişiklik yalnızca yeni kurulumlara gider ve ortamlar ayrışır. || A file that has run won't run again; the change would reach only new set-ups, and environments would drift apart.
+
+q 3 Dolu bir tabloya NOT NULL kolon ekliyorsun ve migration hata veriyor. Neden? || You add a NOT NULL column to a table with rows and the migration fails. Why?
+- Dolu tabloya kolon eklenemez || You can't add columns to a table with rows
+- Kolon adı çok uzundur || The column's name is too long
+* Eski satırlar için değer yoktur || Existing rows have no value for it
+why: Önce nullable ya da varsayılanla ekle, veriyi doldur, sonra NOT NULL yap. (MySQL bazı tiplerde sessizce 0 ya da '' da koyabilir.) || Add it as nullable or with a default, fill the data, then make it NOT NULL. (MySQL may also silently put in 0 or '' for some types.)
+
+q 3 Birden çok sunucu aynı anda deploy ediliyor. migrate'i güvenli çalıştıran hangisi? || Several servers deploy at the same time. Which runs migrate safely?
+- php artisan migrate:fresh || php artisan migrate:fresh
+* php artisan migrate --isolated || php artisan migrate --isolated
+- php artisan migrate --seed || php artisan migrate --seed
+why: --isolated cache üzerinden kilit alır, yalnızca bir sunucu çalıştırır. migrate:fresh bütün tabloları siler! || --isolated takes a lock through the cache, so one server runs it. migrate:fresh drops every table!
+
+q 4 Kesintisiz deploy'da orders.total kolonunun adı değişecek. Hangi yol güvenlidir? || orders.total must be renamed in a zero-downtime deploy. Which way is safe?
+- Deploy'dan hemen önce tek migration ile renameColumn || One renameColumn migration right before the deploy
+- Önce kodu, sonra kolonu değiştirmek || Changing the code first, then the column
+* Yeni kolon ekle, ikisine yaz, taşı, eskiyi sonra sil || Add the new one, write to both, move data, drop the old later
+why: Deploy sırasında eski ve yeni kod birlikte çalışır. Genişlet-daralt yönteminde her adım ikisiyle de uyumludur. || Old and new code run together during a deploy. With expand and contract, each step works with both.
+
+i 2 Migration kullanmanın elle SQL çalıştırmaya göre faydası nedir? || What do migrations give you over running SQL by hand?
++ Değişiklikler git'te ve sıralı || Changes are in git and in order
++ Her ortam aynı şemaya sahip olur || Every environment has the same schema
++ Test veritabanı kolayca kurulur || A test database is easy to build
+
+i 3 Bir migration'ı incelerken nelere bakarsın? || What do you look for when reviewing a migration?
++ Index'ler ve foreign key silme davranışı || Indexes, and what foreign keys do on delete
++ Para için decimal, doğru uzunluk ve nullable || decimal for money, right lengths and nullable
++ Büyük tabloda kilit süresi || How long a large table is locked
+
+i 4 100 milyon satırlık tabloda şema değişikliğini nasıl planlarsın? || How do you plan a schema change on a table with 100 million rows?
++ Online DDL ya da gh-ost gibi araç, önce kopyada ölçüm || Online DDL or a tool such as gh-ost, timed on a copy first
++ Veri doldurmayı job'larla, parça parça yapar || Fills data in chunks with jobs
++ Geri dönüş planı ve replika gecikmesini izleme || A way back, and an eye on replica lag
+
+@topic eloquent-relationships | İlişkiler | Relationships
+doc: https://laravel.com/docs/13.x/eloquent-relationships
+match: hasMany(, belongsTo(, belongsToMany(, hasOne(, morphMany(, attach(, sync(, pivot, whereHas
+
+q 1 Bir kullanıcının birçok siparişi var. User modeline ne yazılır? || A user has many orders. What goes in the User model?
+- belongsTo(Order::class) || belongsTo(Order::class)
+* hasMany(Order::class) || hasMany(Order::class)
+- hasOne(Order::class) || hasOne(Order::class)
+why: orders tablosundaki user_id bu ilişkiyi kurar. Order tarafında belongsTo yazılır. || user_id in the orders table makes the link. The Order side has belongsTo.
+
+q 1 belongsTo hangi modelde yazılır? || Which model has belongsTo?
+* Foreign key'i taşıyan modelde || The one that holds the foreign key
+- Foreign key'i taşımayan modelde || The one without the foreign key
+- Her iki modelde de || Both of them
+why: orders.user_id varsa Order, User'a aittir. || With orders.user_id, an Order belongs to a User.
+
+q 1 Öğrenci birçok derse, ders birçok öğrenciye sahip. Ne gerekir? || A student has many courses and a course many students. What is needed?
+- İki tabloya da foreign key || A foreign key in both tables
+- Tek bir büyük tablo || One large table
+* Bir ara tablo ve belongsToMany || A table in between, and belongsToMany
+why: course_student tablosu course_id ve student_id tutar. || The course_student table holds course_id and student_id.
+
+q 2 $user->orders ile $user->orders() arasındaki fark nedir? || What is the difference between $user->orders and $user->orders()?
+* İlki kayıtları, ikincisi sorguyu verir || The first gives the records, the second a query
+- İlki sorguyu, ikincisi kayıtları verir || The first gives a query, the second the records
+- Aynı şeydir || They're the same
+why: Koşul eklemek için $user->orders()->where(...) yazılır. || To add conditions, write $user->orders()->where(...).
+
+q 2 Yalnızca siparişi olan kullanıcıları getiren hangisi? || Which gets only users who have orders?
+- User::with('orders')->get() || User::with('orders')->get()
+* User::has('orders')->get() || User::has('orders')->get()
+- User::load('orders')->get() || User::load('orders')->get()
+why: with siparişleri de yükler ama siparişi olmayanları elemez. Koşul gerekiyorsa whereHas kullanılır. || with loads the orders too but doesn't drop users who have none. For a condition, use whereHas.
+
+q 3 Kullanıcının rolleri 1, 2, 3 iken bu satır çalışıyor. Sonuç ne? || A user has roles 1, 2 and 3 when this runs. What is the result?
+| $user->roles()->sync([2, 4]);
+- 1, 2, 3, 4 || 1, 2, 3, 4
+- 1, 3 || 1, 3
+* 2, 4 || 2, 4
+why: sync listede olmayanları çıkarır, eksikleri ekler. Yalnızca eklemek için syncWithoutDetaching ya da attach kullanılır. || sync removes what isn't listed and adds what's missing. To only add, use syncWithoutDetaching or attach.
+
+q 3 Bu sorgu neden başkasının siparişlerini de getirebilir? || Why may this query also bring other people's orders?
+| $user->orders()->where('paid', true)->orWhere('total', '>', 100)->get();
+- hasMany koşul kabul etmez || hasMany takes no conditions
+* orWhere user_id koşulunun da dışına çıkar || orWhere also steps outside the user_id condition
+- where yalnızca bir kez yazılabilir || where can only be used once
+why: SQL "user_id = 1 AND paid = 1 OR total > 100" olur. where(fn ($q) => …) ile grupla. || The SQL is "user_id = 1 AND paid = 1 OR total > 100". Group them with where(fn ($q) => …).
+
+q 4 Yorumlar yazı, video ve ürüne yapılabiliyor (morphMany). Bu tasarımın en önemli bedeli nedir? || Comments go on posts, videos and products (morphMany). What is this design's main cost?
+- Eloquent yorumları silemez || Eloquent can't delete comments
+* Veritabanı foreign key ile koruyamaz || The database can't guard it with a foreign key
+- Her yorum için ayrı tablo gerekir || Each comment needs a table
+why: commentable_id üç tabloyu gösterir, foreign key kurulamaz ve yetim kayıtlar oluşabilir. Sınıf adı yerine morph map kullan. || commentable_id points at three tables, so no foreign key fits and orphans may appear. Use a morph map, not class names.
+
+i 2 hasMany, belongsTo ve belongsToMany'yi örneklerle anlat. || Explain hasMany, belongsTo and belongsToMany with examples.
++ Foreign key'in hangi tabloda olduğunu doğru söyler || Says rightly which table has the foreign key
++ Çoktan çoğa ilişkide ara tablo || The table in between for many-to-many
++ Her birine gerçekçi örnek || A realistic example of each
+
+i 3 Ara tabloda fazladan bilgi (adet, fiyat) tutman gerekiyor. Nasıl modellersin? || You need extra data (quantity, price) in the table in between. How do you model it?
++ withPivot ve withTimestamps || withPivot and withTimestamps
++ Kendi davranışı varsa ayrı model: OrderItem || A model of its own when it has behaviour: OrderItem
++ Fiyatın sipariş anındaki değerini saklar || Keeps the price as it was when ordered
+
+i 4 Çok büyük tablolarda whereHas yavaşlıyor. Neden ve ne yaparsın? || whereHas gets slow on very large tables. Why, and what do you do?
++ EXISTS alt sorgusu üretir; plana ve index'e bakar || It makes an EXISTS subquery; checks the plan and indexes
++ join ya da whereIn alt sorgusunu dener || Tries a join or a whereIn subquery
++ Gerekirse özet kolon tutar (orders_count) || Keeps a summary column if needed (orders_count)
+
+@topic eloquent-collections | Collection'lar | Collections
+doc: https://laravel.com/docs/13.x/collections
+doc: https://laravel.com/docs/13.x/eloquent-collections
+match: collect(, ->map(, ->filter(, ->pluck(, ->groupBy(, ->keyBy(, ->sum(, ->each(, ->reduce(, LazyCollection
+
+q 1 Order::all() ne döndürür? || What does Order::all() give?
+- Düz bir PHP dizisi || A plain PHP array
+- Tek bir Order || A single Order
+* Bir Collection || A Collection
+why: Collection, map ve filter gibi metotları olan bir liste nesnesidir. || A Collection is a list object with methods such as map and filter.
+
+q 1 Bu kod ne verir? || What does this code give?
+| collect([1, 2, 3])->map(fn ($n) => $n * 10)->all();
+* [10, 20, 30] || [10, 20, 30]
+- [1, 2, 3] || [1, 2, 3]
+- 60 || 60
+why: map her elemanı dönüştürüp yeni bir collection verir. || map changes each item and gives a new collection.
+
+q 1 Siparişlerden yalnızca müşteri adlarını almak için hangisi uygundur? || Which fits getting just the customer names from the orders?
+- $orders->first('customer_name') || $orders->first('customer_name')
+* $orders->pluck('customer_name') || $orders->pluck('customer_name')
+- $orders->count('customer_name') || $orders->count('customer_name')
+why: pluck tek bir alanın değerlerini toplar. || pluck gathers the values of one field.
+
+q 2 Bu iki satırdan hangisi 1 milyon kayıtta sorun çıkarır? || Which of these is trouble with a million rows?
+| A: Order::where('paid', true)->count();
+| B: Order::all()->where('paid', true)->count();
+- A || A
+* B || B
+- İkisi de || Both
+why: all() bütün tabloyu belleğe alır, sonra PHP'de eler. A'da sayımı veritabanı yapar. || all() takes the whole table into memory and filters in PHP. In A the database does the counting.
+
+q 2 filter'dan sonra JSON'da liste yerine nesne çıkıyor. Ne eklenir? || After filter, the JSON has an object, not a list. What do you add?
+* ->values() || ->values()
+- ->keys() || ->keys()
+- ->toJson() || ->toJson()
+why: filter eski anahtarları korur. values 0'dan yeniden numaralar. || filter keeps the old keys. values numbers them from 0 again.
+
+q 3 Bu kod $orders'ı nasıl etkiler? || How does this code affect $orders?
+| $orders->map(function ($order) {
+|     $order->total = 0;
+|     return $order;
+| });
+- Etkilemez, map kopya üzerinde çalışır || Not at all; map works on copies
+- $orders boşalır || $orders becomes empty
+* İçindeki modellerin total'i 0 olur || The models in it get a total of 0
+why: Yeni olan yalnızca liste; içindeki nesneler aynıdır. Değiştirmeyen kod için yeni dizi ya da DTO döndür. || Only the list is new; the objects in it are the same. To avoid changing them, return new arrays or DTOs.
+
+q 3 $orders->each->markAsShipped() ne yapar? || What does $orders->each->markAsShipped() do?
+- Yalnızca ilk siparişte metodu çağırır || Calls the method on the first order only
+* Her siparişte metodu çağırır || Calls the method on every order
+- Tek SQL ile hepsini günceller || Updates all with one SQL statement
+why: Buna higher order message denir. Metot kaydediyorsa sipariş sayısı kadar sorgu çalışır. || This is a higher order message. If the method saves, there's a query per order.
+
+q 4 LazyCollection'da hangi işlem belleği yine doldurur? || Which operation on a LazyCollection still fills the memory?
+- filter || filter
+- take || take
+* sortBy || sortBy
+why: Sıralamak için bütün elemanlar gerekir. map, filter ve take ise elemanları tek tek işler. Sıralamayı veritabanına bırak. || Sorting needs every item. map, filter and take handle items one by one. Leave sorting to the database.
+
+i 2 Collection'ın düz diziye göre faydası nedir? Üç metot örneği ver. || What does a Collection give you over a plain array? Name three methods.
++ Zincirlenebilen, okunur metotlar || Readable methods that chain
++ map, filter, groupBy, sum gibi örnekler || Examples such as map, filter, groupBy, sum
++ Çoğu yeni collection döndürür || Most give back a new collection
+
+i 3 Bir hesabı ne zaman collection'da, ne zaman SQL'de yaparsın? || When do you do a calculation in a collection, and when in SQL?
++ Çok kayıt ya da toplam: SQL || Many rows or totals: SQL
++ Zaten yüklenmiş küçük veri: collection || Small data already loaded: a collection
++ all() sonrası elemenin maliyetini bilir || Knows the cost of filtering after all()
+
+i 4 Uzun bir collection zinciri okunmaz oldu ve yavaş. Nasıl iyileştirirsin? || A long collection chain has become unreadable and slow. How do you improve it?
++ Önce ölçer: sorgu mu, PHP mi || Measures first: is it the query or PHP
++ Adımları adlandırır: metot ya da özel collection sınıfı || Names the steps: methods or a collection class of its own
++ Elemeyi ve gruplamayı sorguya taşır || Moves filtering and grouping into the query
+
+@topic eloquent-n-plus-one | Eager loading ve N+1 | Eager loading and N+1
+doc: https://laravel.com/docs/13.x/eloquent-relationships#eager-loading
+match: ::with(, ->with([, load(, loadMissing(, withCount(, preventLazyLoading, automaticallyEagerLoadRelationships, @foreach
+
+q 1 100 sipariş için bu kod kaç sorgu çalıştırır? || How many queries does this run for 100 orders?
+| foreach (Order::all() as $order) { echo $order->customer->name; }
+- 1 || 1
+- 2 || 2
+* 101 || 101
+why: Bir sorgu siparişler, her sipariş için bir sorgu da müşterisi için. Buna N+1 denir. || One query for the orders, then one for each order's customer. This is N+1.
+
+q 1 N+1'i çözen satır hangisi? || Which line solves N+1?
+* Order::with('customer')->get() || Order::with('customer')->get()
+- Order::all()->sort() || Order::all()->sort()
+- Order::limit(1)->get() || Order::limit(1)->get()
+why: with, bütün müşterileri tek ek sorguyla getirir: toplam 2 sorgu. || with gets all the customers in one more query: 2 in total.
+
+q 1 Lazy loading nedir? || What is lazy loading?
+- Sayfadaki resimlerin en son açılması || Images on the page opening last
+* İlişkinin ilk kullanıldığında yüklenmesi || Loading a relationship when it's first used
+- Verinin gece yüklenmesi || Loading data at night
+why: Tek kayıtta sorun değildir, döngüde N+1'e yol açar. || It's fine for one record; in a loop it leads to N+1.
+
+q 2 Her yazının yalnızca yorum sayısı gösterilecek. En uygun yol hangisi? || You only show how many comments each post has. What fits best?
+- Post::with('comments')->get() || Post::with('comments')->get()
+- $post->comments->count() || $post->comments->count()
+* Post::withCount('comments')->get() || Post::withCount('comments')->get()
+why: withCount yorumları yüklemeden sayıyı comments_count olarak getirir. || withCount brings the number as comments_count without loading the comments.
+
+q 2 Siparişin ürünlerini ve her ürünün kategorisini birlikte yükleyen hangisi? || Which loads an order's products and each product's category together?
+* with('products.category') || with('products.category')
+- with('products')->with() || with('products')->with()
+- with('category') || with('category')
+why: Nokta iç içe ilişkiyi gösterir. Üç sorgu çalışır: siparişler, ürünler, kategoriler. || The dot means a nested relationship. Three queries run: orders, products, categories.
+
+q 3 Bu ayar geliştirmede ne sağlar? || What does this setting do while developing?
+| Model::preventLazyLoading(! app()->isProduction());
+- İlişkileri kapatır || It turns relationships off
+* Yüklenmemiş ilişkiye ulaşınca exception atar || It throws when a relationship wasn't loaded
+- Tekrarlanan sorguları önbelleğe alır || It caches repeated queries
+why: N+1 canlıya çıkmadan fark edilir. || N+1 is noticed before it reaches production.
+
+q 3 with('customer:id,name') yazdın. id'yi çıkarırsan ne olur? || You wrote with('customer:id,name'). What if you leave out id?
+- Yalnızca ilk müşteri gelir || Only the first customer comes
+- Sorgu hızlanır, sonuç aynı kalır || It's faster, with the same result
+* Eşleştirilemez, customer null olur || They can't be matched, and customer is null
+why: Eloquent sonuçları anahtarla eşler. id ve foreign key kolonları her zaman seçilmelidir. || Eloquent matches the results by key. The id and foreign key columns must always be selected.
+
+q 4 Her müşterinin yalnızca son siparişi gösterilecek; bazılarında 50.000 sipariş var. En uygunu hangisi? || Show only each customer's last order; some have 50,000. What fits best?
+- with('orders') ve ->last() || with('orders') and ->last()
+* latestOfMany() ile hasOne ilişkisi || A hasOne relationship with latestOfMany()
+- Döngüde orders()->latest()->first() || orders()->latest()->first() in the loop
+why: latestOfMany müşteri başına tek kaydı veritabanında seçer. İlki hepsini belleğe alır, sonuncusu N+1'dir. || latestOfMany picks one record per customer in the database. The first loads them all, and the last is N+1.
+
+i 2 N+1 problemini bir örnekle anlat ve çöz. || Explain the N+1 problem with an example, and solve it.
++ Döngüde ilişkiye ulaşmak her seferinde sorgu atar || Reaching a relationship in a loop runs a query each time
++ with ile eager loading || Eager loading with with
++ Sorgu sayısını söyler: 101 yerine 2 || Gives the number of queries: 2, not 101
+
+i 3 Projede N+1'leri nasıl bulur ve geri gelmesini nasıl önlersin? || How do you find N+1s in a project and keep them from coming back?
++ Debugbar, Telescope ya da sorgu logu || Debugbar, Telescope or the query log
++ preventLazyLoading || preventLazyLoading
++ Testte sorgu sayısını denetler || Checks the number of queries in a test
+
+i 4 Eager loading ne zaman kendisi sorun olur? Alternatifler neler? || When does eager loading itself become the problem, and what are the alternatives?
++ Kullanılmayan ya da çok büyük ilişkiler belleği doldurur || Unused or huge relationships fill memory
++ Alt sorgu seçimi, withCount, latestOfMany || Subquery selects, withCount, latestOfMany
++ Otomatik eager loading'in kolaylığı ve gizlediği maliyet || Automatic eager loading: handy, but hides the cost
+
+@topic eloquent-scopes-casts | Scope, cast ve accessor | Scopes, casts and accessors
+doc: https://laravel.com/docs/13.x/eloquent#query-scopes
+doc: https://laravel.com/docs/13.x/eloquent-mutators
+match: #[Scope], scopeActive, casts(), Attribute::make, addGlobalScope, withoutGlobalScope, AsCollection, 'datetime', 'encrypted'
+
+q 1 Cast ne işe yarar? || What is a cast for?
+* Kolonu okurken istenen tipe çevirir || It turns a column into the type you want when read
+- Kolonu veritabanından siler || It removes the column from the database
+- Kolona index ekler || It adds an index to the column
+why: 'paid_at' => 'datetime' yazılırsa $order->paid_at bir Carbon nesnesi olur. || With 'paid_at' => 'datetime', $order->paid_at is a Carbon object.
+
+q 1 Local scope ne sağlar? || What does a local scope give you?
+- Modeli gizler || It hides the model
+* Sık kullanılan koşula ad verir || It names a condition you often use
+- Sorguya kendiliğinden index ekler || It adds an index for the query by itself
+why: Order::paid()->get() yazmak, where koşulunu her yerde tekrarlamaktan iyidir. || Writing Order::paid()->get() beats repeating the where everywhere.
+
+q 1 'options' => 'array' cast'i olan alana ne yazabilirsin? || What can you put in a field cast as 'options' => 'array'?
+- Yalnızca sayı || Only a number
+- Yalnızca true/false || Only true/false
+* PHP dizisi || A PHP array
+why: Kaydederken JSON'a, okurken diziye çevrilir. || It's turned into JSON when saved and back into an array when read.
+
+q 2 Laravel 13'te paid scope'unu tanımlayan hangisi? || Which defines a paid scope in Laravel 13?
+- public static function paid(Builder $query): array || public static function paid(Builder $query): array
+* #[Scope] protected function paid(Builder $query): void || #[Scope] protected function paid(Builder $query): void
+- #[Paid] public function scope(): bool || #[Paid] public function scope(): bool
+why: Eski yazımı scopePaid($query) metodudur ve hâlâ çalışır. || The older form is a scopePaid($query) method, which still works.
+
+q 2 Bu cast'ten sonra $order->status nedir? || What is $order->status after this cast?
+| protected function casts(): array { return ['status' => OrderStatus::class]; }
+- 'paid' gibi bir string || A string such as 'paid'
+- Bir sayı || A number
+* Bir OrderStatus enum'u || An OrderStatus enum
+why: Karşılaştırma $order->status === OrderStatus::Paid biçiminde yapılır. || You compare with $order->status === OrderStatus::Paid.
+
+q 3 Bu kod neden temayı değiştirmez? options 'array' olarak cast edilmiş. || Why doesn't this change the theme? options is cast to 'array'.
+| $user->options['theme'] = 'dark';
+| $user->save();
+* options'ın kopyası değişir || A copy of options is changed
+- 'dark' geçersiz bir değerdir || 'dark' isn't a valid value
+- save yalnızca yeni kayıtta çalışır || save only works on new records
+why: Cast her okuyuşta yeni dizi verir; Laravel "Indirect modification" hatası atar. Diziyi değiştirip geri ata ya da AsArrayObject kullan. || The cast gives a new array on each read, and Laravel throws "Indirect modification". Change the array and assign it back, or use AsArrayObject.
+
+q 3 Çok kiracılı uygulamada global scope tenant_id ekliyor. Hangi sorgu onu atlar? || In a multi-tenant app a global scope adds tenant_id. Which query skips it?
+- Order::where('paid', true)->get() || Order::where('paid', true)->get()
+- Order::find(5) || Order::find(5)
+* DB::table('orders')->get() || DB::table('orders')->get()
+why: Global scope yalnızca Eloquent sorgularına eklenir. DB::table ve ham SQL'de koşulu sen yazarsın. || Global scopes are only added to Eloquent queries. With DB::table and raw SQL you write the condition.
+
+q 4 'encrypted' cast'li tc_no alanında arama yapılamıyor. Güvenli çözüm hangisi? || You can't search the national id field, cast as 'encrypted'. What is a safe answer?
+- Alanı düz metin olarak saklamak || Storing the field as plain text
+* Yanına gizli anahtarlı hash (HMAC) kolonu koymak || Adding a column with a keyed hash (HMAC)
+- Her aramada bütün satırları çözüp PHP'de aramak || Decrypting every row in PHP on each search
+why: Şifreleme her seferinde farklı sonuç verir. HMAC aynı girdide aynıdır, aranabilir; anahtarsız hash ise deneyerek bulunabilir. || Encryption gives a different result each time. An HMAC is the same for the same input and can be searched; a hash with no key could be guessed.
+
+i 2 Accessor, mutator ve cast nedir? || What are accessors, mutators and casts?
++ Accessor okurken, mutator yazarken dönüştürür || An accessor changes values when read, a mutator when written
++ Cast hazır tip dönüşümüdür || A cast is a ready-made type conversion
++ Attribute::make örneği || An Attribute::make example
+
+i 3 Global scope'un iyi ve riskli yanlarını anlat. || Explain the good and the risky sides of global scopes.
++ Koşulu unutmayı önler || Stops you forgetting the condition
++ Gizli davranış, şaşırtan sonuçlar || Hidden behaviour, surprising results
++ withoutGlobalScope'un yetki açığı olabileceği || withoutGlobalScope may open a hole
+
+i 4 Para birimini ve tutarı modelde nasıl temsil edersin? || How do you represent amount and currency in a model?
++ Özel cast ile Money value object || A Money value object through a custom cast
++ Tam sayı kuruş ya da decimal, float değil || Whole cents or decimal, never float
++ Yuvarlama ve para birimi karışması kurallarını toplar || Keeps rules for rounding and mixing currencies in one place
+
+@topic laravel-transactions | Transaction'lar | Transactions
+doc: https://laravel.com/docs/13.x/database#database-transactions
+match: DB::transaction, transaction(, beginTransaction, DB::commit, DB::rollBack, afterCommit, attempts:
+
+q 1 Transaction ne sağlar? || What does a transaction give you?
+- Sorguların daha hızlı çalışmasını || Faster queries
+- Verinin yedeklenmesini || A backup of the data
+* Ya hepsi olur ya hiçbiri || All of it happens or none
+why: Sipariş kaydı oluşup stok düşmezse ikisi birden geri alınır. || If the order is saved but the stock isn't reduced, both are undone.
+
+q 1 DB::transaction içinde exception fırlatılırsa ne olur? || What if an exception is thrown inside DB::transaction?
+* Yapılanlar geri alınır || What was done is undone
+- Yapılanlar kaydedilir || What was done is saved
+- Uygulama kilitlenir || The app locks up
+why: Laravel rollback yapar ve exception'ı yukarı fırlatır. || Laravel rolls back and throws the exception on.
+
+q 1 Hangi iş transaction ister? || Which work needs a transaction?
+- Ürün listesini sayfa sayfa göstermek || Showing the list of products page by page
+* Bir hesaptan düşüp ötekine eklemek || Taking from one account and adding to another
+- Kullanıcının adını okumak || Reading a user's name
+why: Birbirine bağlı birden çok yazma varsa yarım kalmamalıdır. || When several writes belong together, they mustn't be left half done.
+
+q 2 Bu kodda ikinci satır hata verirse stok ne olur? || What happens to the stock here if the second line fails?
+| DB::transaction(function () use ($product, $order) {
+|     $product->decrement('stock');
+|     $order->save();
+| });
+- Bir azalmış kalır || It stays one lower
+- Sıfır olur || It becomes zero
+* Eski haline döner || It goes back to what it was
+why: İki yazma aynı transaction'dadır. PHP'deki $product nesnesi ise eski değere kendiliğinden dönmez. || Both writes are in one transaction. The $product object in PHP, though, doesn't go back by itself.
+
+q 2 catch bloğu hatayı transaction'ın içinde yutuyor. Sonuç ne olur? || A catch swallows the error inside the transaction. What happens?
+| DB::transaction(function () {
+|     $this->a();
+|     try { $this->b(); } catch (Exception) {}
+| });
+- Hepsi geri alınır || All of it is undone
+* a'nın yaptığı kaydedilir || What a did is saved
+- Transaction açık kalır || The transaction stays open
+why: Laravel exception görmezse commit eder. Geri alınması gerekiyorsa hatayı yeniden fırlat. || When Laravel sees no exception, it commits. Throw it again if things must be undone.
+
+q 3 Sipariş transaction'ı içinde job dispatch ediliyor, worker siparişi bulamıyor. Neden? || A job is dispatched inside the order's transaction, and the worker can't find the order. Why?
+* Worker, commit'ten önce çalışıyor || The worker runs before the commit
+- Worker veritabanına ulaşamaz || Workers can't reach the database
+- Job siparişi siliyor || The job deletes the order
+why: Job'a ->afterCommit() ekle ya da bağlantıda after_commit'i aç. || Add ->afterCommit() to the job, or turn after_commit on for the connection.
+
+q 3 Transaction içinde ödeme servisine HTTP isteği atmak neden kötüdür? || Why is it bad to call a payment service over HTTP inside a transaction?
+- HTTP istekleri transaction'da çalışmaz || HTTP requests don't work in a transaction
+- Ödeme servisi geri dönüş yapamaz || The payment service can't answer
+* Kilitler bekler, ödeme de geri alınamaz || Locks are held, and a payment can't be rolled back
+why: Yavaş servis satırları kilitli tutar. Veritabanı geri alınsa da para çekilmiş olur; isteği dışarı al. || A slow service keeps rows locked. Even if the database rolls back, the money is taken; move the call outside.
+
+q 4 Yoğun saatte bazı siparişler "Deadlock found" hatası veriyor. Hangi yaklaşım doğrudur? || At busy times some orders fail with "Deadlock found". Which approach is right?
+- Transaction'ları kaldırıp her sorguyu ayrı çalıştırmak || Removing the transactions and running each query alone
+* Satırları hep aynı sırayla kilitlemek ve yeniden denemek || Locking rows in one order, and retrying
+- Zaman aşımını çok uzatmak || Making the timeout very long
+why: Ürünleri id'ye göre sırala, transaction'ı kısalt, DB::transaction(…, attempts: 3) kullan. || Sort products by id, keep transactions short and use DB::transaction(…, attempts: 3).
+
+i 2 Transaction nedir, Laravel'de nasıl kullanırsın? || What is a transaction, and how do you use one in Laravel?
++ Ya hepsi ya hiçbiri || All or nothing
++ DB::transaction ve kendiliğinden rollback || DB::transaction and its automatic rollback
++ Para ya da stok örneği || An example with money or stock
+
+i 3 İç içe DB::transaction çağrıları nasıl davranır? || How do nested DB::transaction calls behave?
++ İçtekiler savepoint kullanır || The inner ones use savepoints
++ Gerçek commit en dıştakinde olur || The real commit happens at the outermost
++ afterCommit de onu bekler || afterCommit waits for that too
+
+i 4 Veritabanı ile dış servisi (ödeme, kuyruk) nasıl tutarlı tutarsın? || How do you keep the database and an outside service (payment, queue) consistent?
++ Dağıtık transaction yerine durum adımları || Steps with states, not a distributed transaction
++ Outbox ve idempotency anahtarı || An outbox and an idempotency key
++ Yarım kalanları bulan mutabakat işi || A reconciliation job that finds what's half done
+
+@topic laravel-api-resources | API Resource'lar | API resources
+doc: https://laravel.com/docs/13.x/eloquent-resources
+match: JsonResource, toArray(, whenLoaded(, ResourceCollection, ->collection(, #[Hidden, toResource, paginate(
+
+q 1 API Resource ne yapar? || What does an API resource do?
+* Modelin JSON'da nasıl görüneceğini belirler || It decides how a model looks in JSON
+- API'ye gelen istekleri sınırlar || It limits requests to the API
+- Gelen JSON'u modele çevirip kaydeder || It turns incoming JSON into a model and saves it
+why: toArray hangi alanların, hangi adlarla çıkacağını söyler. || toArray says which fields go out, and under which names.
+
+q 1 Kullanıcıyı JSON'a çevirirken parola özeti çıkmasın. En kısa yol hangisi? || The password hash mustn't show when a user becomes JSON. What is the shortest way?
+- Parolayı boş bırakmak || Leaving the password empty
+* #[Hidden(['password'])] || #[Hidden(['password'])]
+- Kolonu silmek || Removing the column
+why: Yeni projelerde User bununla gelir. Eskiden $hidden özelliğiyle yapılırdı. || User comes with it in new projects. It used to be the $hidden property.
+
+q 1 Sayfalı cevap neden bütün listeyi döndürmekten iyidir? || Why is a paged response better than giving the whole list?
+- JSON sayfasız yazılamaz || JSON can't be written without pages
+- Tarayıcı listeyi okuyamaz || Browsers can't read lists
+* Cevap küçük ve hızlı kalır || The response stays small and fast
+why: Order::paginate(20) kayıtlarla birlikte toplam ve sayfa bilgisini de verir. || Order::paginate(20) gives the records along with the total and page details.
+
+q 2 Bu satırdaki whenLoaded ne sağlar? || What does whenLoaded do in this line?
+| 'customer' => new CustomerResource($this->whenLoaded('customer')),
+- Müşteriyi her seferinde sorguyla yükler || It loads the customer with a query each time
+* İlişki yüklendiyse ekler, sorgu atmaz || It adds the customer if loaded, without a query
+- Müşteri yoksa hata verir || It fails without a customer
+why: Böylece resource kendiliğinden N+1 üretmez; ne yükleneceğine controller karar verir. || So the resource doesn't cause N+1 by itself; the controller decides what's loaded.
+
+q 2 Liste için doğru kullanım hangisi? || Which is right for a list?
+- new OrderResource($orders) || new OrderResource($orders)
+- OrderResource::list($orders) || OrderResource::list($orders)
+* OrderResource::collection($orders) || OrderResource::collection($orders)
+why: Her kayda toArray uygulanır. Sayfalanmış veri verilirse links ve meta da eklenir. || toArray runs for each record. With paginated data, links and meta are added too.
+
+q 3 Modeli doğrudan döndürmenin uzun vadedeki riski nedir? || What is the long-term risk of returning models directly?
+* Tablo değişince API de değişir || When the table changes, so does the API
+- JSON'un boyutu her gün büyür || The JSON grows every day
+- Model yavaşça silinir || The model is slowly removed
+why: Yeni bir kolon, içinde gizli bilgi olsa bile dışarı çıkar. Resource veritabanı ile sözleşmeyi ayırır. || A new column goes out even if it's confidential. A resource keeps the contract apart from the database.
+
+q 3 Yalnızca yöneticinin görmesi gereken alan nasıl eklenir? || How do you add a field only admins should see?
+- Alanı frontend'de gizleyerek || By hiding it in the frontend
+* $this->when($isAdmin, …) ile || With $this->when($isAdmin, …)
+- Alanı null göndererek || By sending it as null
+why: Koşul yanlışsa alan cevapta hiç bulunmaz. Frontend'de gizlenen veri ağ sekmesinden görülür. || When the condition is false, the field isn't in the response at all. Data hidden in the frontend can be seen in the network tab.
+
+q 4 Sonsuz kaydırmalı, sürekli yeni kayıt gelen listede paginate tekrarlı kayıt gösteriyor ve yavaşlıyor. Çözüm? || In an endless-scroll list with new records all the time, paginate repeats items and gets slower. The fix?
+- Sayfa boyunu büyütmek || Larger pages
+- simplePaginate kullanmak || Using simplePaginate
+* cursorPaginate kullanmak || Using cursorPaginate
+why: Offset yeni kayıtlarla kayar ve büyüdükçe yavaşlar. Cursor son görülenden devam eder; benzersiz bir sıralama ister ve sayfa numarası vermez. || An offset shifts with new records and slows as it grows. A cursor goes on from the last one seen; it needs a unique order and has no page numbers.
+
+i 2 API Resource neden kullanılır? Model döndürmekle farkı nedir? || Why use API resources? How does it differ from returning a model?
++ Çıkan alanlar açıkça yazılır || The fields that go out are written down
++ Adlar ve biçimler veritabanından ayrılır || Names and formats are apart from the database
++ Gizli alan sızmaz || Confidential fields don't leak
+
+i 3 Bir API'de tarih, para ve boş değerleri nasıl biçimlendirirsin? || How do you format dates, money and empty values in an API?
++ ISO 8601 ve UTC || ISO 8601 and UTC
++ Para: tutar ve para birimi, float değil || Money: amount and currency, not a float
++ null ile eksik alan arasında tutarlı kural || A consistent rule for null and missing fields
+
+i 4 Mobil ekip ekran başına 6 istek atıyor. API'yi nasıl tasarlarsın? || The mobile team makes 6 requests per screen. How do you design the API?
++ İsteğe bağlı ilişkiler (include) ve alan seçimi || Optional relationships (include) and choosing fields
++ Ekrana özel uç (BFF) ile genel ucu dengeler || Balances a screen's own endpoint (BFF) with general ones
++ İzin listesi ve derinlik sınırı koyar || Sets an allow-list and a depth limit
+
+@topic eloquent-large-data | Büyük veriyle çalışmak | Working with large data
+doc: https://laravel.com/docs/13.x/eloquent#chunking-results
+match: chunk(, chunkById(, lazy(, lazyById(, cursor(), upsert(, insert(, DB::table
+
+q 1 500.000 kaydı Order::all() ile almak neden sorundur? || Why is getting 500,000 records with Order::all() a problem?
+* Bellek dolabilir || Memory may run out
+- Kayıtlar silinebilir || Records may be deleted
+- Sıralama bozulur || The order breaks
+why: Her kayıt bir model nesnesi olur ve hepsi aynı anda bellekte durur. || Each record becomes a model object, and all are in memory at once.
+
+q 1 chunk(200, …) ne yapar? || What does chunk(200, …) do?
+- Yalnızca ilk 200 kaydı işler || Handles only the first 200 records
+- Kayıtları 200 tabloya böler || Splits records into 200 tables
+* Kayıtları 200'erli gruplarla getirir || Gets the records in groups of 200
+why: Her grup için ayrı sorgu çalışır; bellekte yalnızca o grup durur. || A query runs for each group, and only that group is in memory.
+
+q 1 Tek tek create yerine insert ile 1.000 satır eklemek neden hızlıdır? || Why is adding 1,000 rows with insert faster than one by one with create?
+- insert diske yazmaz || insert doesn't write to disk
+* Tek sorgu çalışır || One query runs
+- insert doğrulama yapar || insert validates
+why: insert modelleri oluşturmaz; bu yüzden olaylar ve created_at de kendiliğinden gelmez. || insert makes no models, so events and created_at don't come by themselves either.
+
+q 2 Bu kod kayıtların yaklaşık yarısını atlıyor. Neden? || This code skips about half the records. Why?
+| Order::where('exported', false)->chunk(100, function ($orders) {
+|     $orders->each->update(['exported' => true]);
+| });
+- update en çok 50 kayıtta çalışır || update works on 50 records at most
+- chunk yalnızca çift sayfaları okur || chunk only reads even pages
+* Kayıtlar filtreden çıkınca sayfalar kayar || Records leave the filter and pages shift
+why: İkinci sorgu yine OFFSET 100 kullanır ama ilk 100 artık listede yoktur. chunkById son id'den devam eder. || The second query still uses OFFSET 100, but the first 100 have left the list. chunkById goes on from the last id.
+
+q 2 lazy() ile chunk() arasındaki fark nedir? || What is the difference between lazy() and chunk()?
+* lazy düz bir foreach ile gezilir || lazy is gone over with a plain foreach
+- lazy bütün kayıtları birden alır || lazy gets every record at once
+- lazy yalnızca okunmuş kayıtları verir || lazy only gives records already read
+why: İkisi de arkada parça parça sorgular. lazy bunu LazyCollection olarak sunar. || Both query in chunks behind the scenes. lazy offers it as a LazyCollection.
+
+q 3 cursor() neden ilişki gereken yerde uygun değildir? || Why isn't cursor() suitable where relationships are needed?
+- cursor yalnızca id getirir || cursor only gets ids
+- cursor transaction ister || cursor needs a transaction
+* Eager loading yapamaz, N+1 olur || It can't eager load, so you get N+1
+why: Bellekte tek model tutar. İlişki gerekiyorsa with ile lazy kullan. || It keeps one model in memory. If you need relationships, use lazy with with.
+
+q 3 Fiyat dosyasındaki 50.000 satırı var olanı güncelle, yoksa ekle şeklinde işleyeceksin. En uygunu? || You have 50,000 rows in a price file: update those that exist, add the rest. What fits best?
+- Her satırda updateOrCreate || updateOrCreate for each row
+* 1.000'erlik upsert || upsert, 1,000 at a time
+- Tabloyu silip yeniden eklemek || Emptying the table and adding again
+why: upsert tek sorguda ikisini yapar ve unique index'e dayanır. Model olayları çalışmaz. || upsert does both in one query and relies on a unique index. Model events don't run.
+
+q 4 10 milyon satırda bir kolonu dolduracaksın, uygulama açık kalacak. Hangi plan uygundur? || You must fill a column in 10 million rows with the app running. Which plan fits?
+- Tek bir UPDATE ile hepsini doldurmak || Filling them all with one UPDATE
+- Gece uygulamayı kapatıp cursor kullanmak || Closing the app at night and using cursor
+* Id aralıklarını job'lara bölüp hızı ayarlamak || Splitting id ranges into jobs at a set pace
+why: Tek UPDATE uzun kilit ve büyük undo log üretir. Küçük aralıklar yeniden denenebilir, durdurulabilir ve replika gecikmesine göre yavaşlatılabilir. || One UPDATE means long locks and a huge undo log. Small ranges can be retried, stopped and slowed by replica lag.
+
+i 2 Çok kayıtlı bir tabloyu işlerken belleği nasıl korursun? || How do you protect memory when processing a table with many rows?
++ chunk, lazy ya da cursor || chunk, lazy or cursor
++ Yalnızca gereken kolonları seçer || Selects only the columns needed
++ all() kullanmaz || Doesn't use all()
+
+i 3 chunk, chunkById, lazy ve cursor arasında nasıl seçim yaparsın? || How do you choose between chunk, chunkById, lazy and cursor?
++ Döngüde güncelleme varsa ById'li olan || The ById one when updating in the loop
++ İlişki gerekiyorsa cursor değil || Not cursor when relationships are needed
++ MySQL sürücüsünün sonucu tamponladığını bilir || Knows the MySQL driver buffers the result
+
+i 4 Kullanıcının 2 milyon satırlık rapor indirmesini nasıl tasarlarsın? || How do you design a user's download of a 2-million-row report?
++ Kuyrukta üretir, hazır olunca haber verir || Makes it on a queue and tells the user when it's ready
++ Satır satır dosyaya, oradan depoya akıtır || Streams row by row to a file and on to storage
++ Süreli imzalı link, replikadan okuma, tutarlılık || A signed link that ends, reading from a replica, consistency
+
+@topic laravel-locking | Kilitleme ve yarış durumları | Locking and race conditions
+doc: https://laravel.com/docs/13.x/queries#pessimistic-locking
+doc: https://laravel.com/docs/13.x/cache#atomic-locks
+match: lockForUpdate, sharedLock, Cache::lock, increment(, decrement(, ->block(, lock_version
+
+q 1 Son ürünü iki kişi aynı anda alırsa ve kontrol yoksa ne olabilir? || Two people buy the last item at the same moment, with no guard. What may happen?
+- İkisi de alamaz || Neither gets it
+* İkisine de satılır || It's sold to both
+- Uygulama kapanır || The app stops
+why: İkisi de stoku 1 görür. Buna yarış durumu (race condition) denir. || Both see a stock of 1. This is a race condition.
+
+q 1 Kilit (lock) ne sağlar? || What does a lock give you?
+- Verinin şifrelenmesini || Data that's encrypted
+- Verinin yanlışlıkla silinmemesini || Data that can't be deleted by mistake
+* Aynı anda tek işlemin değiştirmesini || Only one operation changing it at a time
+why: Ötekiler kilit bırakılana kadar bekler ya da vazgeçer. || The others wait for the lock to be released, or give up.
+
+q 1 Görüntülenme sayısını artırmanın doğru yolu hangisi? || What is the right way to raise a view count?
+* $post->increment('views') || $post->increment('views')
+- $post->views = $post->views + 1 || $post->views = $post->views + 1
+- $post->views = 1 || $post->views = 1
+why: increment, "views = views + 1" işini veritabanına yaptırır; aynı anda gelen istekler birbirini ezmez. || increment has the database do "views = views + 1", so requests at the same time don't overwrite each other.
+
+q 2 lockForUpdate nerede işe yarar? || Where is lockForUpdate of use?
+- Herhangi bir sorguda || In any query
+- Yalnızca kuyrukta || Only in a queue
+* Bir transaction'ın içinde || Inside a transaction
+why: Satır kilidi transaction bitene kadar sürer. Transaction yoksa kilit hemen bırakılır. || The row lock lasts until the transaction ends. Without one it's released at once.
+
+q 2 Stok 0'ın altına inmesin. Kilitsiz ve güvenli olan hangisi? || Stock mustn't go below 0. Which is safe without a lock?
+- if ($p->stock > 0) { $p->stock--; $p->save(); } || if ($p->stock > 0) { $p->stock--; $p->save(); }
+* Product::whereKey($id)->where('stock', '>', 0)->decrement('stock') || Product::whereKey($id)->where('stock', '>', 0)->decrement('stock')
+- $p->refresh(); if ($p->stock > 0) { $p->stock--; $p->save(); } || $p->refresh(); if ($p->stock > 0) { $p->stock--; $p->save(); }
+why: Koşul ve azaltma tek SQL'dedir. Etkilenen satır 0 ise stok bitmiştir. || The condition and the change are one SQL statement. If 0 rows are affected, it's sold out.
+
+q 3 Bu kilidin süresi (10) ne işe yarar? || What is this lock's time (10) for?
+| Cache::lock('import', 10)->get(fn () => $this->import());
+* Süreç çökerse kilit sonsuza kadar kalmaz || If the process crashes, the lock doesn't stay forever
+- import en az 10 saniye sürer || import takes 10 seconds at least
+- import hata verirse 10 kez yeniden denenir || import is retried 10 times if it fails
+why: Ama import 10 saniyeyi geçerse başka biri de girebilir. Süreyi işin en uzun halinden uzun seç. || But if import takes longer than 10 seconds, someone else may get in. Choose a time longer than the slowest run.
+
+q 3 Kullanıcı formu 5 dakika açık tutuyor, bu sırada başkası kaydı değiştiriyor. Uygun yöntem? || A user keeps a form open for 5 minutes and someone else changes the record. What fits?
+- 5 dakika süren lockForUpdate || lockForUpdate held for 5 minutes
+* Sürüm kolonuyla iyimser kilitleme || Optimistic locking with a version column
+- Son kaydedenin kazanması || Letting the last save win
+why: Güncelleme "where version = okuduğum" koşuluyla yapılır. 0 satır etkilenirse kullanıcıya çakışma gösterilir. || The update has "where version = the one I read". If 0 rows change, the user is told about the conflict.
+
+q 4 Üç sunucu ve sunucu başına file cache var. Cache::lock ile çift işlem hâlâ oluyor. Neden? || There are three servers, each with a file cache. Cache::lock still lets work run twice. Why?
+- Kilidin adı çok kısa || The lock's name is too short
+- Cache::lock yalnızca kuyrukta çalışır || Cache::lock only works in queues
+* Her sunucunun kilidi kendi diskinde || Each server's lock is on its own disk
+why: Bütün sunucular aynı merkezi depoyu (Redis ya da veritabanı) kullanmalıdır. || Every server must use the same central store (Redis or the database).
+
+i 2 Yarış durumunu stok örneğiyle anlat. || Explain a race condition with stock as the example.
++ Oku-kontrol et-yaz arasında başkası girer || Someone gets in between read, check and write
++ İkisi de eski değeri görür || Both see the old value
++ Koşullu güncelleme ya da kilitle çözülür || Solved by a conditional update or a lock
+
+i 3 İyimser ve kötümser kilitlemeyi karşılaştır. || Compare optimistic and pessimistic locking.
++ Kötümser: baştan kilitler, çakışma sıksa || Pessimistic: locks first, when conflicts are frequent
++ İyimser: yazarken kontrol eder, çakışma nadirse || Optimistic: checks when writing, when conflicts are rare
++ Bekleme ve deadlock riskini söyler || Mentions waiting and the risk of deadlocks
+
+i 4 Kampanyada saniyede 5.000 istek aynı ürüne geliyor. Fazla satışı nasıl önlersin? || In a sale, 5,000 requests a second hit one product. How do you prevent overselling?
++ Tek satır kilidinin darboğaz olduğunu görür || Sees that one row's lock is the bottleneck
++ Redis'te atomik rezervasyon ya da stoku parçalamak || Atomic reservations in Redis, or splitting the stock
++ Süresi dolan rezervasyon ve veritabanıyla mutabakat || Reservations that run out, and reconciling with the database

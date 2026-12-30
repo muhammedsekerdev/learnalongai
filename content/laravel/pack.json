@@ -1,0 +1,23 @@
+{
+  "id": "laravel",
+  "version": "0.1.0",
+  "title": {
+    "tr": "PHP / Laravel",
+    "en": "PHP / Laravel"
+  },
+  "target": "PHP 8.6 / Laravel 13",
+  "checked": "2026-12-30",
+  "docs": "https://laravel.com/docs/13.x/",
+  "files": ["php", "json", "env"],
+  "branches": [
+    { "id": "php-basics", "tr": "PHP temelleri", "en": "PHP basics", "needs": [] },
+    { "id": "php-oop", "tr": "PHP'de OOP", "en": "OOP in PHP", "needs": ["php-basics"] },
+    { "id": "laravel-basics", "tr": "Laravel temelleri", "en": "Laravel basics", "needs": ["php-basics"] },
+    { "id": "eloquent", "tr": "Eloquent", "en": "Eloquent", "needs": ["php-oop", "laravel-basics"] },
+    { "id": "laravel-security", "tr": "Güvenlik", "en": "Security", "needs": ["laravel-basics"] },
+    { "id": "laravel-queues", "tr": "Kuyruk ve cache", "en": "Queues and cache", "needs": ["eloquent"] },
+    { "id": "laravel-testing", "tr": "Test", "en": "Testing", "needs": ["laravel-basics"] },
+    { "id": "laravel-architecture", "tr": "Mimari ve performans", "en": "Architecture and performance", "needs": ["php-oop", "eloquent"] }
+  ],
+  "uses": ["backend-common", "mysql"]
+}

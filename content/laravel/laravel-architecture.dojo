@@ -1,0 +1,272 @@
+@topic laravel-service-layer | Servis katmanı ve action'lar | Service layer and actions
+doc: https://laravel.com/docs/13.x/container
+doc: https://laravel.com/docs/13.x/controllers
+match: app/Services, app/Actions, Service, Action, Repository, DTO, readonly class, __invoke(, execute(
+
+q 1 Servis sınıfı neyi içerir? || What does a service class hold?
+* İş kurallarını || Business rules
+- HTML şablonlarını || HTML templates
+- Veritabanı parolasını || The database password
+why: Örnek: "sipariş oluştur" adımları. Controller yalnızca isteği alır ve cevabı döndürür. || For example the steps to "create an order". The controller only takes the request and returns the response.
+
+q 1 Aynı sipariş kuralı hem web'de hem API'de gerekli. Nereye yazılır? || The same order rule is needed on the web and in the API. Where does it go?
+- İki controller'a da kopyalanır || Copied into both controllers
+- Siparişi gösteren Blade dosyasına || In the Blade file that shows the order
+* Ortak bir servis ya da action sınıfına || In a shared service or action class
+why: Kural değişince tek yer değişir. || When the rule changes, one place changes.
+
+q 1 Action sınıfı nedir? || What is an action class?
+- Yalnızca düğmelere bağlanan sınıf || A class only for buttons
+* Tek bir işi yapan sınıf || A class that does one job
+- Bütün modelleri tutan sınıf || A class that holds every model
+why: CreateOrder gibi bir adı ve tek metodu olur. || It has a name such as CreateOrder and one method.
+
+q 2 Servise $request nesnesini vermek neden iyi değildir? || Why isn't it good to pass $request to a service?
+- Request yalnızca bir kez okunabilir || A request can only be read once
+- Servisler nesne alamaz || Services can't take objects
+* Servis HTTP'ye bağlanır || It ties the service to HTTP
+why: Komut ya da job'dan çağrılamaz. Doğrulanmış diziyi ya da bir DTO ver. || It can't be called from a command or a job. Pass the validated array or a DTO.
+
+q 2 DTO ne sağlar? || What does a DTO give you?
+* Veriyi adları ve tipleri belli bir nesneyle taşır || It carries data in an object with known names and types
+- Veriyi kendiliğinden doğrulayıp veritabanına kaydeder || It validates data and saves it to the database by itself
+- Veriyi şifreler || It encrypts data
+why: Dizideki yazım hatası sessiz kalır; readonly bir sınıfta hata hemen görülür. || A typo in an array goes unnoticed; in a readonly class it shows at once.
+
+q 3 Eloquent'in üstüne her model için repository yazmak ne zaman gereksizdir? || When is a repository on top of Eloquent for every model needless?
+- Projede birden çok model varsa || When there's more than one model
+* Yalnızca find ve save'i sarıyorsa || When it only wraps find and save
+- Testler yazılıyorsa || When tests are written
+why: Eloquent zaten veriye erişim katmanıdır. Karmaşık sorgular ya da değişebilecek bir kaynak varsa değer katar. || Eloquent is a data access layer already. A repository adds value for complex queries or a source that may change.
+
+q 3 OrderService 40 metoda ulaştı. En iyi bölme yolu hangisi? || OrderService has reached 40 methods. What is the best way to split it?
+- OrderService2 açmak || Opening an OrderService2
+- Metotları alfabeye göre iki sınıfa ayırmak || Dividing methods into two classes by the alphabet
+* Kullanım senaryolarına göre ayırmak || Dividing by use case
+why: CreateOrder, CancelOrder, RefundOrder gibi. Her biri yalnızca gereken bağımlılıkları alır. || CreateOrder, CancelOrder, RefundOrder and so on. Each takes only the dependencies it needs.
+
+q 4 Kurallar hem modelde, hem serviste, hem observer'da. "İptal edilen sipariş kargolanamaz" nerede korunmalı? || Rules are in models, services and observers. Where should "a cancelled order can't be shipped" be guarded?
+* Durumu değiştiren tek yerde: $order->ship() || In the one place that changes the state: $order->ship()
+- Kargo düğmesini gizleyen Blade'de || In the Blade file that hides the button
+- Her controller'da ayrı ayrı || In each controller
+why: Kural verinin yanında durursa hiçbir yol onu atlayamaz. Servis adımları yönetir, model kendi tutarlılığını korur. || With the rule beside the data, no path skips it. The service runs the steps; the model guards its own consistency.
+
+i 2 Controller'da ne kalmalı, ne servise gitmeli? || What should stay in the controller, and what goes to a service?
++ Controller: istek, yetki, cevap || Controller: request, permission, response
++ Servis: iş kuralı, transaction, yan etkiler || Service: business rules, transaction, side effects
++ Basit CRUD'da servis şart değil || Simple CRUD doesn't need a service
+
+i 3 .NET'teki katmanlı yapıyı Laravel'e taşımak ister misin? || Would you bring .NET-style layers into Laravel?
++ Active Record'un farkını söyler || Points out how Active Record differs
++ Framework'ün akışına karşı değil, onunla || Works with the framework's flow, not against it
++ Sınırı iş kuralının karmaşıklığına göre çizer || Draws the line by how complex the rules are
+
+i 4 Büyüyen bir Laravel uygulamasında katmanları hangi işaretlere bakarak eklersin? || In a growing Laravel app, which signs lead you to add layers?
++ Tekrarlanan kural, zor test, çakışan değişiklikler || Repeated rules, hard tests, clashing changes
++ Küçük adımlar ve mimari testleri || Small steps, and architecture tests
++ Her katmanın bedelini söyler || Names what each layer costs
+
+@topic laravel-fpm-opcache | PHP-FPM ve OPcache | PHP-FPM and OPcache
+doc: https://www.php.net/manual/en/install.fpm.php
+doc: https://www.php.net/manual/en/book.opcache.php
+doc: https://laravel.com/docs/13.x/deployment
+match: php-fpm, opcache, pm.max_children, artisan optimize, config:cache, route:cache, fastcgi, nginx, memory_limit
+
+q 1 PHP-FPM ne yapar? || What does PHP-FPM do?
+- Veritabanı bağlantılarını yönetir || It manages database connections
+- CSS dosyalarını küçültür || It minifies CSS files
+* PHP isteklerini çalıştıran süreçleri yönetir || It manages the processes that run PHP requests
+why: Nginx isteği FPM'e verir, boştaki bir süreç (worker) onu işler. || Nginx hands the request to FPM, and a free process (a worker) handles it.
+
+q 1 OPcache neyi saklar? || What does OPcache keep?
+* Derlenmiş PHP kodunu || Compiled PHP code
+- Kullanıcı oturumlarını || Users' sessions
+- Veritabanı sonuçlarını || Database results
+why: PHP dosyaları her istekte yeniden okunup derlenmez. || PHP files aren't read and compiled again for each request.
+
+q 1 Canlıya çıkarken Laravel'in ayar, route ve view önbelleğini oluşturan komut hangisi? || Which command builds Laravel's config, route and view caches for production?
+- php artisan serve || php artisan serve
+* php artisan optimize || php artisan optimize
+- php artisan tinker || php artisan tinker
+why: Her deploy'da yeniden çalıştırılır. optimize:clear hepsini siler. || Run it again on each deploy. optimize:clear removes them all.
+
+q 2 PHP-FPM'de iki istek arasında PHP değişkenleri ne olur? || In PHP-FPM, what happens to PHP variables between two requests?
+- Sonraki isteğe geçer || They pass to the next request
+- Diske yazılır || They're written to disk
+* Hepsi silinir || They're all gone
+why: Her istek temiz başlar. .NET'teki gibi bellekte yaşayan singleton yoktur; paylaşmak için cache kullanılır. || Each request starts clean. There's no singleton living in memory as in .NET; share through a cache.
+
+q 2 Yeni kod sunucuda ama eski davranış sürüyor. opcache.validate_timestamps=0. Ne yapılmalı? || The new code is on the server but the old behaviour remains. opcache.validate_timestamps=0. What should you do?
+* PHP-FPM'i yeniden yüklemek || Reload PHP-FPM
+- Tarayıcıyı değiştirmek || Change browsers
+- Veritabanını yeniden başlatmak || Restart the database
+why: Bu ayarda OPcache dosyaların değiştiğine bakmaz. Reload deploy'un parçası olmalıdır. || With this setting OPcache doesn't look for changed files. The reload belongs in the deploy.
+
+q 3 PHP için 8 GB bellek var, bir süreç 80 MB tutuyor. pm.max_children için mantıklı değer? || There's 8 GB of memory for PHP and a process holds 80 MB. What is a sensible pm.max_children?
+- 1000 || 1000
+* 100 civarı || About 100
+- 8 || 8
+why: 8000 / 80 = 100. Fazlası belleği bitirir ve sunucu diske taşar; azı istekleri bekletir. || 8000 / 80 = 100. More uses up the memory and the server swaps; fewer keeps requests waiting.
+
+q 3 FPM logunda "server reached pm.max_children" var, CPU ise %15. En olası neden? || The FPM log says "server reached pm.max_children" while CPU is at 15%. The likely cause?
+- OPcache çok büyük || OPcache is too large
+- FPM için ayrılan bellek çok fazla || Too much memory is set aside for FPM
+* Süreçler yavaş sorgu ya da API bekliyor || Processes are waiting on slow queries or APIs
+why: Bekleyen süreç de yer tutar. slowlog ile bul; zaman aşımı koy, işi kuyruğa al. Sayıyı artırmak yalnızca erteler. || A waiting process still takes a place. Find it with slowlog, set timeouts, move work to a queue. Raising the number only puts it off.
+
+q 4 JIT'i açtın ama tipik Laravel sayfaları hızlanmadı. Neden? || You turned the JIT on, but ordinary Laravel pages got no faster. Why?
+* Zamanın çoğu veritabanı ve I/O'da geçer || Most of the time goes to the database and I/O
+- JIT yalnızca Windows'ta çalışır || The JIT only works on Windows
+- Laravel JIT'i kapatır || Laravel turns the JIT off
+why: JIT hesap ağırlıklı kodu hızlandırır. Önce sorguları, önbelleği ve OPcache doluluğunu ölç. || The JIT helps code heavy on computation. Measure queries, caches and how full OPcache is first.
+
+i 2 Bir istek Nginx'ten Laravel'e nasıl ulaşır? || How does a request get from Nginx to Laravel?
++ Nginx statik dosyayı kendisi verir || Nginx serves static files itself
++ PHP isteği FPM sürecine gider, public/index.php || PHP requests go to an FPM process, public/index.php
++ Cevap döner, süreç sıradakine hazır || The response goes back and the process is ready for the next
+
+i 3 Laravel uygulamasını canlıya çıkarma adımlarını sırala. || List the steps for deploying a Laravel app.
++ composer install --no-dev, optimize, migrate --force || composer install --no-dev, optimize, migrate --force
++ FPM reload ve queue:restart || FPM reload and queue:restart
++ APP_DEBUG=false, sağlık kontrolü, geri dönüş || APP_DEBUG=false, a health check, a way back
+
+i 4 Trafik 5 katına çıkacak. PHP tarafını nasıl hazırlarsın? || Traffic will grow fivefold. How do you prepare the PHP side?
++ Yük testi ve darboğazı bulma || Load tests, and finding the bottleneck
++ Durumsuz sunucular: oturum, cache, dosya dışarıda || Stateless servers: sessions, cache and files outside
++ Veritabanı bağlantıları ve FPM sayısının birlikte hesabı || Working out database connections and FPM processes together
+
+@topic laravel-octane | Octane | Octane
+doc: https://laravel.com/docs/13.x/octane
+match: Octane, octane:start, frankenphp, swoole, roadrunner, ->scoped(, octane:reload, --max-requests, Octane::concurrently
+
+q 1 Octane uygulamayı nasıl hızlandırır? || How does Octane make an app faster?
+- Resimleri küçülterek || By making images smaller
+* Uygulamayı bellekte hazır tutarak || By keeping the app ready in memory
+- Veritabanı sorgularını kapatarak || By turning database queries off
+why: Laravel her istekte baştan başlatılmaz. || Laravel isn't started from scratch on each request.
+
+q 1 Octane hangi sunucuyla çalışabilir? || Which server can Octane run on?
+- Apache Tomcat || Apache Tomcat
+- IIS Express || IIS Express
+* FrankenPHP || FrankenPHP
+why: Swoole, Open Swoole ve RoadRunner da desteklenir. || Swoole, Open Swoole and RoadRunner are supported too.
+
+q 1 Octane'de yeni kodun görünmesi için deploy'dan sonra ne gerekir? || What is needed after a deploy for new code to show in Octane?
+* php artisan octane:reload || php artisan octane:reload
+- Hiçbir şey || Nothing
+- Tarayıcı önbelleğini silmek || Clearing the browser's cache
+why: Worker'lar eski kodu bellekte tutar; reload onları işleri bitince yeniler. || Workers hold the old code in memory; a reload renews them once their work is done.
+
+q 2 Octane'de static bir diziye her istekte eleman eklenirse ne olur? || In Octane, what if every request adds to a static array?
+- Dizi her istekte sıfırlanır || The array is reset on each request
+* Bellek sürekli büyür || Memory keeps growing
+- Octane diziyi dosyaya yazar || Octane writes the array to a file
+why: Süreç istekler arasında yaşar. Octane varsayılan olarak 500 istekte bir worker'ı yeniler, ama asıl çözüm sızıntıyı kaldırmaktır. || The process lives on between requests. By default Octane renews a worker after 500 requests, but the real fix is to remove the leak.
+
+q 2 Bu singleton Octane'de neden tehlikelidir? || Why is this singleton dangerous in Octane?
+| $this->app->singleton(Cart::class, fn () => new Cart(auth()->user()));
+- Sepet hiç oluşturulmaz || The cart is never made
+- Her istekte iki ayrı sepet oluşturulur || Two separate carts are made on each request
+* Bir kullanıcının sepeti başkasına görünebilir || One user's cart may be shown to another
+why: singleton sonraki isteklerde de kalabilir. İstek başına yeni olması için scoped kullan. || A singleton may stay for later requests. Use scoped to get a new one per request.
+
+q 3 Constructor'da Request alan bir singleton'ın sorunu nedir? || What is wrong with a singleton that takes Request in its constructor?
+* İlk isteğin verisini görmeye devam eder || It keeps seeing the first request's data
+- Request constructor'a verilemez || Request can't be passed to a constructor
+- Request nesnesi belleğe sığmaz || The Request object doesn't fit in memory
+why: Request'i metoda parametre olarak ver ya da request() ile o anda al. || Pass the request to the method, or get it at that moment with request().
+
+q 3 Hangi uygulama Octane'den en az yararlanır? || Which app gains least from Octane?
+- Çok sayıda kısa API isteği alan || One with many short API requests
+* Süresinin %95'i yavaş SQL'de geçen || One that spends 95% of its time in slow SQL
+- Açılışta çok paket yükleyen || One that loads many packages at start
+why: Octane açılış maliyetini (çoğu zaman 10-50 ms) kaldırır, sorguyu hızlandırmaz. Önce SQL. || Octane removes the start-up cost (often 10-50 ms); it doesn't speed queries up. SQL first.
+
+q 4 Var olan bir uygulamayı Octane'e geçirmenin en güvenli yolu hangisi? || What is the safest way to move an existing app to Octane?
+- Bütün sunucuları aynı gece geçirmek || Moving every server the same night
+- Önce bütün singleton'ları static alanlara çevirmek || Turning every singleton into static fields first
+* Durum taraması, sonra trafiğin küçük bir kısmı || A search for state, then a small share of traffic
+why: static alanlar, singleton'lar ve paketler incelenir; bellek ve karışan veri izlenerek pay artırılır. FPM'e dönüş açık kalır. || Check static fields, singletons and packages, then raise the share while watching memory and mixed data. Keep the way back to FPM open.
+
+i 2 Octane ile PHP-FPM arasındaki temel farkı anlat. || Explain the basic difference between Octane and PHP-FPM.
++ FPM'de her istek temiz başlar || Each request starts clean in FPM
++ Octane'de uygulama bellekte kalır || The app stays in memory in Octane
++ Hız kazancı ve durum sızması riski || Faster, with the risk of leaking state
+
+i 3 Octane'de istekler arası veri sızıntısını nasıl bulur ve önlersin? || How do you find and prevent data leaking between requests in Octane?
++ static, singleton ve global durumu arar || Looks for static, singleton and global state
++ scoped ve parametreyle geçirme || scoped, and passing as parameters
++ Aynı worker'da iki kullanıcıyla test || Tests with two users on one worker
+
+i 4 Octane, daha çok sunucu ve sorgu iyileştirmesi arasında nasıl karar verirsin? || How do you decide between Octane, more servers and better queries?
++ Zamanın nereye gittiğini ölçer || Measures where the time goes
++ Ekibin işletme yükünü ve riskini hesaba katar || Counts the team's operating work and risk
++ Önce ucuz ve geri alınabilir olanı dener || Tries what's cheap and reversible first
+
+@topic laravel-modular | Modüler yapı | Modular structure
+doc: https://laravel.com/docs/13.x/packages
+doc: https://laravel.com/docs/13.x/structure
+match: app/Modules, app/Domain, Modules\, loadRoutesFrom, loadMigrationsFrom, arch(, loadViewsFrom
+
+q 1 Modüler yapıda kod neye göre gruplanır? || What is code grouped by in a modular structure?
+- Dosya boyutuna göre || File size
+- Yazan kişiye göre || Who wrote it
+* İş alanına göre || Business area
+why: Orders, Billing ve Catalog gibi. Birlikte değişen kod birlikte durur. || Such as Orders, Billing and Catalog. Code that changes together stays together.
+
+q 1 Küçük bir Laravel projesi için hangi yapı uygundur? || Which structure suits a small Laravel project?
+* Laravel'in varsayılan klasörleri || Laravel's default folders
+- 15 ayrı modül || 15 separate modules
+- 15 ayrı sunucu || 15 separate servers
+why: Bölmek, sınırlar belli olunca değer katar. Erken bölmek işi zorlaştırır. || Splitting adds value once the boundaries are clear. Doing it early makes work harder.
+
+q 1 Bir modülün route'larını ve migration'larını Laravel'e kim tanıtır? || What tells Laravel about a module's routes and migrations?
+- robots.txt || robots.txt
+* Modülün service provider'ı || The module's service provider
+- Composer'ın lock dosyası || Composer's lock file
+why: loadRoutesFrom ve loadMigrationsFrom metotlarıyla. || With the loadRoutesFrom and loadMigrationsFrom methods.
+
+q 2 Billing modülü siparişin toplamını istiyor. Sınırı en iyi koruyan yol hangisi? || Billing needs an order's total. What guards the boundary best?
+- orders tablosunu doğrudan sorgulamak || Querying the orders table directly
+- Order modelini Billing'e kopyalamak || Copying the Order model into Billing
+* Orders'ın sunduğu bir arayüzü çağırmak || Calling an interface that Orders offers
+why: Böylece Orders tablolarını Billing'i bozmadan değiştirebilir. || So Orders can change its tables without breaking Billing.
+
+q 2 Modüler monolit ile mikroservis arasındaki temel fark nedir? || What is the main difference between a modular monolith and microservices?
+- Monolitte modüller test edilemez || Modules can't be tested in a monolith
+* Monolit tek parça olarak yayınlanır || A monolith is deployed as one piece
+- Mikroserviste veritabanı olmaz || Microservices have no database
+why: Modüller aynı süreçte konuşur: ağ hatası yok, transaction kolay. Ayrı ölçekleme ve ayrı yayın ise yok. || Modules talk within one process: no network errors, and easy transactions. But no separate scaling or releases.
+
+q 3 Modül sınırlarının zamanla aşınmasını en etkili ne önler? || What best stops module boundaries from wearing away?
+* CI'da çalışan mimari testleri || Architecture tests that run in CI
+- README'deki bir uyarı || A note in the README
+- Klasör adlarını büyük yazmak || Folder names in capitals
+why: Pest'te arch()->expect('App\Billing')->not->toUse('App\Orders\Models') gibi. Deptrac da bunu yapar. || In Pest, for example arch()->expect('App\Billing')->not->toUse('App\Orders\Models'). Deptrac does it too.
+
+q 3 İki modül birbirini çağırıyor (döngü). Uygun çözüm hangisi? || Two modules call each other (a cycle). What is a fitting solution?
+- İkisini de static yapmak || Making both static
+- Ortak kodu iki modüle de kopyalamak || Copying the shared code into both modules
+* Bir yönü event ile ters çevirmek || Turning one direction round with an event
+why: Orders "OrderPlaced" yayar, Billing dinler; Orders artık Billing'i bilmez. Hep birlikte değişiyorlarsa tek modül olmalıdırlar. || Orders raises "OrderPlaced" and Billing listens, so Orders no longer knows Billing. If they always change together, they should be one module.
+
+q 4 Bir modülü ayrı servise çıkarmak için en geçerli neden hangisi? || What is the best reason to move a module out into its own service?
+- Kodun daha modern görünmesi || The code looking more modern
+* Belirgin biçimde farklı ölçek ya da yayın ihtiyacı || A clearly different need for scale or releases
+- Klasörde çok sayıda dosyanın birikmesi || Many files piling up in the folder
+why: Bedeli ağ hataları, dağıtık veri ve daha çok işletmedir. Kod düzeni sorunuysa modül sınırı yeter. || The price is network errors, distributed data and more to operate. If the problem is tidiness, a module boundary is enough.
+
+i 2 Klasörleri teknik türe göre mi, iş alanına göre mi ayırırsın? || Do you divide folders by technical type or by business area?
++ Küçükte Laravel'in düzeni yeterli || Laravel's layout is enough when small
++ Büyüyünce iş alanı bulmayı kolaylaştırır || When it grows, areas make things easier to find
++ Birine örnek verir || Gives an example of one
+
+i 3 Modüller arasındaki veriyi nasıl paylaşırsın? || How do you share data between modules?
++ Public arayüz ve DTO, model değil || A public interface and DTOs, not models
++ Olaylarla kopya ve gecikmeyi kabul etme || Copies kept by events, accepting the delay
++ Modüller arası foreign key ve join tartışması || Weighs foreign keys and joins across modules
+
+i 4 10 yıllık bir Laravel monolitini nasıl modüllere ayırırsın? || How do you split a 10-year-old Laravel monolith into modules?
++ İş alanlarını ekiple bulur, en bağımsız olandan başlar || Finds the areas with the team; starts with the most independent
++ Önce sınırı çizer, sonra kodu, en son veriyi taşır || Draws the boundary first, then moves code, data last
++ Yeni özellikler sürerken küçük adımlar, mimari testi || Small steps while features go on, with architecture tests

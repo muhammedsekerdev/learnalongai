@@ -1,0 +1,360 @@
+@topic php-classes | Sınıflar ve nesneler | Classes and objects
+doc: https://www.php.net/manual/en/language.oop5.basic.php
+doc: https://www.php.net/manual/en/language.oop5.decon.php
+match: class, public function __construct, private, protected, static, self::, private(set)
+
+q 1 Metodun içinde nesnenin kendi özelliğine nasıl ulaşılır? || How does a method reach its own object's property?
+- self->name || self->name
+* $this->name || $this->name
+- this.name || this.name
+why: $this o anki nesnedir. Statik üyeler için self:: kullanılır. || $this is the current object. Static members are reached with self::.
+
+q 1 private bir metodu kim çağırabilir? || Who can call a private method?
+* Yalnızca aynı sınıfın kodu || Only code of the same class
+- Aynı sınıf ve alt sınıfları || The same class and its subclasses
+- Aynı klasördeki bütün sınıflar || Every class in the same folder
+why: Alt sınıfların da ulaşması için protected yazılır. || To let subclasses in as well, write protected.
+
+q 1 Erişim belirteci yazılmayan metot nedir? || What is a method with no access modifier?
+- private || private
+- protected || protected
+* public || public
+why: PHP'de varsayılan public'tir. C#'taki private varsayılanından farklıdır. || In PHP the default is public, unlike C#'s private.
+
+q 2 Bu constructor'daki private anahtar sözcüğü ne yapar? || What does private do in this constructor?
+| public function __construct(private Mailer $mailer) {}
+- Constructor'ı dışarıya kapatır || It closes the constructor to the outside
+- Parametreyi salt okunur yapar || It makes the parameter read-only
+* Özelliği tanımlar ve değerini atar || It declares the property and sets its value
+why: Constructor promotion: $this->mailer ayrıca tanımlanmadan ve atanmadan kullanılabilir. || Constructor promotion: $this->mailer can be used without declaring or assigning it.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| class Cart { public int $total = 0; }
+| $a = new Cart();
+| $b = $a;
+| $b->total = 50;
+| echo $a->total;
+- 0 || 0
+* 50 || 50
+- Hata verir || It fails
+why: Nesneler atamada kopyalanmaz, iki değişken aynı nesneyi gösterir. Kopya için clone gerekir. || Assigning doesn't copy an object; both variables point at the same one. A copy needs clone.
+
+q 3 $total dışarıdan okunabilsin, yalnızca sınıf değiştirebilsin. PHP 8.4+ yazımı hangisi? || $total should be readable from outside but only the class may change it. Which is the PHP 8.4+ way?
+since: PHP 8.4
+- private public int $total = 0; || private public int $total = 0;
+* public private(set) int $total = 0; || public private(set) int $total = 0;
+- public readonly int $total = 0; || public readonly int $total = 0;
+why: Okuma ve yazma erişimi ayrı verilir. readonly olsaydı sınıf da ikinci kez değiştiremezdi. || Reading and writing get their own access. With readonly not even the class could change it again.
+
+q 3 clone ile kopyalanan nesnenin içindeki başka nesneye ne olur? || What happens to an object held inside an object you clone?
+* İki kopya aynı iç nesneyi paylaşır || Both copies share the same inner object
+- İç nesne de kendiliğinden kopyalanır || The inner object is copied by itself
+- İç nesne kopyada null olur || The inner object is null in the copy
+why: clone sığ kopyadır. Derin kopya için __clone içinde iç nesneler de clone'lanır. || clone is shallow. For a deep copy, clone the inner objects in __clone.
+
+q 4 Bu statik metodun en büyük tasarım sorunu nedir? || What is this static method's biggest design problem?
+| class Invoice {
+|     public static function send(int $id): void { (new SmtpMailer())->deliver($id); }
+| }
+- Statik metotlar daha yavaş çalışır || Static methods run slower
+- Statik metotlar parametre alamaz || Static methods can't take parameters
+* Bağımlılığı gizler, değiştirilemez || It hides a dependency that can't be swapped
+why: Çağıran SmtpMailer'ı göremez ve testte yerine başkasını koyamaz. Bağımlılık constructor'dan verilmeli. || The caller can't see SmtpMailer, nor replace it in a test. The dependency belongs in the constructor.
+
+i 2 public, protected ve private farkını ve neden her şeyi public yapmadığımızı anlat. || Explain public, protected and private, and why we don't make everything public.
++ Kimlerin erişebildiğini doğru sayar || Says rightly who can reach each
++ Nesne kendi kurallarını koruyabilir || The object can guard its own rules
++ İç yapı, kullananları bozmadan değişebilir || The inside can change without breaking callers
+
+i 3 PHP'de value object nasıl yazarsın, ne kazandırır? || How do you write a value object in PHP, and what does it gain you?
++ readonly sınıf, kurucuda doğrulama || A readonly class that validates in its constructor
++ Kimliğe göre değil, değere göre karşılaştırılır || Compared by value, not by identity
++ Money ya da Email gibi bir örnek || An example such as Money or Email
+
+i 4 Yalnızca get/set'lerden oluşan sınıfların olduğu bir projeyi nasıl iyileştirirsin? || How would you improve a project whose classes are nothing but getters and setters?
++ Kuralları verinin yanına taşır: setStatus yerine ship() || Moves the rules next to the data: ship(), not setStatus
++ Geçersiz nesne oluşmasını engeller || Makes invalid objects impossible
++ Bunu her yerde değil, kuralı çok olan yerde yapar || Does so where there are many rules, not everywhere
+
+@topic php-inheritance | Kalıtım ve abstract sınıflar | Inheritance and abstract classes
+doc: https://www.php.net/manual/en/language.oop5.inheritance.php
+doc: https://www.php.net/manual/en/language.oop5.abstract.php
+match: extends, abstract class, abstract function, parent::, final class, final function, #[\Override], static::
+
+q 1 class Admin extends User ne demektir? || What does class Admin extends User mean?
+- Admin, User'ın bir özelliğidir || Admin is a property of User
+* Admin, User'dan türer || Admin derives from User
+- Admin, User'ı siler || Admin removes User
+why: Admin, User'ın public ve protected üyelerini alır ve üzerine ekleyebilir. || Admin gets User's public and protected members and can add to them.
+
+q 1 Bir PHP sınıfı kaç sınıftan türeyebilir? || How many classes can a PHP class extend?
+* Yalnızca bir || Only one
+- İstediği kadar || As many as it likes
+- En çok üç || Three at most
+why: Tek kalıtım vardır. Birden çok interface uygulanabilir, trait'lerle de kod paylaşılabilir. || There's single inheritance. A class may implement many interfaces and share code through traits.
+
+q 1 Abstract sınıftan new ile nesne oluşturulabilir mi? || Can you make an object of an abstract class with new?
+- Evet, her zaman || Yes, always
+- Yalnızca aynı dosyada || Only in the same file
+* Hayır, alt sınıfı gerekir || No, it takes a subclass
+why: Abstract sınıf yarım bir şablondur. Eksik metotları alt sınıf tamamlar. || An abstract class is a half-made template. A subclass fills in the missing methods.
+
+q 2 Alt sınıfın constructor'ı var. Üst sınıfınki kendiliğinden çalışır mı? || The subclass has a constructor. Does the parent's run by itself?
+- Evet, alt sınıfınkinden önce çalışır || Yes, before the subclass's own
+* Hayır, parent::__construct() gerekir || No, parent::__construct() is needed
+- Evet, sonra o çalışır || Yes, it runs afterwards
+why: PHP bunu kendiliğinden yapmaz. C#'taki base() davranışından farklıdır. || PHP doesn't do it for you, unlike base() in C#.
+
+q 2 Bu kodda #[\Override] neyi sağlar? || What does #[\Override] give you here?
+| class Pdf extends Report {
+|     #[\Override]
+|     public function render(): string { /* … */ }
+| }
+- Metodun daha hızlı çalışmasını || A faster method
+- Üst metodun önce çalışmasını || The parent's method running first
+* Üstte render yoksa derleme hatasını || A compile error if the parent has no render
+why: Üst metodun adı değişirse ya da yanlış yazarsan hemen öğrenirsin. || If the parent's method is renamed, or you mistype it, you find out at once.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| class A {
+|     public static function make(): string { return static::class; }
+|     public static function base(): string { return self::class; }
+| }
+| class B extends A {}
+| echo B::make(), B::base();
+- AA || AA
+* BA || BA
+- BB || BB
+why: static çağrılan sınıfı (B), self kodun yazıldığı sınıfı (A) gösterir. Buna late static binding denir. || static is the class called (B), self the one the code is written in (A). This is late static binding.
+
+q 3 Bir kütüphane sınıfını final yapmanın asıl nedeni nedir? || What is the main reason to make a library's class final?
+* İç yapısını serbestçe değiştirebilmek || Being free to change its inside
+- Sınıfı belleğe bir kez yüklemek || Loading the class into memory once
+- Nesnesinin kopyalanmasını önlemek || Stopping its objects being cloned
+why: Kimse ondan türemediği için protected üyeleri değiştirmek kimseyi bozmaz. Genişletme interface ile sunulur. || With nobody extending it, changing its protected members breaks nobody. Extension is offered through an interface.
+
+q 4 BaseController'a ortak kod ekledikçe 40 metotlu bir sınıf oluştu. En iyi yön hangisi? || Shared code kept going into BaseController until it had 40 methods. What is the best direction?
+- Onu iki üst sınıfa bölmek || Splitting it into two parent classes
+* İşleri ayrı servislere çıkarmak || Moving the work into separate services
+- Metotların hepsini static yapmak || Making all the methods static
+why: Her controller kullanmadığı şeyleri de miras alır ve değişiklik hepsini etkiler. Servis yalnızca isteyene verilir. || Each controller inherits what it doesn't use, and a change touches them all. A service goes only to those who ask.
+
+i 2 Abstract sınıf ne zaman işe yarar? Bir örnek ver. || When is an abstract class useful? Give an example.
++ Ortak kod ve doldurulacak boşluklar birlikteyse || When shared code comes with gaps to fill
++ Rapor ya da dışa aktarma gibi bir örnek || An example such as a report or an export
++ Doğrudan oluşturulamaz || It can't be made directly
+
+i 3 self, static ve parent arasındaki farkı anlat. || Explain the difference between self, static and parent.
++ self yazıldığı sınıf, static çağrılan sınıf, parent üst sınıf || self is the class it's written in, static the one called, parent the one above
++ Late static binding'i açıklar || Explains late static binding
++ Model::query() gibi bir örnek verir || Gives an example such as Model::query()
+
+i 4 Derin bir kalıtım ağacını, kullananları bozmadan nasıl sadeleştirirsin? || How do you flatten a deep inheritance tree without breaking its users?
++ Önce testle mevcut davranışı sabitler || First pins today's behaviour with tests
++ Interface çıkarır, kullananları ona geçirir || Extracts an interface and moves callers to it
++ Davranışı parça parça composition'a taşır || Moves behaviour to composition piece by piece
+
+@topic php-interfaces | Interface'ler | Interfaces
+doc: https://www.php.net/manual/en/language.oop5.interfaces.php
+match: interface, implements, instanceof, Countable, IteratorAggregate, Stringable, JsonSerializable, Contracts
+
+q 1 Interface neyi belirler? || What does an interface set out?
+- Metotların nasıl çalışacağını || How methods work
+- Nesnelerin nerede saklanacağını || Where objects are kept
+* Sınıfın hangi metotları sunacağını || Which methods a class offers
+why: Interface yalnızca imzaları yazar; nasıl yapılacağı uygulayan sınıfın işidir. || An interface only has the signatures; how it's done is up to the class.
+
+q 1 Bir sınıf interface'i nasıl uygular? || How does a class take on an interface?
+* implements ile || With implements
+- extends ile || With extends
+- use ile || With use
+why: extends üst sınıf, use ise trait içindir. || extends is for a parent class, and use is for traits.
+
+q 1 Interface'teki bir metodu yazmayı unutursan ne olur? || What if you forget to write one of the interface's methods?
+- Metot boş çalışır || The method runs empty
+* PHP ölümcül hata verir || PHP gives a fatal error
+- null döner || It gives null
+why: Sınıf sözleşmeyi tamamlamadan yüklenemez (abstract olması dışında). || A class can't load without meeting the contract, unless it's abstract.
+
+q 2 echo $price; satırının çalışması için Price ne sunmalı? || What must Price offer for echo $price; to work?
+- toString() metodu || A toString() method
+* __toString() metodu || A __toString() method
+- (string) özelliği || A (string) property
+why: __toString yazan sınıf Stringable interface'ini kendiliğinden uygulamış sayılır. || A class with __toString counts as implementing the Stringable interface by itself.
+
+q 2 Bu imza ne ister? || What does this signature ask for?
+| function export(Traversable&Countable $rows): void
+- Traversable ya da Countable || Traversable or Countable
+- İkisinden de olmayan || Neither of them
+* İkisini de uygulayan nesne || An object that is both
+why: & kesişim tipidir: iki interface de gerekir. | ise birleşim tipidir: biri yeter. || & is an intersection type: both are needed. | is a union type: one is enough.
+
+q 3 count($cart) yazabilmek için Cart neyi uygular? || What does Cart implement so you can write count($cart)?
+- Iterator || Iterator
+- ArrayAccess || ArrayAccess
+* Countable || Countable
+why: Countable'ın count() metodu çağrılır. foreach için IteratorAggregate, $cart['x'] için ArrayAccess gerekir. || Countable's count() is called. foreach needs IteratorAggregate, and $cart['x'] needs ArrayAccess.
+
+q 3 Alt sınıf metodu, interface'teki parametre tipini nasıl değiştirebilir? || How may a class change the parameter type an interface gives?
+* Daha genişini kabul edebilir || It may accept a wider one
+- Daha darını isteyebilir || It may ask for a narrower one
+- Hiç değiştiremez || It can't change it at all
+why: Parametre genişleyebilir, dönüş tipi daralabilir. Böylece interface'e güvenen kod bozulmaz. || Parameters may widen and return types may narrow, so code that relies on the interface doesn't break.
+
+q 4 Ödeme sağlayıcısının SDK'sı 60 metotlu bir sınıf. Uygulamanda nasıl kullanırsın? || A payment provider's SDK is a class with 60 methods. How do you use it in your app?
+- 60 metodun hepsini interface'e kopyalarsın || Copy all 60 methods into an interface
+* İhtiyacın kadar küçük bir interface yazarsın || Write a small interface with what you need
+- SDK sınıfını her yerde doğrudan kullanırsın || Use the SDK class directly everywhere
+why: Kendi interface'in senin dilinle konuşur; SDK yalnızca bir adapter'da kalır. Sağlayıcı değişirse tek sınıf değişir. || Your interface speaks your language, and the SDK stays in one adapter. Change provider and one class changes.
+
+i 2 Interface ile abstract sınıf arasındaki farkı anlat. || Explain the difference between an interface and an abstract class.
++ Interface'te gövde ve durum yoktur || An interface has no bodies and no state
++ Birçok interface, tek üst sınıf || Many interfaces, one parent class
++ Ortak kod gerekirse abstract || Abstract when there's code to share
+
+i 3 Her servise interface yazar mısın? Neye göre karar verirsin? || Do you write an interface for every service? How do you decide?
++ Birden çok uygulama ya da dış sistem varsa evet || Yes with several implementations or an outside system
++ Tek uygulamada gereksiz dosya olabilir || With one implementation it may be a needless file
++ Laravel'de somut sınıfın da test edilebildiğini bilir || Knows concrete classes can be tested in Laravel too
+
+i 4 Yayınlanmış bir paketin interface'ine metot eklemen gerekiyor. Ne yaparsın? || You need to add a method to a published package's interface. What do you do?
++ Eklemek kırıcı değişikliktir, ana sürüm ister || Adding one is a breaking change and needs a major version
++ Ayrı bir interface ekleyip instanceof ile destekler || Adds a separate interface and supports it with instanceof
++ Önce uyarı verip geçiş süresi tanır || Warns first and gives time to move
+
+@topic php-traits | Trait'ler | Traits
+doc: https://www.php.net/manual/en/language.oop5.traits.php
+match: trait, insteadof, HasFactory, Notifiable, SoftDeletes, use Has, bootTraits
+
+q 1 Trait ne işe yarar? || What is a trait for?
+- Yeni bir nesne oluşturmaya || Making a new object
+* Metotları sınıflar arasında paylaşmaya || Sharing methods between classes
+- Veritabanı tablosu tanımlamaya || Defining a database table
+why: Trait'in metotları, use edilen sınıfa kopyalanmış gibi davranır. || A trait's methods act as if copied into the class that uses it.
+
+q 1 Trait sınıfa nasıl eklenir? || How is a trait added to a class?
+* Sınıfın içinde use ile || With use inside the class
+- implements ile || With implements
+- Constructor parametresiyle || With a constructor parameter
+why: Dosyanın başındaki use namespace içindir, sınıfın içindeki use trait içindir. || The use at the top of a file is for namespaces; the one inside a class is for traits.
+
+q 1 new ile trait'ten nesne oluşturulabilir mi? || Can you make an object of a trait with new?
+- Evet, sınıf gibi || Yes, like a class
+- Yalnızca metodu varsa || Only if it has methods
+* Hayır || No
+why: Trait tek başına kullanılmaz, bir sınıfın parçası olur. || A trait isn't used alone; it becomes part of a class.
+
+q 2 Laravel modelindeki use SoftDeletes; ne sağlar? || What does use SoftDeletes; do in a Laravel model?
+- delete() kaydı arka planda, kuyrukta siler || delete() removes the row on a queue
+- Kayıt silinemez hale gelir || The row can't be deleted
+* delete() kaydı silmez, deleted_at'i doldurur || delete() keeps the row and fills deleted_at
+why: Trait silme davranışını değiştirir ve sorgulara deleted_at IS NULL koşulu ekler. || The trait changes how deleting works and adds deleted_at IS NULL to queries.
+
+q 2 Aynı metot trait'te, üst sınıfta ve sınıfın kendisinde var. Hangisi çalışır? || The same method is in the trait, the parent and the class itself. Which one runs?
+- Trait'teki || The trait's
+* Sınıfın kendisindeki || The class's own
+- Üst sınıftaki || The parent's
+why: Öncelik sırası: sınıf, trait, üst sınıf. || The order is: class, trait, parent.
+
+q 3 İki trait'te de log() metodu var ve sınıf ikisini de kullanıyor. Ne olur? || Two traits both have log(), and a class uses both. What happens?
+- Son yazılan trait'inki geçerli olur || The trait written last wins
+- İkisi de sırayla çalışır || Both run in turn
+* Seçim yapılmazsa ölümcül hata olur || Without a choice, a fatal error
+why: Çakışma insteadof ile çözülür: A::log insteadof B; öteki as ile başka adla alınabilir. || insteadof settles it: A::log insteadof B; the other can be taken under another name with as.
+
+q 3 Trait'teki static özellik, onu kullanan iki sınıf arasında paylaşılır mı? || Is a static property in a trait shared between two classes that use it?
+* Hayır, her sınıfın kendi kopyası olur || No, each class has its own copy
+- Evet, tek değer vardır || Yes, there's one value
+- Trait'te static özellik olamaz || A trait can't have static properties
+why: Trait sınıfa kopyalandığı için static özellik de her sınıfta ayrıdır. || As the trait is copied into the class, so is its static property.
+
+q 4 Trait'in içinde $this->mailer kullanılıyor ama nereden geldiği belli değil. En iyi düzeltme hangisi? || A trait uses $this->mailer, but nothing says where it comes from. What is the best fix?
+- Trait'e public bir mailer özelliği eklemek || Adding a public mailer property to the trait
+- Metodu static yapmak || Making the method static
+* Onu constructor'dan alınan bir sınıf yapmak || Making it a class taken in the constructor
+why: Trait gizli bir bağımlılık istiyor. Ayrı bir sınıf ne istediğini açıkça söyler ve tek başına test edilir. || The trait has a hidden need. A separate class says what it needs and can be tested alone.
+
+i 2 Trait, kalıtım ve interface farkını anlat. || Explain how traits, inheritance and interfaces differ.
++ Trait kod paylaşır, tip oluşturmaz || A trait shares code but makes no type
++ Interface tip oluşturur, kod vermez || An interface makes a type but gives no code
++ Laravel'den bir trait örneği || An example of a trait from Laravel
+
+i 3 Trait'leri ne zaman yararlı, ne zaman zararlı bulursun? || When do you find traits useful, and when harmful?
++ Küçük, durumu olmayan, birbirinden uzak sınıflarda yararlı || Useful when small, stateless and for unrelated classes
++ Büyük sınıfı yalnızca dosyalara bölmek için zararlı || Harmful when they only split a large class into files
++ Gizli bağımlılıklar ve ad çakışmaları || Hidden dependencies and name clashes
+
+i 4 20 trait kullanan bir User modelini nasıl ele alırsın? || How do you deal with a User model that uses 20 traits?
++ Hangi trait'in neyi değiştirdiğini haritalar || Maps what each trait changes
++ İş kurallarını action ya da servis sınıflarına taşır || Moves business rules to action or service classes
++ Modelde yalnızca Eloquent'e ait olanları bırakır || Leaves on the model only what belongs to Eloquent
+
+@topic php-solid | Laravel'de SOLID | SOLID in Laravel
+doc: https://laravel.com/docs/13.x/container
+doc: https://laravel.com/docs/13.x/contracts
+match: Service, Action, Repository, Strategy, interface, implements, bind(
+
+q 1 SOLID'deki S (Single Responsibility) ne der? || What does the S (single responsibility) in SOLID say?
+- Sınıfın yalnızca tek metodu olmalı || A class should have only one method
+* Sınıfın değişmek için tek nedeni olmalı || A class should have one reason to change
+- Her dosya kısa olmalı || Every file should be short
+why: Fatura hesabı ile e-posta gönderimi farklı nedenlerle değişir, ayrı sınıflarda durmalıdır. || Working out an invoice and sending e-mail change for different reasons, so they belong in separate classes.
+
+q 1 Controller'da hangi iş kalmalı? || Which work should stay in a controller?
+* İsteği alıp cevabı döndürmek || Taking the request and giving the response
+- Kargo ücretini hesaplamak || Working out the shipping price
+- PDF üretmek || Making a PDF
+why: Controller HTTP ile iş kuralını bağlar. Kural ayrı sınıfta olursa komut ya da job da kullanabilir. || A controller links HTTP and the business rule. With the rule in its own class, a command or a job can use it too.
+
+q 1 Dependency inversion'a hangisi uyar? || Which follows dependency inversion?
+- Sınıf, SmtpMailer'ı new ile oluşturur || The class makes an SmtpMailer with new
+- Sınıf, ayar dosyasını kendisi okur || The class reads the settings file itself
+* Sınıf, Mailer interface'ini dışarıdan alır || The class is given a Mailer interface
+why: Üst seviye kod somut sınıfa değil, soyutlamaya bağlanır. || High-level code depends on an abstraction, not on a concrete class.
+
+q 2 Yeni kargo firması eklemek için her seferinde bu koda dokunuluyor. Hangi ilke bozuluyor? || Each new carrier means touching this code. Which principle does it break?
+| if ($carrier === 'aras') { /* … */ }
+| elseif ($carrier === 'yurtici') { /* … */ }
+- Liskov substitution || Liskov substitution
+- Interface segregation || Interface segregation
+* Open/closed || Open/closed
+why: Yeni davranış var olan kodu değiştirmeden eklenebilmeli: her firma aynı interface'i uygulayan bir sınıf olur. || New behaviour should come without changing what's there: each carrier becomes a class with the same interface.
+
+q 2 Üst tipi kullanan kod, alt tip verilince bozuluyor. Hangi ilke çiğnendi? || Code that uses the parent type breaks when given a subtype. Which principle is broken?
+* Liskov substitution || Liskov substitution
+- Single responsibility || Single responsibility
+- Dependency inversion || Dependency inversion
+why: Alt tip, üst tipin sözünü tutmalıdır: daha fazlasını istememeli, beklenmedik exception atmamalı. || A subtype must keep the parent's promises: ask for no more, and throw nothing unexpected.
+
+q 3 Laravel'de "bu interface istenince şu sınıfı ver" nerede söylenir? || Where do you tell Laravel "for this interface, give that class"?
+- routes/web.php içinde || In routes/web.php
+* Service provider'ın register metodunda || In a service provider's register method
+- Interface'in içindeki bir sabitte || In a constant inside the interface
+why: $this->app->bind(Mailer::class, SmtpMailer::class). Interface'e #[Bind(...)] yazmak da mümkündür. || $this->app->bind(Mailer::class, SmtpMailer::class). Writing #[Bind(...)] on the interface works too.
+
+q 3 Kargo firması kullanıcının seçimine göre çalışma anında belli oluyor. Hangi yapı uygundur? || The carrier is only known at run time, from the user's choice. Which structure fits?
+- Her firma için ayrı controller || A controller for each carrier
+- config'deki değere göre tek bir bind || A single bind chosen by a config value
+* Anahtara göre doğru sınıfı veren bir factory || A factory that gives the right class by key
+why: Tek bind uygulama boyunca aynı sınıfı verir. Factory (ya da Laravel'in Manager sınıfı) seçimi tek yerde toplar. || One bind gives the same class all through the app. A factory (or Laravel's Manager class) keeps the choice in one place.
+
+q 4 Küçük bir CRUD ekranı için interface, repository, DTO, action ve servis yazıldı. En doğru değerlendirme? || A small CRUD screen got an interface, repository, DTO, action and service. What is the best judgement?
+* Karmaşıklık sorunun kendisinden büyük || The complexity outgrew the problem
+- SOLID'e uyduğu için her zaman doğru || Always right, since it follows SOLID
+- Eksik, bir de event eklenmeli || Not enough, it needs an event too
+why: SOLID değişim maliyetini düşürmek içindir. Değişmesi beklenmeyen yerde katmanlar yalnızca okuma yükü getirir. || SOLID is there to make change cheap. Where no change is expected, layers only add reading.
+
+i 2 Single responsibility ilkesini Laravel'den bir örnekle anlat. || Explain single responsibility with an example from Laravel.
++ Şişman bir controller örneği verir || Gives a fat controller as the example
++ Doğrulamayı form request'e, işi action'a ayırır || Splits validation into a form request and the work into an action
++ Test kolaylığını söyler || Mentions easier testing
+
+i 3 Open/closed ilkesini ödeme yöntemleri üzerinden kurgula. || Design open/closed for payment methods.
++ Ortak interface ve her yöntem için bir sınıf || A common interface and a class per method
++ Seçimi yapan tek yer: factory ya da eşleme || One place that chooses: a factory or a map
++ Yeni yöntemin yalnızca yeni sınıf ve kayıt istediğini gösterir || Shows a new method needs only a class and a registration
+
+i 4 Bir ekip SOLID adına aşırı soyutlama yapıyor. Nasıl dengelersin? || A team over-abstracts in the name of SOLID. How do you balance it?
++ Soyutlamayı ikinci gerçek ihtiyaçta çıkarır || Extracts an abstraction at the second real need
++ Dosya sayısını değil, değişim maliyetini ölçer || Measures the cost of change, not the number of files
++ Ekipçe örnek ve kural üzerinde anlaşır || Agrees on examples and rules as a team

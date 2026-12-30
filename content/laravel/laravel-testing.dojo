@@ -1,0 +1,276 @@
+@topic laravel-http-tests | HTTP testleri | HTTP tests
+doc: https://laravel.com/docs/13.x/http-tests
+doc: https://laravel.com/docs/13.x/database-testing
+match: extends TestCase, assertStatus, assertOk, assertJson, actingAs(, RefreshDatabase, assertDatabaseHas, postJson(, getJson(, artisan test
+
+q 1 HTTP testi neyi dener? || What does an HTTP test try out?
+- İnternet hızını || The internet's speed
+* Bir adrese istek atınca gelen cevabı || The response when an address is requested
+- Sitenin hangi tarayıcılarda açıldığını || Which browsers the site opens in
+why: Route, middleware, controller ve veritabanı birlikte denenir; gerçek bir sunucu gerekmez. || Route, middleware, controller and database are tried together, with no real server.
+
+q 1 Testleri çalıştıran komut hangisi? || Which command runs the tests?
+* php artisan test || php artisan test
+- php artisan check || php artisan check
+- composer verify || composer verify
+why: Pest ya da PHPUnit'i çalıştırır. --filter ile tek test seçilir. || It runs Pest or PHPUnit. Pick a single test with --filter.
+
+q 1 Bu test ne bekler? || What does this test expect?
+| $this->get('/orders')->assertRedirect('/login');
+- Misafirin bütün siparişleri görmesini || That a guest sees every order
+- Sayfanın bulunamamasını || That the page isn't found
+* Misafirin giriş sayfasına yönlendirilmesini || That a guest is sent to the sign-in page
+why: Kimse giriş yapmadığı için auth middleware'i yönlendirir. || Nobody has signed in, so the auth middleware redirects.
+
+q 2 Testte giriş yapmış kullanıcıyla istek atmak için ne kullanılır? || How do you send a request as a signed-in user in a test?
+- $this->login('a@b.c', '1234')->get('/orders') || $this->login('a@b.c', '1234')->get('/orders')
+* $this->actingAs($user)->get('/orders') || $this->actingAs($user)->get('/orders')
+- $this->get('/orders?user=1') || $this->get('/orders?user=1')
+why: Giriş formu denenmeden kullanıcı oturuma konur. || The user is put in the session without going through the sign-in form.
+
+q 2 RefreshDatabase ne sağlar? || What does RefreshDatabase give you?
+- Canlı veritabanının kopyasını || A copy of the production database
+- Testlerin aynı anda çalışmasını || Tests running at the same time
+* Her testin temiz veriyle başlamasını || A clean set of data for each test
+why: Migration'ları bir kez çalıştırır, her testi transaction içinde yürütüp geri alır. || It runs the migrations once, and runs each test in a transaction that's rolled back.
+
+q 3 Test 500 alıyor ama nedenini göstermiyor. Exception'ı doğrudan görmek için ne eklenir? || A test gets a 500 without saying why. What shows the exception directly?
+* $this->withoutExceptionHandling() || $this->withoutExceptionHandling()
+- $this->withoutMiddleware() || $this->withoutMiddleware()
+- $this->assertStatus(500) || $this->assertStatus(500)
+why: Laravel hatayı cevaba çevirmez, test asıl exception ile durur. || Laravel doesn't turn the error into a response, so the test stops with the real exception.
+
+q 3 Sipariş oluşturma testi yalnızca assertCreated() yazıyor. En önemli eksik hangisi? || A test for creating an order only has assertCreated(). What is the main thing missing?
+- Cevabın kaç milisaniyede döndüğü || How many milliseconds the response took
+* Kaydın doğru değerlerle yazıldığı || That the record was written with the right values
+- Route'un adı || The route's name
+why: assertDatabaseHas ile kullanıcı ve toplam denetlenir. Hatalı girdi ve yetkisiz kullanıcı da ayrı testlerdir. || Check the user and total with assertDatabaseHas. Bad input and a user without permission are tests of their own.
+
+q 4 Testler SQLite'ta geçiyor, canlıdaki MySQL'de sorgu patlıyor. En doğru önlem hangisi? || Tests pass on SQLite, but a query blows up on MySQL in production. What is the best guard?
+- Canlıyı da SQLite'a geçirmek || Moving production to SQLite too
+- Sorguyu testlerden çıkarmak || Taking the query out of the tests
+* CI'da testleri MySQL ile çalıştırmak || Running the tests on MySQL in CI
+why: Tipler, JSON, kilitler ve katı mod farklıdır. Testler canlıdaki motorla ve sürümle çalışmalıdır. || Types, JSON, locks and strict mode differ. Tests should use production's engine and version.
+
+i 2 Bir "sipariş oluştur" ucu için hangi testleri yazarsın? || Which tests do you write for a "create order" endpoint?
++ Başarılı durum ve veritabanı kaydı || Success, and the record in the database
++ Doğrulama hataları (422) || Validation errors (422)
++ Misafir ve yetkisiz kullanıcı || A guest, and a user without permission
+
+i 3 Feature test ile unit test arasında nasıl denge kurarsın? || How do you balance feature tests and unit tests?
++ Laravel'de feature testler çok şeyi ucuza dener || Feature tests cover a lot cheaply in Laravel
++ Hesap ve kurallar için unit test || Unit tests for calculations and rules
++ Uygulama ayrıntısını değil, davranışı dener || Tests behaviour, not implementation details
+
+i 4 20 dakika süren test paketini nasıl hızlandırırsın? || How do you speed up a test suite that takes 20 minutes?
++ --profile ile yavaş olanları ölçer || Measures the slow ones with --profile
++ --parallel, gereksiz kayıt üretmeme || --parallel, not making records it doesn't need
++ CI'da bölme, kararsız testleri ayıklama || Splitting in CI, weeding out flaky tests
+
+@topic laravel-factories | Factory ve seeder'lar | Factories and seeders
+doc: https://laravel.com/docs/13.x/eloquent-factories
+doc: https://laravel.com/docs/13.x/seeding
+match: ::factory(, extends Factory, definition(, fake()->, ->state(, Seeder, db:seed, ->count(, ->for(, ->has(
+
+q 1 Factory ne üretir? || What does a factory make?
+- Yeni tablolar || New tables
+- Yeni controller'lar || New controllers
+* Örnek model kayıtları || Sample model records
+why: Test ve geliştirme için gerçekçi veriyi tek satırla oluşturur. || It makes realistic data for tests and development in one line.
+
+q 1 Bu satır ne yapar? || What does this line do?
+| User::factory()->count(3)->create();
+* Veritabanına 3 kullanıcı ekler || It adds 3 users to the database
+- 3 numaralı kullanıcıyı getirir || It gets user number 3
+- Kullanıcıları sayar || It counts the users
+why: Alanlar factory'deki definition metodundan gelir. || The fields come from the factory's definition method.
+
+q 1 Seeder ne işe yarar? || What is a seeder for?
+- Testleri hızlandırmaya || Speeding up tests
+* Veritabanını başlangıç verisiyle doldurmaya || Filling the database with starting data
+- Veritabanını her gece yedeklemeye || Backing the database up every night
+why: php artisan db:seed ile çalışır; roller ve şehirler gibi veriler için uygundur. || It runs with php artisan db:seed; good for data such as roles and cities.
+
+q 2 make() ile create() arasındaki fark nedir? || What is the difference between make() and create()?
+- make daha çok kayıt üretir || make creates more records
+- create yalnızca testte çalışır || create only works in tests
+* make veritabanına kaydetmez || make doesn't save to the database
+why: Veritabanı gerekmeyen testte make daha hızlıdır. || In a test that doesn't need the database, make is faster.
+
+q 2 Testte "ödenmiş sipariş" sık gerekiyor. Factory'de en okunur yol hangisi? || Tests often need a "paid order". What reads best in a factory?
+* paid() adında bir state || A state called paid()
+- Her testte alanları tek tek yazmak || Writing out the fields in every test
+- PaidOrder adında ikinci bir model || A second model called PaidOrder
+why: Order::factory()->paid()->create() ne istediğini söyler; kural değişirse tek yer değişir. || Order::factory()->paid()->create() says what you want, and a new rule changes one place.
+
+q 3 Bu test bazen geçiyor, bazen kalıyor. En olası neden? || This test passes at times and fails at others. The likely cause?
+| $user = User::factory()->create();
+| $this->get('/users?q=ali')->assertDontSee($user->name);
+- Route'un eski hali önbellekte kalıyor || An old version of the route is cached
+* fake() bazen "Ali" içeren ad üretiyor || fake() sometimes makes a name with "Ali"
+- create bazen kaydetmiyor || create sometimes doesn't save
+why: Testin dayandığı değeri açıkça yaz: ['name' => 'Zeynep']. Geri kalanı rastgele olabilir. || Write out the value the test depends on: ['name' => 'Zeynep']. The rest can be random.
+
+q 3 Bir müşteriye ait 3 sipariş üreten hangisi? || Which makes 3 orders that belong to one customer?
+- Order::factory()->count(3)->create() || Order::factory()->count(3)->create()
+- Customer::factory()->count(3)->has(Order::factory())->create() || Customer::factory()->count(3)->has(Order::factory())->create()
+* Customer::factory()->has(Order::factory()->count(3))->create() || Customer::factory()->has(Order::factory()->count(3))->create()
+why: İlkinde definition her siparişe yeni bir müşteri üretir. Tersinden for($customer) da yazılabilir. || In the first, definition makes a new customer for each order. From the other side, write for($customer).
+
+q 4 Seeder canlıda da çalışacak (ülke listesi). Hangi yazım güvenlidir? || A seeder also runs in production (a list of countries). Which is safe?
+- Tabloyu truncate edip yeniden eklemek || Truncating the table and adding again
+* Koda göre upsert || upsert by code
+- Her seferinde insert || insert each time
+why: Yeniden çalışınca çift kayıt oluşmaz, id'ler ve onlara bağlı kayıtlar bozulmaz. || Running again makes no duplicates, and ids and what points to them stay intact.
+
+i 2 Factory kullanmak testleri nasıl iyileştirir? || How do factories make tests better?
++ Testte yalnızca önemli alan yazılır || Only the fields that matter are in the test
++ State'ler durumlara ad verir || States give situations a name
++ Yeni zorunlu kolon tek yerde eklenir || A new required column is added in one place
+
+i 3 Factory'lerin testleri yavaşlatmasını nasıl önlersin? || How do you keep factories from slowing tests down?
++ Gereksiz ilişki üretmez, make kullanır || Makes no needless relationships; uses make
++ recycle ile aynı üst kaydı paylaştırır || Shares one parent record with recycle
++ Az kayıtla aynı davranışı dener || Tries the same behaviour with few records
+
+i 4 Geliştiriciler canlı veritabanının kopyasıyla çalışmak istiyor. Ne önerirsin? || Developers want to work with a copy of the production database. What do you advise?
++ Kişisel veri riski ve hukuki yük || The risk to personal data, and legal duties
++ Factory/seeder ile gerçekçi hacim || Realistic volume from factories and seeders
++ Gerekirse maskelenmiş, küçültülmüş kopya || If needed, a masked, cut-down copy
+
+@topic laravel-mocks-fakes | Mock ve fake'ler | Mocks and fakes
+doc: https://laravel.com/docs/13.x/mocking
+doc: https://laravel.com/docs/13.x/http-client#testing
+match: ::fake(, assertSent, assertPushed, Mockery, $this->mock(, preventStrayRequests, assertDispatched, travelTo(, shouldReceive
+
+q 1 Testte neden sahte (fake) e-posta gönderici kullanılır? || Why use a fake mail sender in tests?
+* Gerçek e-posta gitmesin diye || So that no real e-mail goes out
+- E-posta daha güzel görünsün diye || So that e-mails look better
+- Test daha uzun sürsün diye || So that tests take longer
+why: Mail::fake() gönderimi yakalar; sonra ne gönderildiğini denetleyebilirsin. || Mail::fake() catches what's sent, and you can then check it.
+
+q 1 Bu satır neyi doğrular? || What does this line check?
+| Mail::assertSent(OrderShipped::class);
+- E-postanın kullanıcıya ulaştığını || That the e-mail reached the user
+* E-postanın gönderilmek istendiğini || That the app tried to send the e-mail
+- E-posta adresinin var olduğunu || That the e-mail address exists
+why: Önce Mail::fake() çağrılmış olmalıdır. || Mail::fake() must have been called first.
+
+q 1 Http::fake() ne yapar? || What does Http::fake() do?
+- Dış istekleri kuyruğa alıp hızlandırır || It speeds up outside requests with a queue
+- Yeni bir web sitesi kurar || It sets up a new website
+* Dış isteklere hazır cevap verir || It gives ready answers to outside requests
+why: Test dış servise bağlı kalmaz; hata durumları da kolayca denenir. || The test doesn't depend on an outside service, and errors are easy to try.
+
+q 2 Yanlışlıkla gerçek istek atan bir testi yakalamak için ne eklenir? || What catches a test that sends a real request by mistake?
+- Http::timeout(1) || Http::timeout(1)
+* Http::preventStrayRequests() || Http::preventStrayRequests()
+- Http::retry(3)->throw() || Http::retry(3)->throw()
+why: Sahtesi tanımlanmamış her istek exception atar. TestCase'in setUp metoduna koymak iyidir. || Any request without a fake throws. TestCase's setUp is a good place for it.
+
+q 2 Aboneliğin 30 gün sonra bittiğini nasıl denersin? || How do you test that a subscription ends after 30 days?
+- sleep ile beklerim || I wait with sleep
+- Testten önce sunucunun saatini ileri alırım || I put the server's clock forward before the test
+* $this->travel(31)->days() ile zamanı ilerletirim || I move time on with $this->travel(31)->days()
+why: now() ve Carbon yeni zamanı görür. Doğrudan time() çağıran kod ise etkilenmez. || now() and Carbon see the new time. Code that calls time() directly isn't affected.
+
+q 3 Queue::fake() kullanan test geçiyor ama job canlıda hata veriyor. Neden? || A test with Queue::fake() passes, but the job fails in production. Why?
+* Fake job'ı çalıştırmaz || The fake doesn't run the job
+- Fake job'ı iki kez çalıştırır || The fake runs the job twice
+- Canlıda kuyruk kullanılamaz || Queues can't be used in production
+why: Yalnızca kuyruğa konduğu denetlenmiştir. handle için ayrı bir test yaz. || Only the queueing was checked. Write a separate test for handle.
+
+q 3 Hangisini mock'lamak en az değerlidir? || Mocking which of these is worth least?
+- Ödeme servisinin istemcisini || The payment service's client
+* Denediğin Eloquent sorgusunu || The Eloquent query you're testing
+- SMS göndericiyi || The SMS sender
+why: Mock'lanan sorgunun doğruluğu denenmiş olmaz. Veritabanını gerçek kullan, dış servisleri sahte yap. || A mocked query isn't tested at all. Use a real database and fake the outside services.
+
+q 4 Ödeme servisi cevabının biçimini değiştirdi, bütün testler yeşil ama canlı bozuk. Ne eklenmeliydi? || The payment provider changed its response; every test is green but production is broken. What should have been there?
+- Daha çok mock || More mocks
+- Ana pakette daha yüksek kod kapsamı || Higher code coverage in the main suite
+* Servisin test ortamına karşı düzenli sözleşme testi || Regular contract tests against its test environment
+why: Sahte cevap senin varsayımındır. Az sayıda gerçek çağrı varsayımı doğrular; ana paketten ayrı, zamanlanmış çalışır. || A fake is your own assumption. A few real calls check it, on a schedule, apart from the main suite.
+
+i 2 Fake, mock ve gerçek nesneyi ne zaman kullanırsın? || When do you use a fake, a mock and the real thing?
++ Dış etkiler için Laravel fake'leri || Laravel's fakes for outside effects
++ Çağrıyı denetlemek için mock || A mock to check a call
++ Kendi kodun ve veritabanı gerçek || Your own code and the database for real
+
+i 3 Çok mock'lu testlerin sorunu nedir? || What is wrong with tests full of mocks?
++ Kod düzenlenince davranış aynı olsa da kırılır || They break on refactoring though behaviour is the same
++ Gerçekte çalışmayanı geçirir || They pass what doesn't really work
++ Sınıfın çok bağımlılığı olduğunu gösterir || They show a class with too many dependencies
+
+i 4 Dış servise bağlı bir akışın test stratejisini kur. || Set a test strategy for a flow that depends on an outside service.
++ Kendi arayüzünün arkasına alır, sahte uygulama yazar || Puts it behind its own interface, with a fake version
++ Hata, zaman aşımı ve tekrar durumlarını dener || Tries errors, timeouts and repeats
++ Sözleşme testi ve canlı izleme || Contract tests, and monitoring in production
+
+@topic laravel-testable-design | Test edilebilir tasarım | Testable design
+doc: https://laravel.com/docs/13.x/testing
+doc: https://laravel.com/docs/13.x/container
+match: tests/Unit, interface, app()->instance, __construct(private, Clock, arch(, ->expect(, pest()
+
+q 1 Hangi kodu test etmek daha kolaydır? || Which code is easier to test?
+- Her şeyi yapan 500 satırlık metot || A 500-line method that does everything
+* Girdi alıp sonuç döndüren küçük metot || A small method that takes input and gives a result
+- Sonucunu yalnızca ekrana yazan metot || A method that only prints its result
+why: Girdi verilir, sonuç karşılaştırılır; hazırlık gerekmez. || You give input and compare the result, with nothing to set up.
+
+q 1 Bağımlılığı constructor'dan almak teste ne kazandırır? || What does taking a dependency through the constructor give tests?
+- Test daha az yer kaplar || Tests take up less space
+- Test hiç yazılmasa da olur || Tests aren't needed at all
+* Yerine sahtesi verilebilir || You can pass in a fake
+why: Sınıfın içinde new ile oluşturulan servis değiştirilemez. || A service made with new inside the class can't be replaced.
+
+q 1 Aşağıdakilerden hangisi testin sonucunu zamana bağlar? || Which of these makes a test's result depend on time?
+* Kodun içinde date('Y') kullanmak || Using date('Y') in the code
+- Metoda parametre olarak iki sayı vermek || Passing two numbers to a method as parameters
+- Sınıfa ad vermek || Giving a class a name
+why: Yıl değişince test kırılır. now() ile yazıp testte zamanı sabitle. || The test breaks when the year changes. Use now() and freeze time in the test.
+
+q 2 İndirim hesabı controller'ın içinde. Test için en iyi adım hangisi? || A discount is worked out in a controller. What is the best step for testing?
+- Controller'ı iki kez test etmek || Testing the controller twice
+- Metodu static yapmak || Making the method static
+* Hesabı ayrı bir sınıfa almak || Moving it into a class of its own
+why: Onlarca durum HTTP olmadan, milisaniyelerde denenir. Uç için birkaç feature test yeter. || Dozens of cases run in milliseconds without HTTP. A few feature tests cover the endpoint.
+
+q 2 Servis içinde auth()->user() çağırmanın test açısından sorunu nedir? || For testing, what is wrong with calling auth()->user() inside a service?
+- Testte auth kullanılamaz || auth can't be used in tests
+* Gizli bir bağımlılıktır || It's a hidden dependency
+- Kullanıcıyı siler || It deletes the user
+why: İmza kullanıcıya gerek duyduğunu söylemez; job'da da null gelir. Kullanıcıyı parametre olarak ver. || The signature doesn't say it needs a user, and in a job it's null. Pass the user as a parameter.
+
+q 3 Private bir metodu test etmek istiyorsun. Genellikle doğru yaklaşım nedir? || You want to test a private method. What is usually right?
+- Testte reflection ile doğrudan çağırmak || Calling it directly with reflection
+* Public davranış üzerinden denemek || Trying it through public behaviour
+- Bütün metotları public yapmak || Making every method public
+why: Kendi başına test istiyorsa çoğu zaman ayrı bir sınıf olmak istiyordur. || If it calls for a test of its own, it often wants to be a class of its own.
+
+q 3 Kod kapsamı %95 ama hatalar kaçıyor. Testlerin gerçekten yakaladığını ne ölçer? || Coverage is 95% but bugs get through. What measures whether tests really catch them?
+- Test satırı sayısı || The number of lines of tests
+- Kapsamı %100 yapmak || Taking coverage to 100%
+* Mutation testing || Mutation testing
+why: Kod bilerek bozulur, testler kırılmazsa boşluk vardır. Pest'te --mutate seçeneği bunu yapar. || Code is broken on purpose; if tests still pass, there's a gap. Pest does this with --mutate.
+
+q 4 Testsiz, 1.500 satırlık bir OrderService'i değiştireceksin. İlk adım ne olmalı? || You must change an untested OrderService of 1,500 lines. What comes first?
+* Bugünkü davranışı sabitleyen testler yazmak || Writing tests that pin down today's behaviour
+- Sınıfı temiz biçimde baştan yazmak || Rewriting the class cleanly from scratch
+- Önce küçük sınıflara bölmek || Splitting it into small classes
+why: Bunlara characterization test denir. Onlar olmadan bölmek de davranışı fark etmeden değiştirebilir. || These are characterization tests. Without them, splitting may change behaviour unnoticed.
+
+i 2 Bir kodu test etmeyi zorlaştıran şeyleri say. || Name things that make code hard to test.
++ Gizli bağımlılıklar ve new || Hidden dependencies, and new
++ Zaman, rastgelelik, dış servis || Time, randomness, outside services
++ Çok iş yapan metotlar || Methods that do too much
+
+i 3 "Her sınıf için interface" kuralını değerlendir. || What do you think of "an interface for every class"?
++ Dış sınırda (ödeme, SMS) değerli || Worth it at the outer edge (payment, SMS)
++ Tek uygulamalı iç sınıfta gereksiz katman || A needless layer for inner classes with one version
++ Laravel somut sınıfı da enjekte eder ve mock'lar || Laravel injects and mocks concrete classes too
+
+i 4 Test kültürü olmayan bir ekipte testi nasıl yerleştirirsin? || How do you bring testing to a team that doesn't do it?
++ En riskli akıştan ve hata düzeltmelerinden başlar || Starts with the riskiest flow and with bug fixes
++ CI'da hızlı, güvenilir ve zorunlu || Fast, reliable and required in CI
++ Yüzde hedefi yerine değer gösterir || Shows the value, not a percentage target
