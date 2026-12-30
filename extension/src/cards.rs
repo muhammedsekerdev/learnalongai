@@ -8,6 +8,7 @@ use dojo_engine::{
 
 use crate::{
     bindings::kuana::extension::types::{Card, CardChoice, CardLine, LineChange, Tone, TreeItem},
+    ranking,
     store::{self, App, CardState, Reading},
 };
 
@@ -55,6 +56,9 @@ pub fn of(app: &App, session: &str) -> Option<Card> {
     let state = app.sessions.by_id.get(session)?;
     if app.kept.tracks.is_empty() {
         return Some(welcome(app));
+    }
+    if let Some(asked) = &state.ranked {
+        return Some(ranking::card(app, asked));
     }
     match (&state.card, &state.reading) {
         (Some(card), reading) => question(app, card, reading.as_ref()),

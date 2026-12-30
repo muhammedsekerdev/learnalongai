@@ -18,6 +18,7 @@ tools/build.mjs               checks everything and writes packs/
 packs/                        what the extension downloads: index.json and one file per pack
 extension/                    the extension: src/ meets Kuana, engine/ has the rules, e2e/ runs the built one
 kuana-changes/                what Dojo needs from Kuana, as a patch
+server/                       the ranking, optional: ASP.NET Core and PostgreSQL
 ```
 
 ```bash
@@ -43,8 +44,14 @@ the address of the `packs/` folder. Until it's published, serve it on your compu
 `node tools/try.mjs [folder]` (or `dene.cmd`) does all of that: it opens the Kuana built in `../kuana-editor` with
 the extension, with settings of its own in `.try/`.
 
-Progress, packs and the cards showing (with the code on them) stay in the extension's folder on your computer. The
-only requests it makes are the downloads of packs.
+Progress, packs and the cards showing (with the code on them) stay in the extension's folder on your computer. It
+downloads packs, and asks the ranking server only if you use the ranking.
+
+## The ranking
+
+The Ranking view is optional. Join with GitHub and compare your score with other developers. We ask GitHub for no
+permissions: we take only your user name and account number, never your code. The server asks its own questions and
+checks the answers, so everyone starts at zero. It is not online yet; see [server/](server/README.md).
 
 ## Writing questions
 

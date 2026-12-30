@@ -21,6 +21,9 @@ use kuana::extension::{
 const PACKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packs");
 const WASM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/wasm32-wasip2/release/kuana_dojo.wasm");
 
+/// The ranking server, for the tests that set it.
+const SERVER: &str = "https://dojo.test";
+
 struct Fake {
     wasi: WasiCtx,
     table: ResourceTable,
@@ -37,6 +40,17 @@ struct Fake {
     /// The map in its tab, once opened.
     map: Option<ItemMap>,
     timers: Vec<String>,
+    /// The keychain.
+    secrets: HashMap<String, String>,
+    /// What the ranking server is asked next, in turn, and answers.
+    server: Vec<(&'static str, u16, Value)>,
+    /// What it was asked: the method and path, the key, the body.
+    told: Vec<(String, Option<String>, Value)>,
+    /// The only program there is, and what it was run with.
+    program: &'static str,
+    ran: Vec<String>,
+    /// What the user was asked to copy.
+    copied: Vec<String>,
 }
 
 impl WasiView for Fake {
@@ -57,11 +71,12 @@ impl Host for Fake {
     fn notify(&mut self, _: Tone, message: String, _: Option<String>) {
         self.notes.push(message);
     }
-    fn ask_input(&mut self, _: String, _: String, _: bool) -> Option<String> {
+    fn ask_input(&mut self, _: String, initial: String, _: bool) -> Option<String> {
+        self.copied.push(initial);
         None
     }
     fn confirm(&mut self, _: String, _: String, _: String) -> bool {
-        false
+        true
     }
     fn settings(&mut self) -> String {
         self.settings.to_string()
@@ -69,20 +84,37 @@ impl Host for Fake {
     fn project_root(&mut self) -> Option<String> {
         None
     }
-    fn secret_get(&mut self, _: String) -> Option<String> {
-        None
+    fn secret_get(&mut self, key: String) -> Option<String> {
+        self.secrets.get(&key).cloned()
     }
-    fn secret_set(&mut self, _: String, _: Option<String>) -> Result<(), String> {
+    fn secret_set(&mut self, key: String, value: Option<String>) -> Result<(), String> {
+        match value {
+            Some(value) => self.secrets.insert(key, value),
+            None => self.secrets.remove(&key),
+        };
         Ok(())
     }
     fn set_diagnostics(&mut self, _: String, _: Vec<Diagnostic>) {}
     fn run_in_terminal(&mut self, _: String, _: String) -> Result<(), String> {
         Err("no".into())
     }
-    fn run_process(&mut self, _: String, _: Vec<String>, _: Option<String>) -> Result<ProcessOutput, String> {
-        Err("no".into())
+    fn run_process(&mut self, program: String, args: Vec<String>, _: Option<String>) -> Result<ProcessOutput, String> {
+        if program != self.program {
+            return Err("no such program".into());
+        }
+        self.ran.extend(args);
+        Ok(ProcessOutput { status: 1, stdout: String::new(), stderr: String::new() })
     }
-    fn http_request(&mut self, _: String, url: String, _: Vec<(String, String)>, _: Option<Vec<u8>>) -> Result<HttpResponse, String> {
+    fn http_request(&mut self, method: String, url: String, headers: Vec<(String, String)>, body: Option<Vec<u8>>) -> Result<HttpResponse, String> {
+        if let Some(path) = url.strip_prefix(SERVER) {
+            let asked = format!("{method} {path}");
+            assert!(!self.server.is_empty(), "{asked} wasn't expected");
+            let (expected, status, answer) = self.server.remove(0);
+            assert_eq!(asked, expected);
+            let key = headers.into_iter().find(|(name, _)| name == "Authorization").map(|(_, value)| value);
+            self.told.push((asked, key, body.map_or(Value::Null, |b| serde_json::from_slice(&b).unwrap())));
+            return Ok(HttpResponse { status, headers: vec![], body: answer.to_string().into_bytes() });
+        }
         let file = url.strip_prefix("http://127.0.0.1/packs/").ok_or(format!("unexpected address {url}"))?;
         self.downloads.push(file.to_string());
         if self.broken == Some(file) {
@@ -184,6 +216,12 @@ impl Dojo {
             status: None,
             map: None,
             timers: vec![],
+            secrets: HashMap::new(),
+            server: vec![],
+            told: vec![],
+            program: "explorer",
+            ran: vec![],
+            copied: vec![],
         };
         let mut store = Store::new(&engine, fake);
         let code = Extension::instantiate(&mut store, &component, &linker).unwrap();
@@ -213,6 +251,15 @@ impl Dojo {
 
     fn rows(&mut self, parent: Option<&str>) -> Vec<kuana::extension::types::TreeItem> {
         self.code.call_children(&mut self.store, "skills", parent).unwrap().unwrap()
+    }
+
+    fn ranking(&mut self) -> Vec<kuana::extension::types::TreeItem> {
+        self.code.call_children(&mut self.store, "ranking", None).unwrap().unwrap()
+    }
+
+    /// The ranking view's rows, by their ids.
+    fn ranking_ids(&mut self) -> Vec<String> {
+        self.ranking().into_iter().map(|row| row.id).collect()
     }
 
     fn card(&self) -> Option<Card> {
@@ -752,4 +799,155 @@ fn settings_and_mistakes() {
     // Asked for, a question still comes.
     dojo.command("ask", None).unwrap();
     assert_eq!(dojo.card().unwrap().choices.len(), 3);
+}
+
+/// What the server answers, copied from the real one.
+fn best() -> Value {
+    json!([{ "place": 1, "gitHubId": 5, "name": "ada", "score": 66 }, { "place": 2, "gitHubId": 7, "name": "deniz", "score": 4 }])
+}
+
+fn me(score: u32) -> Value {
+    json!({ "place": 2, "gitHubId": 7, "name": "deniz", "score": score })
+}
+
+fn ranking_question() -> Value {
+    json!({
+        "id": "b64fe08a-1f81-4503-b4ee-b0ba19542223", "topicId": "value-reference-types",
+        "topic": { "tr": "Değer ve referans tipleri", "en": "Value and reference types" }, "level": 1,
+        "text": { "tr": "Hangisi değer tipidir?", "en": "Which of these is a value type?" }, "code": null,
+        "options": [{ "tr": "string", "en": "string" }, { "tr": "struct", "en": "struct" }, { "tr": "class", "en": "class" }],
+    })
+}
+
+/// Someone who has a roadmap and has joined the ranking.
+fn joined(dir: &PathBuf) -> Dojo {
+    let mut dojo = Dojo::with_track(dir, "dotnet", "junior");
+    let fake = dojo.store.data_mut();
+    fake.settings["server"] = json!(SERVER);
+    fake.server = vec![
+        ("POST /sign-in", 200, json!({ "id": "abc-1_2", "secret": "s3cret", "code": "K7Q-2MP", "url": "https://elsewhere.test" })),
+        ("POST /sign-in/abc-1_2/session", 202, Value::Null),
+        ("POST /sign-in/abc-1_2/session", 200, json!({ "key": "the-key", "name": "deniz" })),
+    ];
+    dojo.command("rank-join", None).unwrap();
+    assert_eq!(dojo.store.data().timers, ["sign-in"]);
+    let rows = dojo.ranking();
+    assert_eq!((rows[0].id.as_str(), rows[0].label.as_str()), ("code", "Code: K7Q-2MP"));
+    dojo.tell("timer", None, json!("sign-in"));
+    assert!(dojo.store.data().secrets.is_empty(), "not yet");
+    dojo.tell("timer", None, json!("sign-in"));
+    assert!(dojo.store.data().timers.is_empty());
+    assert_eq!(dojo.store.data().secrets["ranking"], "the-key");
+    assert_eq!(dojo.store.data().told[1].2, json!({ "secret": "s3cret" }));
+    dojo
+}
+
+#[test]
+fn nothing_is_sent_before_joining() {
+    let dir = folder("ranking-alone");
+    let mut dojo = Dojo::with_track(&dir, "dotnet", "junior");
+    assert_eq!(dojo.ranking_ids(), ["join", "look"]);
+    assert!(dojo.command("rank-join", None).unwrap_err().contains("isn't online yet"));
+    dojo.store.data_mut().settings["server"] = json!("http://dojo.test");
+    assert!(dojo.command("rank-join", None).unwrap_err().contains("https://"));
+    dojo.store.data_mut().settings["server"] = json!(SERVER);
+    assert_eq!(dojo.ranking_ids(), ["join", "look"], "any request would have failed the test");
+    // Looking needs no name.
+    dojo.store.data_mut().server = vec![("GET /ranking", 200, best())];
+    dojo.command("rank-refresh", None).unwrap();
+    assert_eq!(dojo.ranking_ids(), ["join", "track", "player:5", "player:7"]);
+    assert_eq!(dojo.store.data().told[0].1, None);
+}
+
+#[test]
+fn joining_opens_the_browser_and_keeps_the_key_out_of_files() {
+    let dir = folder("ranking-join");
+    let mut dojo = joined(&dir);
+    assert_eq!(dojo.store.data().ran, [format!("{SERVER}/sign-in/abc-1_2")], "the server's own words aren't run");
+    dojo.store.data_mut().server = vec![("GET /ranking", 200, best()), ("GET /me", 200, me(4))];
+    let rows = dojo.ranking();
+    assert_eq!(rows[0].label, "@deniz");
+    assert_eq!(rows[0].detail.as_deref(), Some("place 2 · 4 points"));
+    assert_eq!(rows.last().unwrap().tone, Tone::Success, "my own row stands out");
+    assert_eq!(dojo.store.data().told.last().unwrap().1.as_deref(), Some("Bearer the-key"));
+    assert_eq!(dojo.ranking().len(), rows.len(), "drawn again without asking again");
+    let kept = std::fs::read_to_string(dir.join("ranking.json")).unwrap();
+    assert!(kept.contains("deniz") && !kept.contains("the-key"), "{kept}");
+    // Still joined the next time.
+    let secrets = dojo.store.data().secrets.clone();
+    let mut again = Dojo::start(&dir);
+    let fake = again.store.data_mut();
+    (fake.settings["server"], fake.secrets) = (json!(SERVER), secrets);
+    fake.server = vec![("GET /ranking", 200, best()), ("GET /me", 200, me(4))];
+    assert_eq!(again.ranking()[0].label, "@deniz");
+}
+
+#[test]
+fn a_browser_that_cannot_be_opened_leaves_the_address() {
+    let dir = folder("ranking-no-browser");
+    let mut dojo = Dojo::with_track(&dir, "dotnet", "junior");
+    let fake = dojo.store.data_mut();
+    (fake.settings["server"], fake.program) = (json!(SERVER), "none");
+    fake.server = vec![("POST /sign-in", 200, json!({ "id": "x", "secret": "s", "code": "AAA-BBB" })), ("POST /sign-in/x/session", 410, Value::Null)];
+    dojo.command("rank-join", None).unwrap();
+    assert_eq!(dojo.store.data().copied, [format!("{SERVER}/sign-in/x")]);
+    // Refused in the browser, or too late.
+    dojo.tell("timer", None, json!("sign-in"));
+    assert!(dojo.store.data().timers.is_empty() && dojo.store.data().secrets.is_empty());
+    assert_eq!(dojo.ranking_ids(), ["join", "look"]);
+}
+
+#[test]
+fn a_ranking_question_is_checked_by_the_server() {
+    let dir = folder("ranking-question");
+    let mut dojo = joined(&dir);
+    dojo.store.data_mut().settings["questions"] = json!(false);
+    dojo.prompt("Hello");
+    dojo.store.data_mut().server = vec![("POST /questions/next", 200, ranking_question())];
+    dojo.command("rank-ask", None).unwrap();
+    assert_eq!(dojo.store.data().told.last().unwrap().2, json!({ "roadmaps": [{ "track": "dotnet", "language": null, "rank": "junior" }], "off": [] }));
+    let card = dojo.card().unwrap();
+    assert_eq!((card.title.as_str(), card.choices.len()), ("Value and reference types", 3));
+
+    // The agent goes on working: the question stays until it's answered.
+    dojo.store.data_mut().settings["questions"] = json!(true);
+    dojo.prompt("Make it async");
+    dojo.tell("agent-edited", Some("C:/shop/OrderService.cs"), edit());
+    assert_eq!(dojo.card().unwrap().title, "Value and reference types");
+
+    let answer = json!({ "right": true, "rightChoice": 1, "why": { "tr": "struct değer tipidir.", "en": "A struct is a value type." }, "docs": ["https://learn.microsoft.com/x"], "from": 0, "to": 1, "points": 1, "due": "2027-01-02" });
+    dojo.store.data_mut().server = vec![("POST /questions/b64fe08a-1f81-4503-b4ee-b0ba19542223/answer", 200, answer)];
+    dojo.click("rank:1");
+    assert_eq!(dojo.store.data().told.last().unwrap().2, json!({ "choice": 1 }));
+    let card = dojo.card().unwrap();
+    assert_eq!(card.choices[1].label, "✓ struct");
+    let note = card.note.unwrap();
+    assert!(note.contains("+1 point") && note.contains("2027-01-02"), "{note}");
+    // A second click on an option does nothing (the fake server would refuse).
+    dojo.click("rank:0");
+    // The score kept here is its own.
+    assert!(dojo.rows(None).iter().any(|r| r.id == "score" && r.detail.as_deref() == Some("0 points")));
+
+    dojo.store.data_mut().server = vec![("POST /questions/next", 204, Value::Null)];
+    dojo.click("rank-more");
+    assert!(dojo.store.data().notes.last().unwrap().contains("No more ranking questions"));
+    dojo.click("rank-later");
+    assert_ne!(dojo.card().map(|c| c.title), Some("Value and reference types".to_string()));
+}
+
+#[test]
+fn leaving_and_an_ended_session_sign_out_here() {
+    let dir = folder("ranking-leave");
+    let mut dojo = joined(&dir);
+    dojo.store.data_mut().server = vec![("DELETE /me", 204, Value::Null)];
+    dojo.command("rank-leave", None).unwrap();
+    assert!(dojo.store.data().secrets.is_empty());
+    assert_eq!(dojo.ranking_ids(), ["join", "look"]);
+
+    let mut dojo = joined(&folder("ranking-ended"));
+    dojo.prompt("Hello");
+    dojo.store.data_mut().server = vec![("POST /questions/next", 401, Value::Null)];
+    assert!(dojo.command("rank-ask", None).unwrap_err().contains("Sign in to the ranking again"));
+    assert!(dojo.store.data().secrets.is_empty());
+    assert_eq!(dojo.ranking_ids(), ["join", "look"]);
 }

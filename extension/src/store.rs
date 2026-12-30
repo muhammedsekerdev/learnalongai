@@ -1,6 +1,6 @@
 //! What Dojo keeps in its folder: `progress.json` (what the user knows, which
 //! roadmap, what's off), `sessions.json` (what each agent session's card
-//! shows), and `packs/`. A file is written beside itself and moved into
+//! shows), `ranking.json` (see `ranking`), and `packs/`. A file is written beside itself and moved into
 //! place, so a crash never leaves half of one.
 
 use std::{
@@ -20,10 +20,14 @@ use dojo_engine::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::bindings::kuana::extension::host;
+use crate::{
+    bindings::kuana::extension::host,
+    ranking::{self, Asked, Ranking},
+};
 
 const KEPT: &str = "progress.json";
 const SESSIONS: &str = "sessions.json";
+pub const RANKING: &str = "ranking.json";
 const INDEX: &str = "packs/index.json";
 /// Sessions whose card is remembered.
 const MAX_SESSIONS: usize = 20;
@@ -72,6 +76,8 @@ pub struct SessionState {
     pub asked: bool,
     pub card: Option<CardState>,
     pub reading: Option<Reading>,
+    /// A ranking question, over whatever else the card has.
+    pub ranked: Option<Asked>,
     /// The changes are on the card, not a question.
     pub reading_open: bool,
 }
@@ -122,6 +128,7 @@ pub struct ReadingPiece {
 pub struct App {
     pub kept: Kept,
     pub sessions: Sessions,
+    pub ranking: Ranking,
     pub index: Option<Index>,
     /// The index as downloaded, until its packs are here too.
     unsaved_index: Option<Vec<u8>>,
@@ -162,7 +169,7 @@ pub fn shuffled(len: usize) -> Vec<usize> {
 
 /// None when there's no such file yet. One that doesn't read is an error, so
 /// it's never taken for a fresh start and written over.
-fn read<T: DeserializeOwned>(path: &str) -> Result<Option<T>, String> {
+pub fn read<T: DeserializeOwned>(path: &str) -> Result<Option<T>, String> {
     match fs::read_to_string(path) {
         Ok(text) => serde_json::from_str(&text).map(Some).map_err(|e| format!("{path} doesn't read: {e}")),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -184,7 +191,7 @@ impl App {
         // Cards are only what was showing: a broken file starts over.
         let sessions = read(SESSIONS).ok().flatten().unwrap_or_default();
         let index = fs::read_to_string(INDEX).ok().and_then(|text| Index::read(&text).ok());
-        let mut app = App { kept, sessions, index, unsaved_index: None, packs: Vec::new(), settings: Value::Null };
+        let mut app = App { kept, sessions, ranking: Ranking::new(ranking::load_kept()?), index, unsaved_index: None, packs: Vec::new(), settings: Value::Null };
         if !app.kept.tracks.is_empty() {
             app.packs = app.needs().into_iter().filter_map(|(id, sha256)| Pack::read(&fs::read(format!("packs/{id}.json")).ok()?, &sha256).ok()).collect();
         }
@@ -203,6 +210,10 @@ impl App {
         write(SESSIONS, &serde_json::to_vec(&self.sessions).map_err(|e| e.to_string())?)
     }
 
+    pub fn save_ranking(&self) -> Result<(), String> {
+        write(RANKING, &serde_json::to_vec(&self.ranking.kept).map_err(|e| e.to_string())?)
+    }
+
     pub fn session(&mut self, id: &str) -> &mut SessionState {
         self.sessions.by_id.entry(id.to_string()).or_default()
     }
@@ -219,6 +230,10 @@ impl App {
 
     pub fn setting(&self, key: &str) -> bool {
         self.settings[key].as_bool().unwrap_or(true)
+    }
+
+    pub fn text_setting(&self, key: &str) -> &str {
+        self.settings[key].as_str().unwrap_or_default().trim()
     }
 
     // ---- Packs ----

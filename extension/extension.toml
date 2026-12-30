@@ -7,17 +7,24 @@ authors = ["Kuana Dojo"]
 
 [kuana]
 api = "0.2"
-# Hearing agents and showing cards; opening a changed file from a card.
-permissions = ["agent-sessions", "workspace-files"]
+# Hearing agents and showing cards; opening a changed file from a card;
+# opening the browser to join the ranking.
+permissions = ["agent-sessions", "workspace-files", "process"]
 events = ["project-opened", "settings-changed", "agent-started", "agent-edited", "agent-finished"]
 
-# Only to download question packs. Nothing of the user's is sent anywhere.
+# To download question packs, and to the ranking for those who join it. The
+# user's code is sent nowhere.
 [kuana.allow]
+process = ["explorer", "xdg-open", "open"]
 network = ["raw.githubusercontent.com", "127.0.0.1"]
 
 [kuana.views.skills]
 title = "Dojo"
 icon = "check"
+
+[kuana.views.ranking]
+title = "Ranking"
+icon = "hash"
 
 [kuana.commands.choose-track]
 title = "Roadmaps…"
@@ -62,6 +69,54 @@ title = "Turn Off"
 
 [kuana.commands.turn-on]
 title = "Turn On"
+
+[kuana.commands.rank-join]
+title = "Join the Ranking"
+
+[kuana.commands.rank-browser]
+title = "Open the Browser Again"
+
+[kuana.commands.rank-cancel]
+title = "Cancel the Sign-in"
+
+[kuana.commands.rank-ask]
+title = "Ask Me a Ranking Question"
+icon = "play"
+
+[kuana.commands.rank-track]
+title = "Choose the Ranking's Roadmap…"
+icon = "folder-tree"
+
+[kuana.commands.rank-refresh]
+title = "Refresh the Ranking"
+icon = "refresh-cw"
+
+[kuana.commands.rank-sign-out]
+title = "Sign Out of the Ranking"
+
+[kuana.commands.rank-leave]
+title = "Leave the Ranking and Delete My Data…"
+icon = "trash"
+
+[[kuana.menus]]
+place = "view-toolbar:ranking"
+command = "rank-ask"
+
+[[kuana.menus]]
+place = "view-toolbar:ranking"
+command = "rank-track"
+
+[[kuana.menus]]
+place = "view-toolbar:ranking"
+command = "rank-refresh"
+
+[[kuana.menus]]
+place = "view-toolbar:ranking"
+command = "rank-sign-out"
+
+[[kuana.menus]]
+place = "view-toolbar:ranking"
+command = "rank-leave"
 
 [[kuana.menus]]
 place = "view-toolbar:skills"
@@ -152,5 +207,11 @@ default = true
 [kuana.settings.source]
 title = "Where packs come from"
 description = "The address of the packs folder (index.json and the packs)."
+type = "string"
+default = ""
+
+[kuana.settings.server]
+title = "Ranking server"
+description = "The address of the ranking server. Nothing is sent to it until you join or look at the ranking."
 type = "string"
 default = ""

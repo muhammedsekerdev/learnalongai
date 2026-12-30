@@ -5,6 +5,7 @@
 //! - `store`: what's kept in the extension's folder (progress, packs, cards);
 //! - `cards`: the question, its answer, and the changes to read;
 //! - `map`: the roadmap drawn as a skill tree;
+//! - `ranking`: the optional ranking: joining, its questions, its view;
 //! - this file: what happens when.
 //!
 //! Build: `cargo build --release --target wasm32-wasip2`, then copy
@@ -19,6 +20,7 @@ mod bindings {
 
 mod cards;
 mod map;
+mod ranking;
 mod store;
 
 use dojo_engine::{
@@ -68,6 +70,7 @@ fn ask(app: &mut App, session: &str, pick: Option<(String, String, Why)>, code: 
     let state = app.session(session);
     state.asked = true;
     state.reading_open = false;
+    state.ranked = None;
     state.card = Some(CardState { topic, question, why, order: store::shuffled(options), picked: None, moved: None, code });
     app.save_sessions()?;
     show(app, session)?;
@@ -83,6 +86,11 @@ fn next(app: &App, about: &[(String, f32)]) -> Option<(String, String, Why)> {
     picked(choose::next(&app.on(), about, &app.kept.progress, store::today()))
 }
 
+/// A ranking question waits for its answer on the card: nothing takes its place.
+fn ranked_waits(app: &mut App, session: &str) -> bool {
+    app.session(session).ranked.as_ref().is_some_and(ranking::Asked::waiting)
+}
+
 fn started(app: &mut App, session: &str, prompt: &str) -> Result<(), String> {
     app.complete();
     app.sessions.last = Some(session.to_string());
@@ -90,8 +98,11 @@ fn started(app: &mut App, session: &str, prompt: &str) -> Result<(), String> {
     state.asked = false;
     state.reading = None;
     state.reading_open = false;
+    if !ranked_waits(app, session) {
+        app.session(session).ranked = None;
+    }
     app.save_sessions()?;
-    if !app.setting("questions") {
+    if !app.setting("questions") || ranked_waits(app, session) {
         return Ok(());
     }
     if app.kept.tracks.is_empty() {
@@ -111,7 +122,7 @@ fn extension_of(path: &str) -> &str {
 }
 
 fn edited(app: &mut App, session: &str, path: &str, old: &str, new: &str) -> Result<(), String> {
-    if !app.setting("questions") || app.kept.tracks.is_empty() || app.session(session).asked {
+    if !app.setting("questions") || app.kept.tracks.is_empty() || app.session(session).asked || ranked_waits(app, session) {
         return Ok(());
     }
     let pieces = changes::pieces(old, new);
@@ -139,7 +150,7 @@ fn code_about(topic: &Topic, path: &str, pieces: &[changes::Piece]) -> Option<Co
 /// next question from the basics up. One still waiting for its answer stays.
 fn ask_anything(app: &mut App, session: &str) -> Result<(), String> {
     let state = app.session(session);
-    let waiting = state.card.as_ref().is_some_and(|c| c.picked.is_none());
+    let waiting = state.card.as_ref().is_some_and(|c| c.picked.is_none()) || state.ranked.is_some();
     if state.asked || waiting || !app.setting("questions") || app.kept.tracks.is_empty() {
         return Ok(());
     }
@@ -187,6 +198,9 @@ fn finished(app: &mut App, session: &str, data: &Value) -> Result<(), String> {
 }
 
 fn answered(app: &mut App, session: &str, choice: &str) -> Result<(), String> {
+    if choice.starts_with("rank") {
+        return ranking::answered(app, session, choice);
+    }
     let today = store::today();
     if let Some(option) = choice.strip_prefix("option:").and_then(|n| n.parse::<usize>().ok()) {
         let Some(card) = app.session(session).card.clone().filter(|c| c.picked.is_none()) else { return Ok(()) };
@@ -455,6 +469,7 @@ fn topics_under(app: &App, item: &str) -> Vec<String> {
 fn command(app: &mut App, name: &str, target: Option<&str>) -> Result<(), String> {
     let under = target.map(|t| topics_under(app, t)).unwrap_or_default();
     match name {
+        _ if ranking::owns(name) => return ranking::command(app, name),
         "choose-track" => return choose_track(app, target),
         "drop-track" => return drop_track(app, target),
         "language" => return choose_language(app, target),
@@ -521,8 +536,8 @@ impl Guest for Dojo {
         Ok(())
     }
 
-    fn children(_view: String, parent: Option<String>) -> Result<Vec<TreeItem>, String> {
-        store::with(|app| Ok(cards::tree(app, parent.as_deref())))
+    fn children(view: String, parent: Option<String>) -> Result<Vec<TreeItem>, String> {
+        store::with(|app| Ok(if view == ranking::VIEW { ranking::tree(app) } else { cards::tree(app, parent.as_deref()) }))
     }
 
     fn run_command(name: String, target: Option<String>) -> Result<(), String> {
@@ -551,6 +566,7 @@ impl Guest for Dojo {
             }
             "timer" => match event.data.as_deref().and_then(|name| name.strip_prefix("ask:")) {
                 Some(session) => ask_anything(app, session),
+                None if event.data.as_deref() == Some(ranking::TIMER) => ranking::check_sign_in(app),
                 None => Ok(()),
             },
             _ => Ok(()),
