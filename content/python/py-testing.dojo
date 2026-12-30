@@ -1,0 +1,273 @@
+@topic py-pytest | pytest temelleri | pytest basics
+doc: https://docs.pytest.org/en/stable/how-to/assert.html
+match: def test_, pytest.raises(, import pytest, assert, pytest.approx(, [tool.pytest
+
+q 1 pytest hangi fonksiyonları test sayar? || Which functions does pytest treat as tests?
+- Adı check ile biten || Those whose names end in check
+* Adı test_ ile başlayan || Those whose names start with test_
+- İçinde print olan || Those with a print in them
+why: Dosyanın adı da test_ ile başlamalı ya da _test.py ile bitmelidir. || The file's name must also start with test_ or end with _test.py.
+
+q 1 pytest'te beklenen sonuç nasıl denetlenir? || How do you check a result in pytest?
+* assert total == 120 || assert total == 120
+- total.should(120) || total.should(120)
+- print(total == 120) || print(total == 120)
+why: Tutmazsa pytest iki tarafın değerini gösterir. || If it doesn't hold, pytest shows both sides' values.
+
+q 1 Otomatik testin en büyük faydası nedir? || What is the main benefit of an automated test?
+- Programı kullanıcılar için hızlandırır || It makes the program faster for users
+- Kodun hatasız olduğunu kanıtlar || It proves the code has no bugs
+* Bozulan şeyi değişiklikten hemen sonra gösterir || It shows what broke right after a change
+why: Test, denediği durumlar için güven verir; denemediğini söylemez. || A test gives confidence for the cases it tries, not for the ones it doesn't.
+
+q 2 Bir fonksiyonun hata vermesi gerektiği nasıl test edilir? || How do you test that a function must raise an error?
+- assert withdraw(500) == ValueError || assert withdraw(500) == ValueError
+* with pytest.raises(ValueError): withdraw(500) || with pytest.raises(ValueError): withdraw(500)
+- try: withdraw(500) except: pass || try: withdraw(500) except: pass
+why: Hata çıkmazsa test başarısız olur. match="yetersiz" ile mesaj da denetlenir. || The test fails if nothing is raised. match="too low" checks the message too.
+
+q 2 assert 0.1 + 0.2 == 0.3 neden başarısız olur, ne yazılır? || Why does assert 0.1 + 0.2 == 0.3 fail, and what do you write?
+- pytest sayıları metin olarak karşılaştırır: str() || pytest compares numbers as text: str()
+- assert toplama yapamaz: sum() || assert can't add: sum()
+* float yuvarlama hatası: pytest.approx(0.3) || Float rounding: pytest.approx(0.3)
+why: 0.1 ve 0.2 ikilik sistemde tam yazılamaz. Para için ise Decimal kullan. || 0.1 and 0.2 can't be written exactly in binary. For money use Decimal.
+
+q 3 İyi bir testin sırası hangisidir? || What is the order of a good test?
+* Hazırla, çalıştır, denetle || Arrange, act, assert
+- Denetle, hazırla, çalıştır || Assert, arrange, act
+- Çalıştır, sil, hazırla || Act, delete, arrange
+why: Tek davranış için tek test yaz; adı da onu anlatsın: test_empty_cart_total_is_zero. || One test for one behaviour, with a name that says so: test_empty_cart_total_is_zero.
+
+q 3 Testler tek başına geçiyor ama birlikte çalışınca bazıları kalıyor. En olası neden? || Tests pass alone but some fail when run together. What is the likeliest cause?
+- pytest en çok 10 test çalıştırabilir || pytest can run 10 tests at most
+* Testler ortak bir durumu değiştiriyor || Tests change shared state
+- Test adları çok uzun || The test names are too long
+why: Modül düzeyindeki liste, cache ya da veritabanı satırları kalır. Her test kendi verisini kurmalı. || A module-level list, a cache or database rows are left behind. Each test should set up its own data.
+
+q 4 Kapsama (coverage) %95 ama canlıda sık hata çıkıyor. Bu ne anlatır? || Coverage is 95%, yet production often breaks. What does that tell you?
+- Kapsamanın mutlaka %100 yapılması gerektiğini || That coverage really must reach 100%
+- pytest'in satırları yanlış saydığını || That pytest counts the lines wrongly
+* Satırların çalıştığını ama sonucun denetlenmediğini || Lines run, but results may not be checked
+why: Kapsama yalnızca hangi satırın çalıştığını söyler. Mutation testing, testlerin hatayı gerçekten yakalayıp yakalamadığını ölçer. || Coverage only says which lines ran. Mutation testing measures whether tests really catch mistakes.
+
+i 2 İyi bir birim testi nasıl olur? || What makes a good unit test?
++ Hızlı, bağımsız, tek davranış || Fast, independent, one behaviour
++ Anlaşılır ad || A clear name
++ Hazırla, çalıştır, denetle || Arrange, act, assert
+
+i 3 Neyi test etmez, neyi mutlaka test edersin? || What don't you test, and what do you always test?
++ İş kuralları ve sınır değerleri || Business rules and edge values
++ Framework'ün kendisini değil || Not the framework itself
++ Çıkan her hata için bir test || A test for each bug found
+
+i 4 45 dakika süren test paketini nasıl hızlandırırsın? || How do you speed up a test suite that takes 45 minutes?
++ --durations ile en yavaşları bulur || Finds the slowest with --durations
++ Paralel çalıştırma, veritabanını hazırda tutma || Runs in parallel, keeps the database ready
++ Seviyeleri dengeler || Balances the levels of tests
+
+@topic py-fixtures | Fixture ve parametrize | Fixtures and parametrize
+doc: https://docs.pytest.org/en/stable/how-to/fixtures.html
+doc: https://docs.pytest.org/en/stable/how-to/parametrize.html
+match: @pytest.fixture, @pytest.mark.parametrize, conftest, tmp_path, scope="session", @pytest.mark, capsys
+
+q 1 Fixture ne işe yarar? || What is a fixture for?
+- Hatalı testleri düzeltir || It fixes broken tests
+- Testleri alfabetik sıralar || It sorts tests by name
+* Testin ihtiyacı olan şeyi hazırlar || It prepares what a test needs
+why: Örnek kullanıcı ya da boş veritabanı gibi. Birçok test aynı hazırlığı kullanır. || Such as a sample user or an empty database. Many tests use the same set-up.
+
+q 1 Test, fixture'ı nasıl ister? || How does a test ask for a fixture?
+* Adını parametre olarak yazarak || By naming it as a parameter
+- import ederek || By importing it
+- Fixture'ı elle çağırarak || By calling it by hand
+why: def test_total(cart): yazınca pytest cart fixture'ını bulup verir. || Write def test_total(cart): and pytest finds the cart fixture and passes it in.
+
+q 1 @pytest.mark.parametrize ne sağlar? || What does @pytest.mark.parametrize give you?
+- Testi yalnızca geceleri çalıştırır || It runs the test only at night
+* Aynı testi farklı değerlerle çalıştırır || It runs one test with different values
+- Testin süresini sınırlar || It limits how long the test takes
+why: Her değer ayrı bir test sayılır, hangisinin kaldığı görünür. || Each value counts as a test of its own, so you see which one failed.
+
+q 2 Fixture'da yield'den sonraki kod ne zaman çalışır? || When does the code after yield in a fixture run?
+- Testten önce || Before the test
+- Test bitince, ama yalnızca geçerse || After the test, but only if it passes
+* Test bitince, sonuç ne olursa olsun || After the test, whatever the result
+why: Dosya silmek ya da bağlantı kapatmak gibi temizlik oraya yazılır. || Clean-up such as deleting files or closing connections goes there.
+
+q 2 Birçok test dosyasının kullanacağı fixture nereye yazılır? || Where do you put a fixture that many test files will use?
+* conftest.py || conftest.py
+- main.py || main.py
+- requirements.txt || requirements.txt
+why: pytest bu dosyayı kendiliğinden bulur, import gerekmez. || pytest finds this file by itself, with no import.
+
+q 3 Pahalı bir veritabanı fixture'ına scope="session" verildi. Dikkat edilecek ne? || A costly database fixture has scope="session". What must you watch for?
+- Fixture yalnızca ilk testte kullanılabilir || Only the first test can use it
+* Testler aynı veriyi paylaşır, izler kalabilir || Tests share data, so traces may remain
+- Testler artık paralel çalışamaz || Tests can no longer run in parallel
+why: Şema bir kez kurulur, her test ise geri alınan bir transaction içinde çalışır. || Create the schema once, and run each test in a transaction that's rolled back.
+
+q 3 Bu test kaç kez çalışır? || How many times does this test run?
+| @pytest.mark.parametrize("a", [1, 2, 3])
+| @pytest.mark.parametrize("b", [10, 20])
+| def test_add(a, b): ...
+- 3 || 3
+- 5 || 5
+* 6 || 6
+why: Üst üste yazılan parametrize'lar bütün birleşimleri üretir: 3 x 2. || Stacked parametrize marks give every combination: 3 x 2.
+
+q 4 Yüzlerce testte 12 fixture iç içe kullanılıyor ve testi anlamak zor. Ne yaparsın? || Hundreds of tests use 12 nested fixtures and are hard to follow. What do you do?
+- Bütün fixture'ları autouse=True yaparım || Make all the fixtures autouse=True
+* Az fixture ve açık factory fonksiyonları kullanırım || Use few fixtures and plain factory functions
+- Testleri tek büyük teste birleştiririm || Join the tests into a single large one
+why: make_order(total=50) testin neye bağlı olduğunu testin içinde gösterir. Fixture'lar altyapı için kalır. || make_order(total=50) shows in the test what it depends on. Keep fixtures for infrastructure.
+
+i 2 Fixture'ı setup/teardown ile karşılaştır. || Compare fixtures with setup and teardown.
++ Yalnızca isteyen test kullanır || Only tests that ask get them
++ Birbirini kullanabilirler || They can use one another
++ yield ile temizlik || Clean-up with yield
+
+i 3 Fixture scope'larını ne zaman değiştirirsin? || When do you change a fixture's scope?
++ Pahalı ve değişmeyen kaynak || Costly resources that don't change
++ Yalıtım kaybı || The loss of isolation
++ xdist'te her worker ayrı || Separate per worker in xdist
+
+i 4 Test verisini büyük bir projede nasıl yönetirsin? || How do you manage test data in a large project?
++ Factory'ler, anlamlı varsayılanlar || Factories with sensible defaults
++ Testte yalnızca önemli alan yazılır || Tests name only the fields that matter
++ Paylaşılan dev veri setinden kaçınır || Avoids a huge shared data set
+
+@topic py-mocks | Mock ve monkeypatch | Mocks and monkeypatch
+doc: library/unittest.mock.html
+doc: https://docs.pytest.org/en/stable/how-to/monkeypatch.html
+match: Mock(, MagicMock, patch(, @patch, monkeypatch, AsyncMock, create_autospec(, assert_called_once, side_effect, return_value
+
+q 1 Mock nedir? || What is a mock?
+* Gerçeğinin yerine geçen sahte nesne || A fake object that stands in for a real one
+- Testlerin sonunda çıkan rapor || The report at the end of the tests
+- Hızlı bir veritabanı || A fast database
+why: Testte gerçekten e-posta göndermemek için sahte bir posta istemcisi verilir. || To avoid sending real email in a test, you pass a fake mail client.
+
+q 1 mock.return_value = 5 ne yapar? || What does mock.return_value = 5 do?
+- Mock'u 5 kez çağırır || It calls the mock 5 times
+- Mock'u 5 saniye bekletir || It makes the mock wait 5 seconds
+* Mock çağrılınca 5 döndürür || It makes the mock return 5 when called
+why: Hata fırlatması için side_effect = TimeoutError() yazılır. || To make it raise an error write side_effect = TimeoutError().
+
+q 1 monkeypatch ile yapılan değişiklik ne zaman geri alınır? || When is a change made with monkeypatch undone?
+- Bilgisayar yeniden başlayınca || When the computer restarts
+* Test bitince kendiliğinden || By itself, when the test ends
+- Hiçbir zaman || Never
+why: monkeypatch.setenv("DEBUG", "1") yalnızca o testi etkiler. || monkeypatch.setenv("DEBUG", "1") only affects that test.
+
+q 2 orders.py içinde "from mail import send" var. Doğru patch hangisi? || orders.py has "from mail import send". Which patch is right?
+- patch("mail.send") || patch("mail.send")
+- patch("send") || patch("send")
+* patch("orders.send") || patch("orders.send")
+why: İsim kullanıldığı yerde değiştirilir. orders kendi send ismini tutar, mail.send'i değiştirmek onu etkilemez. || Patch a name where it's used. orders holds its own name send, so changing mail.send doesn't affect it.
+
+q 2 Mock() yerine create_autospec(MailClient) kullanmanın faydası nedir? || What does create_autospec(MailClient) gain over Mock()?
+* Gerçekte olmayan metot ve parametrede hata verir || It fails on methods and parameters that don't exist
+- Testi gerçek posta sunucusuna bağlar || It connects the test to the real mail server
+- Çağrıları daha hızlı yapar || It makes calls faster
+why: Düz Mock her şeyi kabul eder; metodun adı değişse bile test geçmeye devam eder. || A plain Mock accepts anything, so the test goes on passing even after a method is renamed.
+
+q 3 Bir async fonksiyonun yerine ne konur? || What stands in for an async function?
+- MagicMock ve time.sleep || MagicMock with time.sleep
+* AsyncMock || AsyncMock
+- Mock(async=True) || Mock(async=True)
+why: AsyncMock çağrılınca await edilebilir. assert_awaited_once ile beklendiği de denetlenir. || Calling an AsyncMock gives something you can await. assert_awaited_once checks that it was awaited.
+
+q 3 Bir testte 6 patch var. Bu ne anlatır? || A test has 6 patches. What does that tell you?
+- Testin çok güvenilir olduğunu || That the test is very reliable
+- pytest'in eski olduğunu || That pytest is out of date
+* Kodun dış dünyaya fazla bağlı olduğunu || That the code is too tied to the outside
+why: Bağımlılıkları parametreyle ver ve hesabı ayrı fonksiyonlara al. O zaman çoğu testte mock gerekmez. || Pass dependencies as parameters and move the logic into plain functions. Then most tests need no mock.
+
+q 4 Mock'lu testlerin hepsi geçti ama canlıda ödeme servisi çağrısı bozuk. Hangi test eksik? || All the tests with mocks pass, yet the payment call is broken in production. Which test is missing?
+- Daha çok mock içeren ek birim testleri || More unit tests, with more mocks
+* Gerçek ya da test ortamına karşı sözleşme testi || A contract test against the real or sandbox service
+- Aynı testin tekrar çalıştırılması || Running the same tests again
+why: Mock senin varsayımını dener, servisin kendisini değil. Az sayıda gerçek çağrı ya da kaydedilmiş cevap bu boşluğu kapatır. || A mock tests your assumption, not the service. A few real calls, or recorded answers, close the gap.
+
+i 2 Mock'u ne zaman kullanırsın? || When do you use a mock?
++ Ağ, saat, e-posta gibi dış şeyler || Outside things: network, clock, email
++ Hata durumlarını üretmek || Producing error cases
++ İş mantığını mock'lamaz || Doesn't mock the business logic
+
+i 3 Mock, stub ve fake farkını anlat. || Explain mocks, stubs and fakes.
++ Stub hazır cevap || A stub gives ready answers
++ Mock çağrıyı denetler || A mock checks the calls
++ Fake çalışan basit uygulama || A fake is a simple working version
+
+i 4 Mock'a dayalı, her refactoring'de kırılan testleri nasıl düzeltirsin? || How do you fix mock-heavy tests that break on every refactoring?
++ Çağrıyı değil sonucu denetler || Checks results, not calls
++ Sınırda fake kullanır || Uses fakes at the edges
++ Test seviyesini yukarı taşır || Moves the test up a level
+
+@topic py-api-tests | FastAPI testleri | Testing FastAPI
+doc: https://fastapi.tiangolo.com/tutorial/testing/
+doc: https://fastapi.tiangolo.com/advanced/testing-dependencies/
+match: TestClient(, dependency_overrides, ASGITransport, client.post(, response.status_code, response.json(), pytest.mark.anyio
+
+q 1 TestClient ne sağlar? || What does TestClient give you?
+- Uygulamayı internete açar || It puts the application online
+* Sunucu açmadan API'ye istek atmayı || Requests to the API without starting a server
+- Gerçek kullanıcılara soru sormayı || Questions to real users
+why: client.get("/orders") gerçek bir istek gibi rota, doğrulama ve cevaptan geçer. || client.get("/orders") goes through routing, validation and the response like a real request.
+
+q 1 Bir API testinde önce ne denetlenir? || What do you check first in an API test?
+- Sunucunun markası || The server's brand
+- Cevabın rengi || The colour of the answer
+* Durum kodu ve gövde || The status code and the body
+why: assert r.status_code == 201 ve assert r.json()["total"] == 120 gibi. || Such as assert r.status_code == 201 and assert r.json()["total"] == 120.
+
+q 1 client.post ile JSON nasıl gönderilir? || How do you send JSON with client.post?
+* client.post("/orders", json={...}) || client.post("/orders", json={...})
+- client.post("/orders" + {...}) || client.post("/orders" + {...})
+- client.post(json, "/orders") || client.post(json, "/orders")
+why: json= gövdeyi çevirir ve Content-Type başlığını ekler. || json= converts the body and adds the Content-Type header.
+
+q 2 Testte gerçek veritabanı yerine test session'ı nasıl verilir? || How do you give a test session in place of the real database?
+- get_db fonksiyonunu dosyadan silerek || By deleting get_db from the file
+* app.dependency_overrides[get_db] = ... ile || With app.dependency_overrides[get_db] = ...
+- TestClient(app, db=None) ile || With TestClient(app, db=None)
+why: Test bitince dependency_overrides.clear() çağır, yoksa sonraki testleri de etkiler. || Call dependency_overrides.clear() after the test, or it affects the next ones.
+
+q 2 Testte lifespan (açılış) kodu çalışmıyor. Neden? || The lifespan (start-up) code doesn't run in a test. Why?
+- lifespan yalnızca canlıda çalışır || lifespan only runs in production
+- Test dosyası async değildir || The test file isn't async
+* TestClient with ile açılmamıştır || TestClient wasn't opened with "with"
+why: with TestClient(app) as client: açılış ve kapanış kodunu da çalıştırır. || with TestClient(app) as client: runs the start-up and shutdown code too.
+
+q 3 Yetki için hangi testler mutlaka olmalı? || Which tests for permissions must be there?
+* Kimliksiz, yetkisiz ve başkasının kaydı || No identity, no permission, someone else's record
+- Yalnızca yöneticinin her şeyi yapabildiği || Only that an administrator can do everything
+- Şifrenin veritabanından okunabildiği || That passwords can be read from the database
+why: Beklenenler 401, 403 ve 404'tür. Güvenlik açıkları çoğunlukla "olmaması gereken" yolda çıkar. || They should give 401, 403 and 404. Security holes are mostly on the path that shouldn't work.
+
+q 3 Uygulama PostgreSQL kullanıyor, testler SQLite. Risk nedir? || The application uses PostgreSQL and the tests SQLite. What is the risk?
+- SQLite testleri daha yavaş çalıştırır || SQLite makes the tests slower
+- pytest SQLite'ı desteklemez || pytest doesn't support SQLite
+* Kilit, tip ve kısıt davranışı farklıdır || Locks, types and constraints behave differently
+why: Testte geçen sorgu canlıda kalabilir. Testcontainers ile gerçek PostgreSQL aç. || A query that passes in tests may fail in production. Start a real PostgreSQL with Testcontainers.
+
+q 4 Sunucu hatasında (500) dönen cevabın biçimini test etmek istiyorsun ama TestClient hatayı fırlatıyor. Ne yaparsın? || You want to test the form of a 500 response, but TestClient raises the error. What do you do?
+- Testi try / except ile sarıp geçerim || Wrap the test in try / except
+* TestClient(app, raise_server_exceptions=False) || TestClient(app, raise_server_exceptions=False)
+- Endpoint'e test için özel bir if eklerim || Add a special if for tests to the endpoint
+why: Varsayılan, gizli hataları görünür kılmak içindir. Bu ayarla istemcinin gördüğü 500 cevabını alırsın. || The default makes hidden errors visible. With this setting you get the 500 the client would see.
+
+i 2 Birim testi ile API testinin farkını anlat. || Explain unit tests against API tests.
++ Tek fonksiyon ve bütün yol || One function and the whole path
++ Hız ve güven || Speed and confidence
++ İkisi de gerekir || You need both
+
+i 3 Testlerde veritabanını nasıl temiz tutarsın? || How do you keep the database clean in tests?
++ Geri alınan transaction || A transaction rolled back
++ Şema bir kez, migration ile || The schema once, through migrations
++ Paralel testte ayrı veritabanı || A database each for parallel tests
+
+i 4 Bir FastAPI servisi için test stratejini anlat. || Describe your test strategy for a FastAPI service.
++ İş kuralında çok birim testi || Many unit tests for business rules
++ Gerçek veritabanıyla API testleri || API tests with a real database
++ Az uçtan uca test, sözleşme testi, OpenAPI denetimi || Few end-to-end tests, contract tests, OpenAPI checks

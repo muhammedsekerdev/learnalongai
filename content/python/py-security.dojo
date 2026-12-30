@@ -1,0 +1,342 @@
+@topic py-passwords | Şifre saklama | Storing passwords
+doc: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+doc: https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/
+doc: library/secrets.html
+match: PasswordHash, pwdlib, argon2, bcrypt, verify_password, secrets.token_urlsafe(, compare_digest(, password_hash, hashed_password
+
+q 1 Kullanıcı şifresi veritabanında nasıl saklanır? || How is a user's password stored in a database?
+- Düz metin olarak || As plain text
+* Hash'lenmiş olarak || Hashed
+- Ters çevrilmiş metin olarak || As text written backwards
+why: Hash tek yönlüdür: veritabanı çalınsa bile şifre doğrudan okunamaz. || A hash goes one way: even if the database is stolen, passwords can't simply be read.
+
+q 1 Girişte şifre nasıl kontrol edilir? || How is a password checked at sign-in?
+* Kütüphanenin verify fonksiyonuyla || With the library's verify function
+- Hash çözülüp şifre okunarak || By undoing the hash and reading it
+- Kullanıcıya eski şifresi sorularak || By asking for the old password
+why: Hash geri çözülmez. verify, girilen şifreden aynı ayarlarla hash üretip karşılaştırır. || A hash can't be undone. verify hashes what was typed with the same settings and compares.
+
+q 1 "Salt" ne işe yarar? || What is a "salt" for?
+- Şifreyi daha kısa yapar || It makes the password shorter
+- Şifreyi internette gizler || It hides the password online
+* Aynı şifrelere farklı hash verir || It gives equal passwords different hashes
+why: Yoksa aynı şifreyi kullananlar belli olur ve hazır tablolarla kırmak kolaylaşır. || Without it, users who share a password stand out, and ready-made tables crack them easily.
+
+q 2 Şifre için hashlib.sha256 neden uygun değildir? || Why is hashlib.sha256 wrong for passwords?
+- Sonucu çok uzundur || Its result is too long
+* Çok hızlıdır, denemesi ucuzdur || It's so fast that guessing is cheap
+- Python'dan kaldırılmıştır || It was removed from Python
+why: Ekran kartı saniyede milyarlarca deneme yapar. Argon2id ve bcrypt bilerek yavaştır. || A graphics card tries billions a second. Argon2id and bcrypt are slow on purpose.
+
+q 2 Şifre sıfırlama token'ı neyle üretilmeli? || What should make a password reset token?
+- random.randint(0, 999999) || random.randint(0, 999999)
+- str(user.id) + str(time.time()) || str(user.id) + str(time.time())
+* secrets.token_urlsafe(32) || secrets.token_urlsafe(32)
+why: random tahmin edilebilir. secrets işletim sisteminin güvenli kaynağını kullanır. Token'ı kısa süreli ve tek kullanımlık yap. || random can be predicted. secrets uses the operating system's safe source. Make the token short-lived and single-use.
+
+q 3 PasswordHash.verify_and_update ne kazandırır? || What does PasswordHash.verify_and_update gain you?
+* Eski ayarlı hash'i girişte yeniler || It renews hashes with old settings at sign-in
+- Kullanıcının şifresini zorla değiştirir || It forces the user to change the password
+- Yanlış şifreyi düzeltip kabul eder || It corrects and accepts a wrong password
+why: Şifre yalnızca giriş anında elindedir. Algoritmayı güçlendirmenin yolu budur. || You only have the password at sign-in, so that's when you can move to a stronger algorithm.
+
+q 3 Kayıtlı olmayan e-postada da sahte bir hash doğrulaması yapmanın nedeni nedir? || Why verify a dummy hash even when the email isn't registered?
+- Kullanıcıya daha hoş bir hata göstermek || Showing the user a nicer error
+- Veritabanı bağlantısını açık tutmak || Keeping the database connection open
+* Cevap süresinden e-postanın anlaşılmaması || So response time doesn't reveal the email
+why: Hash hesabı yavaştır. Atlanırsa "böyle bir kullanıcı yok" cevabı belirgin biçimde hızlı gelir. || Hashing is slow. If it's skipped, "no such user" comes back noticeably faster.
+
+q 4 async endpoint'te Argon2 ile doğrulama yapılınca bütün API yavaşlıyor. Neden? || Verifying with Argon2 in an async endpoint slows the whole API. Why?
+- Argon2 her doğrulamada veritabanını kilitler || Argon2 locks the database on each check
+* Yoğun hesap event loop'u bloklar || Heavy computing blocks the event loop
+- async endpoint'lerde hash desteklenmez || Hashing isn't supported in async endpoints
+why: def endpoint yaz ya da asyncio.to_thread kullan. Giriş adresine istek sınırı da koy, yoksa CPU tüketme saldırısına açıktır. || Write a def endpoint or use asyncio.to_thread. Rate limit the sign-in address too, or it's open to attacks that eat CPU.
+
+i 2 Hash ile şifreleme (encryption) farkını anlat. || Explain hashing against encryption.
++ Tek yön ve çift yön || One way and two ways
++ Şifre için hash || Hashing for passwords
++ Salt || Salt
+
+i 3 "Şifremi unuttum" akışını güvenle nasıl kurarsın? || How do you build a safe "forgot password" flow?
++ Rastgele, süreli, tek kullanımlık token || A random, short-lived, single-use token
++ E-postanın kayıtlı olup olmadığını söylemez || Doesn't say whether the email is registered
++ Açık oturumları kapatır || Ends open sessions
+
+i 4 Kendi giriş sistemini yazmak yerine hazır kimlik sağlayıcıyı ne zaman seçersin? || When do you choose a ready identity provider over your own sign-in?
++ MFA, passkey, SSO ihtiyacı || Needs such as MFA, passkeys, SSO
++ Uyumluluk ve ekip kapasitesi || Compliance and what the team can carry
++ Maliyet ve bağımlılık || Cost and lock-in
+
+@topic py-jwt | Python'da JWT ve OAuth2 | JWT and OAuth2 in Python
+doc: https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/
+match: jwt.encode(, jwt.decode(, OAuth2PasswordBearer, OAuth2PasswordRequestForm, HTTPBearer, algorithms=[, ExpiredSignatureError, InvalidTokenError, WWW-Authenticate
+
+q 1 JWT'nin içindekileri kim okuyabilir? || Who can read what's in a JWT?
+- Yalnızca sunucu || Only the server
+- Yalnızca token'ı üreten kütüphane || Only the library that made it
+* Token'ı eline geçiren herkes || Anyone who holds the token
+why: İçerik şifreli değil, yalnızca imzalıdır. İçine şifre ya da gizli bilgi koyma. || The content is signed, not encrypted. Don't put passwords or secrets in it.
+
+q 1 JWT'deki imza neyi garanti eder? || What does the signature in a JWT guarantee?
+* İçeriğin değiştirilmediğini || That the content wasn't changed
+- Kullanıcının hâlâ çalıştığını || That the user still works there
+- İçeriğin gizli kaldığını || That the content stays secret
+why: İçerik değişirse imza tutmaz ve token reddedilir. || If the content changes, the signature no longer fits and the token is refused.
+
+q 1 exp alanı ne içindir? || What is the exp field for?
+- Kullanıcının deneyim puanı || The user's experience points
+* Token'ın geçerlilik sonu || When the token stops being valid
+- Token'ın kaç kez kullanıldığı || How many times it was used
+why: Süresi dolan token'da PyJWT ExpiredSignatureError verir. || PyJWT raises ExpiredSignatureError for an expired token.
+
+q 2 jwt.decode çağrısında algorithms=["HS256"] neden yazılır? || Why write algorithms=["HS256"] in jwt.decode?
+- Çözme işlemini birkaç kat hızlandırmak için || To decode several times faster
+- Token'ı kısaltmak için || To shorten the token
+* Algoritmayı token'ın seçmesini önlemek için || So the token can't choose the algorithm
+why: Başlıktaki alg değerine güvenmek, imzasız token kabul etmeye kadar gidebilir. PyJWT bu yüzden listeyi zorunlu tutar. || Trusting alg in the header can go as far as accepting unsigned tokens. That's why PyJWT requires the list.
+
+q 2 OAuth2PasswordBearer(tokenUrl="token") dependency'si ne yapar? || What does the dependency OAuth2PasswordBearer(tokenUrl="token") do?
+- Token'ın imzasını ve süresini doğrular || It verifies the token's signature and expiry
+* Authorization başlığından token'ı alır || It takes the token from the Authorization header
+- Yeni bir token üretir || It makes a new token
+why: Başlık yoksa 401 verir. Doğrulamayı get_current_user içinde sen yaparsın. || Without the header it answers 401. You do the verifying in get_current_user.
+
+q 3 Kullanıcı çıkış yaptı ama access token'ı hâlâ çalışıyor. Neden? || A user signed out but the access token still works. Why?
+* JWT sunucuda tutulmaz, süresi dolana kadar geçerlidir || JWTs aren't kept on the server and hold until they expire
+- Çıkış işlemi token'ın süresini bir kez daha uzatır || Signing out makes the token last a while longer
+- Tarayıcı token'ı sunucudan yeniden ister || The browser asks the server for it again
+why: Access token'ı kısa tut (5–15 dakika), refresh token'ı veritabanında sakla ve çıkışta iptal et. || Keep access tokens short (5 to 15 minutes), store refresh tokens in the database and revoke them at sign-out.
+
+q 3 Token'ı doğrularken imza ve süre dışında neye bakılmalı? || What should be checked in a token besides the signature and expiry?
+- Token'ın uzunluğuna || The token's length
+- Kullanıcının tarayıcısına ve diline || The user's browser and its language
+* Kimin için ve kimden olduğuna (aud, iss) || Who it's for and from (aud, iss)
+why: Aynı sağlayıcının başka bir uygulama için verdiği token senin API'nde geçmemelidir. || A token the same provider issued for another application must not work in your API.
+
+q 4 Yetkiler (roller) JWT içinde taşınıyor. Dikkat edilecek nokta nedir? || Permissions (roles) are carried in the JWT. What must you watch for?
+- Roller token'a yazılınca imza bozulur || Writing roles in it breaks the signature
+* Alınan yetki, token bitene kadar sürer || A removed role lasts until the token ends
+- Roller yalnızca çerezde taşınabilir || Roles can only be carried in cookies
+why: Kritik işlemlerde rolü veritabanından doğrula ya da token sürümü tutarak eskileri geçersiz yap. || For critical actions check the role in the database, or keep a token version to void old ones.
+
+i 2 Oturum (session) ile JWT'yi karşılaştır. || Compare sessions with JWTs.
++ Durum sunucuda ya da token'da || State on the server or in the token
++ İptal etme kolaylığı || How easy it is to revoke
++ Tek uygulamada çerezli oturum yeterli || Cookie sessions are enough for one application
+
+i 3 Refresh token rotation nasıl çalışır? || How does refresh token rotation work?
++ Her kullanımda yenisi verilir || A new one is given at each use
++ Eskisi yeniden gelirse aile iptal edilir || If an old one returns, the family is revoked
++ Sunucuda hash'i saklanır || The server stores its hash
+
+i 4 HS256 ile RS256/EdDSA arasında nasıl seçim yaparsın? || How do you choose between HS256 and RS256 or EdDSA?
++ Tek servis ya da birçok doğrulayan || One service or many verifiers
++ Açık anahtar JWKS ile || Public keys through JWKS
++ Anahtar değişimi ve kid || Key rotation and kid
+
+@topic py-authorization | Yetki ve kaynak sahipliği | Permissions and resource ownership
+doc: https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+doc: https://fastapi.tiangolo.com/tutorial/dependencies/
+match: require_admin, require_role, SecurityScopes, Security(, current_user.id, HTTP_403_FORBIDDEN, is_admin, owner_id
+
+q 1 Authentication ile authorization farkı nedir? || How do authentication and authorization differ?
+- İkisi aynı şeyin iki adıdır || They're two names for one thing
+* Biri kim olduğun, öteki ne yapabildiğin || One is who you are, the other what you may do
+- Biri web sitesi, öteki mobil içindir || One is for websites, the other for mobile
+why: Otel kartı gibi: resepsiyon kim olduğuna bakar, kart ise hangi kapıyı açabileceğine. || Like a hotel: the desk checks who you are, and the card decides which doors open.
+
+q 1 Oturum açmış kullanıcının yetkisi yoksa hangi kod döner? || Which code goes to a signed-in user who isn't allowed?
+- 401 || 401
+- 200 || 200
+* 403 || 403
+why: 401 "kim olduğunu bilmiyorum", 403 "biliyorum ama izin yok" demektir. || 401 means "I don't know who you are", 403 "I know, but it's not allowed".
+
+q 1 Yetki denetimi nerede yapılmalı? || Where must permissions be checked?
+* Sunucuda || On the server
+- Yalnızca düğmeyi gizleyerek || Just by hiding the button
+- Kullanıcının tarayıcısında || In the user's browser
+why: Düğmeyi gizlemek iyi görünür ama istek elle de gönderilebilir. || Hiding the button looks nice, but a request can be sent by hand.
+
+q 2 Bu kodun güvenlik açığı nedir? || What is the security hole in this code?
+| @app.get("/orders/{id}")
+| def order(id: int, user: CurrentUser, db: SessionDep):
+|     return db.get(Order, id)
+- id parametresi SQL injection'a açıktır || The id parameter allows SQL injection
+- GET istekleri herkese açıktır || GET requests are open to all
+* Siparişin bu kullanıcıya ait olduğuna bakılmıyor || It doesn't check that the order is this user's
+why: Kullanıcı numarayı değiştirip başkasının siparişini görür. Bu açık (BOLA/IDOR) OWASP API listesinde birinci sıradadır. || A user can change the number and see someone else's order. This hole (BOLA or IDOR) tops the OWASP API list.
+
+q 2 Sahipliği denetlemenin en sade yolu hangisi? || What is the simplest way to check ownership?
+- İstekten gelen user_id ile karşılaştırmak || Comparing with a user_id sent in the request
+* Sorguya sahibini eklemek: owner_id == user.id || Adding the owner to the query: owner_id == user.id
+- Kullanıcıya "bu senin mi?" diye sormak || Asking the user "is this yours?"
+why: Kimlik istekten değil token'dan gelir. Kayıt bulunamazsa 404 verirsin, varlığını da sızdırmazsın. || The identity comes from the token, not the request. If nothing is found you answer 404 and don't reveal that it exists.
+
+q 3 UserUpdate modelinde is_admin alanı da var. Ne olabilir? || The UserUpdate model also has an is_admin field. What may happen?
+* Kullanıcı kendini yönetici yapabilir || Users can make themselves administrators
+- Model doğrulaması yavaşlar || Validating the model gets slower
+- Yöneticiler giriş yapamaz || Administrators can't sign in
+why: Buna mass assignment denir. Kullanıcının değiştirebileceği alanlar için ayrı ve dar bir model yaz. || This is mass assignment. Write a separate, narrow model for fields users may change.
+
+q 3 Yeni eklenen endpoint'te yetki denetimi unutuldu. Bunu en iyi ne önler? || A new endpoint was added without a permission check. What prevents this best?
+- Dokümana hatırlatma yazmak || Writing a reminder in the docs
+- Endpoint adlarını tahmin edilemez yapmak || Making endpoint names hard to guess
+* Router düzeyinde varsayılan denetim ve test || A default check on the router, with a test
+why: Açık adresler istisna olarak işaretlenir. Bir test bütün rotaları gezip kimliksiz isteğin 401 aldığını doğrular. || Public addresses are marked as exceptions. A test goes over all routes and confirms that requests without an identity get a 401.
+
+q 4 Çok kiracılı uygulamada her sorguya tenant_id eklemek unutulabiliyor. En güçlü önlem hangisi? || In a multi-tenant application, adding tenant_id to each query can be forgotten. What is the strongest measure?
+- Kod incelemesinde daha dikkatli olmak || Being more careful in code reviews
+* Veritabanında satır düzeyi güvenlik (RLS) || Row-level security (RLS) in the database
+- tenant_id'yi istek adresine yazmak || Putting tenant_id in the request's address
+why: Kural veritabanında durunca unutulan bir where bile başka kiracıyı göstermez. SQLAlchemy'de with_loader_criteria da ek bir katmandır. || With the rule in the database, even a forgotten where can't show another tenant. with_loader_criteria in SQLAlchemy is one more layer.
+
+i 2 IDOR (BOLA) açığını bir örnekle anlat. || Explain the IDOR (BOLA) hole with an example.
++ Adresteki id'yi değiştirme || Changing the id in the address
++ Sahipliği sorguda denetleme || Checking ownership in the query
++ UUID tek başına çözüm değildir || A UUID alone isn't the answer
+
+i 3 Rol tabanlı ve kaynak tabanlı yetkilendirmeyi karşılaştır. || Compare role-based and resource-based authorization.
++ Rol: genel izin || Roles: general permission
++ Kaynak: bu kayıt için izin || Resources: permission for this record
++ Çoğu uygulama ikisini kullanır || Most applications use both
+
+i 4 Yetki kurallarını kodda dağılmadan nasıl yönetirsin? || How do you manage permission rules without scattering them in code?
++ Tek yerde policy fonksiyonları || Policy functions in one place
++ Rol x işlem tablosuyla test || Tests from a table of roles x actions
++ Büyükse OPA ya da OpenFGA || OPA or OpenFGA when it grows
+
+@topic py-injection | SQL injection ve girdi güvenliği | SQL injection and input safety
+doc: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+doc: https://docs.sqlalchemy.org/en/21/core/sqlelement.html
+match: text(, eval(, exec(, pickle.loads(, subprocess, shell=True, yaml.load(, os.system(, bindparams(, literal_column(
+
+q 1 SQL injection nedir? || What is SQL injection?
+* Girdiyle sorgunun değiştirilmesi || Input that changes the query
+- Veritabanının yavaşlaması || The database slowing down
+- Tabloya yanlış tipte veri yazılması || Data of the wrong type in a table
+why: ' OR 1=1 -- gibi bir girdi, bütün satırları döndürebilir. || Input such as ' OR 1=1 -- may return every row.
+
+q 1 Hangisi güvenlidir? || Which one is safe?
+- text(f"... WHERE name = '{name}'") || text(f"... WHERE name = '{name}'")
+* text("... WHERE name = :n"), {"n": name} || text("... WHERE name = :n"), {"n": name}
+- text("... WHERE name = '" + name + "'") || text("... WHERE name = '" + name + "'")
+why: Parametre ayrı gönderilir ve hiçbir zaman SQL olarak yorumlanmaz. || The parameter is sent apart and never read as SQL.
+
+q 1 Kullanıcıdan gelen metni eval() ile çalıştırmak neden tehlikelidir? || Why is it dangerous to run eval() on text from a user?
+- Sonuç her zaman metin olur || The result is always text
+- eval yalnızca sayılarla çalışır || eval only works with numbers
+* Kullanıcı sunucuda kod çalıştırabilir || The user can run code on your server
+why: Dosya silmekten şifre okumaya kadar her şey mümkündür. Basit değerler için ast.literal_eval ya da json kullan. || Anything is possible, from deleting files to reading passwords. For plain values use ast.literal_eval or json.
+
+q 2 select(User).where(User.name == name) SQL injection'a açık mıdır? || Is select(User).where(User.name == name) open to SQL injection?
+- Evet, name doğrudan sorguya yazılır || Yes, name is written straight into the query
+* Hayır, değer parametre olarak gider || No, the value goes as a parameter
+- Yalnızca SQLite kullanılırsa || Only with SQLite
+why: ORM ifadeleri değerleri bağlar. Tehlike, f-string ile kurulan text() parçalarındadır. || ORM expressions bind values. The danger is in text() built with f-strings.
+
+q 2 subprocess.run(f"convert {name} out.png", shell=True) satırının güvenli hali hangisi? || What is the safe form of subprocess.run(f"convert {name} out.png", shell=True)?
+- f-string içindeki name'i tırnak içine almak || Putting name in quotes in the f-string
+- os.system kullanmak || Using os.system
+* subprocess.run(["convert", name, "out.png"]) || subprocess.run(["convert", name, "out.png"])
+why: Kabuk olmayınca "; rm -rf" gibi ekler komut sayılmaz. "-" ile başlayan adları da ayrıca engelle. || With no shell, additions such as "; rm -rf" aren't commands. Also block names that start with "-".
+
+q 3 Sıralama kolonu ?sort=price ile geliyor. Güvenli yol hangisi? || The sort column comes as ?sort=price. What is the safe way?
+* İzin verilenler sözlüğünden kolon seçmek || Picking the column from a dict of allowed ones
+- text(f"ORDER BY {sort}") yazmak || Writing text(f"ORDER BY {sort}")
+- sort değerini :sort parametresiyle vermek || Passing sort as a :sort parameter
+why: Kolon adı parametre olamaz: veritabanı onu sabit bir metin sayar. {"price": Product.price} gibi bir eşleme kullan. || A column name can't be a parameter: the database would take it as fixed text. Use a map such as {"price": Product.price}.
+
+q 3 Dışarıdan gelen veri için pickle neden yasaktır? || Why is pickle ruled out for data from outside?
+- Türkçe karakterleri desteklemez || It doesn't support Turkish letters
+- Python 3.15'te kaldırılmıştır || It was removed in Python 3.15
+* Yüklerken kod çalıştırabilir || It can run code while loading
+why: pickle.loads bir nesne kurarken istenen fonksiyonu çağırabilir. JSON kullan. Paylaşılan cache'te de aynı risk vardır. || pickle.loads may call any function while building an object. Use JSON. A shared cache has the same risk.
+
+q 4 "Resmi şu adresten indir" özelliği var. Hangi saldırıya dikkat edilir? || There's a feature "fetch the image from this URL". Which attack do you watch for?
+- CSRF: başka sitenin form göndermesi || CSRF: another site sending a form
+* SSRF: sunucunun iç ağa istek atması || SSRF: your server calling the inner network
+- XSS: sayfada betik çalışması || XSS: a script running in the page
+why: http://169.254.169.254 gibi adresler bulut anahtarlarını verebilir. Çözülen IP'yi denetle, iç aralıkları ve yönlendirmeleri engelle. || Addresses such as http://169.254.169.254 may give away cloud keys. Check the resolved IP and block inner ranges and redirects.
+
+i 2 SQL injection'ı ve korunma yolunu anlat. || Explain SQL injection and how to prevent it.
++ Metin birleştirmenin sorunu || The trouble with joining text
++ Parametreli sorgu || Queries with parameters
++ Veritabanı kullanıcısının dar yetkisi || Narrow rights for the database user
+
+i 3 Kullanıcı girdisinin geçtiği tehlikeli Python fonksiyonlarını say. || Name Python functions that are dangerous with user input.
++ eval, exec, pickle.loads || eval, exec, pickle.loads
++ shell=True, yaml.load || shell=True, yaml.load
++ Her birinin güvenli karşılığı || The safe counterpart of each
+
+i 4 Kullanıcının yazdığı formülleri çalıştıran bir özellik nasıl güvenli yapılır? || How do you make a feature that runs users' formulas safe?
++ Küçük bir dil ve kendi ayrıştırıcısı || A small language with its own parser
++ Süre ve bellek sınırı || Limits on time and memory
++ Gerekirse yalıtılmış ortam || An isolated environment if needed
+
+@topic py-rate-limit | Rate limit ve API güvenliği | Rate limits and API safety
+doc: https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/
+doc: https://fastapi.tiangolo.com/tutorial/middleware/
+match: limiter, slowapi, Retry-After, HTTP_429_TOO_MANY_REQUESTS, 429, X-Forwarded-For, TrustedHostMiddleware, request.client.host
+
+q 1 Rate limit ne yapar? || What does a rate limit do?
+- İnternet hızını artırır || It makes the internet faster
+- Aynı anda bağlı kullanıcıları sayar || It counts the users connected at once
+* Belli sürede yapılan istek sayısını sınırlar || It caps requests in a period of time
+why: Dakikada 5 giriş denemesi gibi. Kötüye kullanımı ve aşırı yükü azaltır. || For example 5 sign-in attempts a minute. It cuts abuse and overload.
+
+q 1 Sınır aşılınca hangi durum kodu döner? || Which status code is returned over the limit?
+* 429 || 429
+- 404 || 404
+- 301 || 301
+why: Retry-After başlığı, istemciye ne kadar bekleyeceğini söyler. || The Retry-After header tells the client how long to wait.
+
+q 1 Hangi adres en sıkı sınırı hak eder? || Which address deserves the tightest limit?
+- Herkese açık ana sayfa || The public home page
+* Giriş ve şifre sıfırlama || Sign-in and password reset
+- Logo resmi || The logo image
+why: Şifre denemeleri ve e-posta bombardımanı buradan yapılır. || That's where passwords are guessed and mailboxes flooded.
+
+q 2 4 worker'lı uygulamada sayaç Python sözlüğünde tutuluyor. Sorun nedir? || An application with 4 workers keeps the counter in a Python dict. What is the problem?
+- Sözlük sayıları saklayamaz || A dict can't hold numbers
+- Sayaç her istekte sıfırlanır || The counter resets on each request
+* Gerçek sınır dört katına çıkar || The real limit becomes four times as high
+why: Her süreç kendi sözlüğünü tutar. Sayacı Redis gibi ortak bir yerde sakla. || Each process has a dict of its own. Keep the counter somewhere shared, such as Redis.
+
+q 2 "Dakikada 100" sınırı sabit pencereyle sayılıyor. Hangi boşluk oluşur? || A limit of "100 a minute" is counted in fixed windows. Which gap is there?
+- İlk istek hiçbir zaman sayılmaz || The first request is never counted
+* Pencere sınırında kısa sürede 200 istek geçer || 200 requests pass quickly around the window's edge
+- Sayaç gece yarısı durur || The counter stops at midnight
+why: 59. saniyede 100, 61. saniyede 100 istek. Kayan pencere ya da token bucket bunu yumuşatır. || 100 at second 59 and 100 at second 61. A sliding window or token bucket smooths this out.
+
+q 3 Sınır IP'ye göre ve uygulama proxy arkasında. Hangi hata sık yapılır? || The limit is per IP and the application is behind a proxy. Which mistake is common?
+* Herkesin proxy'nin IP'siyle sayılması || Everyone being counted under the proxy's IP
+- Proxy'nin sınır sayacını silmesi || The proxy deleting the counter
+- IPv6 adreslerinin reddedilmesi || IPv6 addresses being refused
+why: Gerçek adres X-Forwarded-For'dadır, ama yalnızca kendi proxy'nin yazdığına güven; istemci bu başlığı uydurabilir. || The real address is in X-Forwarded-For, but trust only what your own proxy writes, as clients can make the header up.
+
+q 3 Rate limit dışında, tek bir isteğin sunucuyu yormasını ne sınırlar? || Besides rate limits, what stops a single request from exhausting the server?
+- Uzun ve tahmin edilemez adresler || Long addresses that can't be guessed
+- Cevapları HTML olarak vermek || Answering in HTML
+* Gövde boyutu, sayfa ve süre sınırları || Limits on body size, page size and time
+why: Bir istekte 1 GB gövde ya da limit=1000000 göndermek de saldırıdır. || Sending a 1 GB body or limit=1000000 in one request is an attack too.
+
+q 4 Redis'e ulaşılamayınca rate limiter ne yapmalı? || What should the rate limiter do when Redis can't be reached?
+- Her zaman bütün istekleri reddetmeli || Always refuse every request
+* Adrese göre önceden karar verilmeli || That should be decided beforehand, per address
+- Redis dönene kadar istekleri bekletmeli || Hold requests until Redis is back
+why: Listeleme açık kalabilir, giriş ise yerel bir yedek sınıra geçebilir. Kısa zaman aşımı ve alarm da gerekir. || Listing may stay open while sign-in falls back to a local limit. You also need a short timeout and an alert.
+
+i 2 Rate limit neden gerekir? || Why do you need rate limits?
++ Şifre denemesi ve kazıma || Guessing passwords, and scraping
++ Maliyet ve adil kullanım || Cost and fair use
++ 429 ve Retry-After || 429 and Retry-After
+
+i 3 Token bucket algoritmasını anlat. || Explain the token bucket algorithm.
++ Sabit hızda dolan kova || A bucket filled at a steady rate
++ Kısa patlamaya izin verir || It allows short bursts
++ Redis'te atomik (Lua) hesap || An atomic sum in Redis (Lua)
+
+i 4 Herkese açık bir API'yi kötüye kullanıma karşı nasıl korursun? || How do you protect a public API from abuse?
++ Anahtar başına kota, planlar || Quotas and plans per key
++ Sınır gateway'de ve uygulamada || Limits in the gateway and the application
++ İzleme, alarm ve engelleme süreci || Monitoring, alerts and a way to block

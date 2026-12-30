@@ -1,0 +1,202 @@
+@topic py-celery | Background task ve Celery | Background tasks and Celery
+doc: https://fastapi.tiangolo.com/tutorial/background-tasks/
+doc: https://docs.celeryq.dev/en/stable/userguide/tasks.html
+match: BackgroundTasks, add_task(, Celery(, @shared_task, @app.task, .delay(, .apply_async(, celery, beat_schedule
+
+q 1 E-posta gönderimi neden arka plana alınır? || Why is sending email moved to the background?
+- E-posta daha ucuz olsun diye || So email is cheaper
+* Kullanıcı beklemesin diye || So the user doesn't have to wait
+- E-posta gizli kalsın diye || So the email stays secret
+why: Cevap hemen döner, yavaş iş sonra yapılır. || The answer goes out at once and the slow work is done later.
+
+q 1 Celery'de worker nedir? || What is a worker in Celery?
+* Kuyruktan iş alıp yapan süreç || A process that takes jobs from the queue
+- Kuyruğu saklayan veritabanı || The database that stores the queue
+- İşi oluşturan web sayfası || The web page that creates the job
+why: Kuyruğu Redis ya da RabbitMQ (broker) tutar, worker işi oradan alır. || Redis or RabbitMQ (the broker) holds the queue, and the worker takes jobs from there.
+
+q 1 send_mail.delay(5) ne yapar? || What does send_mail.delay(5) do?
+- 5 saniye bekleyip gönderir || It waits 5 seconds and sends
+- E-postayı 5 kez gönderir || It sends the email 5 times
+* İşi 5 argümanıyla kuyruğa koyar || It queues the job with the argument 5
+why: Fonksiyon burada değil, worker sürecinde çalışır. || The function runs in the worker process, not here.
+
+q 2 FastAPI'deki BackgroundTasks ne zaman yetmez? || When isn't BackgroundTasks in FastAPI enough?
+- İş 1 saniyeden kısa sürüyorsa || When the job takes under a second
+* İşin kaybolmaması gerekiyorsa || When the job must not get lost
+- Birden çok endpoint varsa || When there are several endpoints
+why: Aynı süreçte, bellekte çalışır; sunucu kapanırsa iş kaybolur ve yeniden denenmez. || It runs in the same process, in memory. If the server stops, the job is lost and isn't retried.
+
+q 2 Task'a SQLAlchemy nesnesi yerine neden id verilir? || Why pass a task an id, not a SQLAlchemy object?
+- id daha güvenli şifrelenir || An id is encrypted more safely
+- Celery sınıfları hiç tanımaz || Celery knows no classes at all
+* Nesne JSON'a yazılamaz ve eskiyebilir || The object doesn't fit JSON and may go stale
+why: Worker, çalıştığı anda kaydın güncel halini veritabanından okur. || The worker reads the record's current state from the database when it runs.
+
+q 3 Kayıt oluşturulup hemen task.delay(order.id) çağrılıyor, worker bazen "sipariş yok" diyor. Neden? || A record is created and task.delay(order.id) is called at once; the worker sometimes says "no such order". Why?
+* commit'ten önce kuyruğa konmuştur || It was queued before the commit
+- Worker başka bir dil kullanıyordur || The worker uses another language
+- id her worker'da farklıdır || Each worker has a different id
+why: Worker, henüz görünmeyen kaydı arar. Önce commit et, sonra kuyruğa koy; kayıp istemiyorsan outbox kullan. || The worker looks for a record that isn't visible yet. Commit first, then queue, and use an outbox if nothing may be lost.
+
+q 3 İki sunucuda da celery beat çalışıyor. Ne olur? || celery beat runs on two servers. What happens?
+- İkincisi kendiliğinden yedek olur || The second becomes a standby by itself
+- Zamanlı işler hiç çalışmaz || Scheduled jobs don't run at all
+* Zamanlı işler iki kez kuyruğa konur || Scheduled jobs are queued twice
+why: Beat tek olmalıdır. İşi ayrıca idempotent yazmak bu hatanın etkisini azaltır. || There must be a single beat. Writing jobs to be idempotent also softens this mistake.
+
+q 4 Uzun raporlar kısa e-posta işlerini bekletiyor. En iyi düzen hangisi? || Long reports keep short email jobs waiting. What is the best arrangement?
+- Bütün işlerin önceliğini en yükseğe çekmek || Giving every job the highest priority
+* Ayrı kuyruklar ve ayrı worker'lar || Separate queues with separate workers
+- E-postaları web isteğinde göndermek || Sending email in the web request
+why: Uzun işlerin worker'ında worker_prefetch_multiplier=1 yap, yoksa worker fazladan iş tutup bekletir. || Set worker_prefetch_multiplier=1 on the workers for long jobs, or they hold extra jobs that wait.
+
+i 2 Kuyruk kullanmanın faydasını anlat. || Explain what a queue is good for.
++ Kullanıcı beklemez || Users don't wait
++ Ani yükü yumuşatır || It smooths out bursts
++ Hata olursa yeniden deneme || Retries on failure
+
+i 3 Celery, RQ, ARQ gibi araçlar arasında nasıl seçersin? || How do you choose between tools such as Celery, RQ and ARQ?
++ Zamanlama, akış, broker ihtiyacı || Needs: schedules, flows, brokers
++ Async desteği || Async support
++ İşletme kolaylığı || Ease of running
+
+i 4 İki saat süren bir işi, yayın sırasında kaybetmeden nasıl yürütürsün? || How do you run a two-hour job without losing it during releases?
++ Küçük ve devam edilebilir parçalar || Small parts that can resume
++ İlerlemeyi kaydeder || Saves progress
++ Yumuşak kapanış ve visibility timeout || Soft shutdown and the visibility timeout
+
+@topic py-redis-cache | Python'da Redis ile cache | Caching with Redis in Python
+doc: https://redis.io/docs/latest/develop/clients/redis-py/
+doc: library/functools.html
+match: redis.Redis(, redis.asyncio, r.setex(, .expire(, r.get(, cache_key, ex=, .mget(, r.set(, .incr(
+
+q 1 Cache ne işe yarar? || What is a cache for?
+- Verileri kalıcı olarak yedekler || It backs data up for good
+- Kullanıcı şifrelerini saklar || It stores users' passwords
+* Sık istenen sonucu hızlı verir || It gives often-wanted results fast
+why: Her seferinde kütüphaneye gitmek yerine kitabı masanda tutmak gibi. || Like keeping a book on your desk and not going to the library each time.
+
+q 1 r.set("rate", 32, ex=60) satırında ex=60 ne demektir? || What does ex=60 mean in r.set("rate", 32, ex=60)?
+* 60 saniye sonra silinir || It's removed after 60 seconds
+- En çok 60 kez okunur || It can be read 60 times at most
+- 60 kopyası saklanır || 60 copies are kept
+why: Buna TTL denir. TTL koymazsan eski değer sonsuza kadar kalabilir. || This is the TTL. Without one an old value may stay for ever.
+
+q 1 Redis verileri esas olarak nerede tutar? || Where does Redis mainly keep its data?
+- E-tabloda || In a spreadsheet
+* Bellekte || In memory
+- Tarayıcıda || In the browser
+why: Bu yüzden çok hızlıdır ama yeri sınırlıdır. || That's why it's very fast but has limited room.
+
+q 2 functools.lru_cache yerine ne zaman Redis gerekir? || When do you need Redis rather than functools.lru_cache?
+- Fonksiyon sayı döndürüyorsa || When the function returns a number
+- Python 3.15 kullanılıyorsa || When using Python 3.15
+* Birden çok süreç aynı sonucu paylaşacaksa || When several processes share results
+why: lru_cache her worker'da ayrıdır ve süresi yoktur. || lru_cache is separate in each worker and has no expiry.
+
+q 2 r.get("user:5") varsayılan ayarla ne tip döndürür? || What type does r.get("user:5") return by default?
+- dict || dict
+* bytes ya da None || bytes or None
+- str || str
+why: str için istemciyi decode_responses=True ile kur. Nesneleri JSON olarak saklayıp geri çevir. || For str create the client with decode_responses=True. Store objects as JSON and turn them back.
+
+q 3 Ürün güncellendi ama eski fiyat görünüyor. Cache-aside'da yazma sırası nasıl olmalı? || A product was updated but the old price shows. What is the order for writes in cache-aside?
+* Veritabanına yaz, commit et, anahtarı sil || Write to the database, commit, delete the key
+- Anahtarı sil, bekle, veritabanına yaz || Delete the key, wait, write to the database
+- Yalnızca cache'e yaz || Write to the cache only
+why: Önce silinirse başka bir istek commit'ten önce eski değeri yeniden koyabilir. Kısa TTL son güvencedir. || If you delete first, another request may put the old value back before the commit. A short TTL is the last safeguard.
+
+q 3 Kullanıcıya özel cevap "orders" anahtarıyla cache'lendi. Ne olur? || A user's own response is cached under the key "orders". What happens?
+- Cache her istekte yenilenir || The cache is renewed on each request
+- Redis anahtarı kabul etmez || Redis doesn't accept the key
+* Başkasının siparişleri gösterilir || Other people's orders are shown
+why: Sonucu etkileyen her şey anahtarda olmalı: orders:user:5:page:1. || Everything that affects the result must be in the key: orders:user:5:page:1.
+
+q 4 Redis kapanınca API de tamamen çöküyor. Nasıl olmalıydı? || When Redis goes down, the API goes down too. How should it have been?
+- Redis'e erişen kod hiç hata yakalamamalı || Code that uses Redis should never catch errors
+* Kısa zaman aşımıyla veritabanına dönmeli || It should fall back to the database after a short timeout
+- Cache açılana kadar bütün istekler beklemeli || All requests should wait until the cache is back
+why: Veritabanının bu yükü taşıyıp taşıyamayacağını da önceden dene, yoksa ikinci bir kesinti başlar. || Test beforehand whether the database can carry that load, or a second outage begins.
+
+i 2 Cache'i ne zaman kullanırsın, ne zaman kullanmazsın? || When do you use a cache, and when not?
++ Sık okunan, az değişen || Read often, changed seldom
++ Yavaş sorgu önce düzeltilir || Fix the slow query first
++ Eski veri kabul edilebilir mi || Whether stale data is acceptable
+
+i 3 Cache stampede nedir, Python'da nasıl önlersin? || What is a cache stampede, and how do you prevent it in Python?
++ Popüler anahtar dolunca herkes hesaplar || When a popular key expires, everyone computes
++ Kilit ya da tek uçuş || A lock, or single flight
++ TTL'e rastgelelik, erken yenileme || Random TTLs, early renewal
+
+i 4 Cache'in işe yaradığını nasıl kanıtlarsın? || How do you prove that a cache is worth it?
++ İsabet oranı ve gecikme || Hit rate and latency
++ Veritabanı yükündeki azalma || The drop in database load
++ Karmaşıklık ve tutarsızlık maliyeti || The cost in complexity and inconsistency
+
+@topic py-task-reliability | Görevlerde retry ve idempotency | Retries and idempotency in tasks
+doc: https://docs.celeryq.dev/en/stable/userguide/tasks.html
+match: autoretry_for, retry_backoff, max_retries, acks_late, self.retry(, bind=True, idempotency_key, retry_jitter, time_limit, dead_letter
+
+q 1 Yeniden deneme (retry) hangi hata için uygundur? || Which error suits a retry?
+- Yanlış yazılmış e-posta adresi || A mistyped email address
+* Geçici ağ kesintisi || A brief network failure
+- Eksik zorunlu alan || A missing required field
+why: Kalıcı hata tekrar denenince de aynı sonucu verir. || A lasting error gives the same result however often you try.
+
+q 1 Idempotent görev ne demektir? || What is an idempotent task?
+- Çok hızlı çalışan görev || A task that runs very fast
+- Kuyruğa yalnızca bir kez konan görev || A task that's queued only once
+* İki kez çalışsa da sonucu değişmeyen görev || Running it twice changes nothing more
+why: Asansör düğmesi gibi: beş kez basınca beş asansör gelmez. || Like a lift button: five presses don't bring five lifts.
+
+q 1 Sürekli başarısız olan bir görev sonunda nereye ayrılmalı? || Where should a task that keeps failing end up?
+* İncelenecek ayrı bir listeye || In a separate list to be looked at
+- Yeniden kuyruğun başına || At the front of the queue again
+- Hiçbir yere, sessizce silinmeli || Nowhere, it should quietly vanish
+why: Buna dead letter denir. Kuyruğu tıkamaz ama kaybolmaz da. || That's a dead letter. It doesn't block the queue, and it isn't lost.
+
+q 2 retry_backoff=True ne sağlar? || What does retry_backoff=True give you?
+- Görevi önceki sürümüne döndürür || It returns the task to its last version
+- Bütün denemeleri aynı anda yapar || It makes all tries at once
+* Denemeler arasını giderek açar || Longer and longer gaps between tries
+why: Çöken servise nefes aldırır. retry_jitter de herkesin aynı anda denemesini önler. || It gives a failing service room to breathe. retry_jitter keeps everyone from trying at the same moment.
+
+q 2 Celery varsayılan olarak mesajı ne zaman onaylar (ack)? || When does Celery acknowledge a message by default?
+* Görev başlamadan hemen önce || Just before the task starts
+- Görev başarıyla bitince || When the task ends well
+- Sonuç okunduğunda || When the result is read
+why: Worker görev sırasında çökerse iş kaybolur. acks_late=True onayı sona alır, bu yüzden görev idempotent olmalıdır. || If the worker crashes meanwhile, the job is lost. acks_late=True moves the ack to the end, so the task must be idempotent.
+
+q 3 Ödeme görevi zaman aşımı aldı ve yeniden denenecek. Çift çekimi ne önler? || A payment task timed out and will be retried. What prevents a double charge?
+- Denemeden önce 10 saniye beklemek || Waiting 10 seconds before the retry
+* Her denemede aynı idempotency key || The same idempotency key on each try
+- max_retries değerini artırmak || Raising max_retries
+why: İlk istek aslında başarılı olmuş olabilir. Sağlayıcı aynı anahtarı görünce yeni ödeme almaz, eski sonucu döndürür. || The first request may in fact have worked. Seeing the same key, the provider takes no new payment and returns the old result.
+
+q 3 autoretry_for=(Exception,) neden kötü bir seçimdir? || Why is autoretry_for=(Exception,) a poor choice?
+- Celery yalnızca tek hata türü kabul eder || Celery only accepts one kind of error
+- Görev hiçbir zaman yeniden denenmez || The task is never retried
+* Kod hatalarını da boşuna tekrar dener || It retries your own bugs for nothing too
+why: KeyError on kez denense de düzelmez, yalnızca geç fark edilir. Geçici türleri yaz: TimeoutError, ConnectionError. || A KeyError isn't fixed by ten tries, only noticed later. Name the passing ones: TimeoutError, ConnectionError.
+
+q 4 Redis broker'da 2 saat süren acks_late görevi iki worker'da birden çalıştı. Neden? || With a Redis broker, a 2-hour acks_late task ran on two workers at once. Why?
+- Redis aynı mesajı her zaman iki kez saklar || Redis always stores each message twice
+* visibility_timeout doldu, mesaj yeniden dağıtıldı || visibility_timeout ran out and it was handed out again
+- İki worker'ın adı aynıydı || The two workers had the same name
+why: Varsayılan süre 1 saattir. Süreyi en uzun görevden büyük yap ya da görevi parçalara böl. || The default is 1 hour. Make it longer than your longest task, or split the task.
+
+i 2 Bir görevi idempotent yapmanın yollarını say. || Name ways to make a task idempotent.
++ İşlenen id'yi kaydetmek || Recording the ids handled
++ UNIQUE kısıtı ve upsert || UNIQUE constraints and upserts
++ Durumu önce kontrol etmek || Checking the state first
+
+i 3 Retry politikası nasıl olmalı? || What should a retry policy be like?
++ Yalnızca geçici hatalar || Only passing errors
++ Artan bekleme, jitter, üst sınır || Growing waits, jitter, a cap
++ Sonunda dead letter ve alarm || A dead letter and an alert at the end
+
+i 4 "Tam bir kez" (exactly once) işlemeyi isteyen birine ne dersin? || What do you say to someone who wants "exactly once" processing?
++ Teslimat en az birdir || Delivery is at least once
++ Idempotent işlemeyle etki bir kez olur || Idempotent handling makes the effect happen once
++ Dış yan etkilerde anahtar ve mutabakat || Keys and reconciliation for outside effects

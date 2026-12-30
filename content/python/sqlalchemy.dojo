@@ -1,0 +1,541 @@
+@topic sa-models | SQLAlchemy modelleri | SQLAlchemy models
+doc: https://docs.sqlalchemy.org/en/21/orm/quickstart.html
+match: DeclarativeBase, Mapped[, mapped_column(, __tablename__, primary_key=True, create_engine(, String(, Base.metadata
+
+q 1 ORM ne yapar? || What does an ORM do?
+- Veritabanı tablolarını buluta taşır || It moves the database's tables to the cloud
+- Sorguları şifreler || It encrypts queries
+* Tablo satırlarını Python nesnelerine bağlar || It ties table rows to Python objects
+why: customers tablosundaki satır, kodda bir Customer nesnesi olur. || A row in the customers table becomes a Customer object in code.
+
+q 1 __tablename__ = "orders" neyi belirler? || What does __tablename__ = "orders" set?
+* Sınıfın hangi tabloya bağlandığını || Which table the class is tied to
+- Sınıfın duracağı Python dosyasını || The Python file the class goes in
+- Veritabanının adını || The name of the database
+why: Her model sınıfı bir tabloyu temsil eder. || Each model class stands for one table.
+
+q 1 name: Mapped[str] kolonu NULL alabilir mi? || Can the column name: Mapped[str] be NULL?
+- Evet, her kolon alabilir || Yes, any column can
+* Hayır, NOT NULL oluşur || No, it's made NOT NULL
+- Yalnızca boş metinse || Only if it's empty text
+why: NULL olabilsin istersen Mapped[str | None] yaz. || For a column that may be NULL write Mapped[str | None].
+
+q 2 e-posta kolonuna uzunluk ve tekillik nasıl eklenir? || How do you add a length and uniqueness to an email column?
+- Mapped[str(100, unique)] || Mapped[str(100, unique)]
+- email: Mapped[str] = unique(100) || email: Mapped[str] = unique(100)
+* mapped_column(String(100), unique=True) || mapped_column(String(100), unique=True)
+why: Mapped tipi, mapped_column ise kolonun ayrıntılarını söyler. || Mapped gives the type and mapped_column the column's details.
+
+q 2 Para tutarı için kolon tipi ne olmalı? || What should the column type be for an amount of money?
+- Mapped[float], iki haneye yuvarlı || Mapped[float], rounded to two places
+* Mapped[Decimal] ve Numeric(12, 2) || Mapped[Decimal] with Numeric(12, 2)
+- Mapped[str] || Mapped[str]
+why: float 0.1 + 0.2 gibi işlemlerde küçük hatalar verir, para için kesin ondalık gerekir. || float makes small errors in sums such as 0.1 + 0.2, and money needs exact decimals.
+
+q 3 default=... ile server_default=... farkı nedir? || How do default=... and server_default=... differ?
+* İlkini Python, ikincisini veritabanı uygular || Python applies the first, the database the second
+- İlki yalnızca metin, ikincisi yalnızca sayı içindir || The first is for text, the second for numbers
+- İlki insert'te, ikincisi select'te çalışır || The first works on insert, the second on select
+why: Başka bir uygulama ya da elle yazılan INSERT yalnızca server_default'tan yararlanır. || Another application, or an INSERT written by hand, only benefits from server_default.
+
+q 3 created_at: Mapped[datetime] = mapped_column(default=datetime.now()) hatası nedir? || What is wrong with created_at: Mapped[datetime] = mapped_column(default=datetime.now())?
+- datetime kolonlara varsayılan verilemez || datetime columns can't have a default
+- Her sorguda tarih yeniden değişir || The date changes with every query
+* Bütün kayıtlar aynı saati alır || All records get the same time
+why: Parantez, fonksiyonu sınıf yüklenirken bir kez çağırır. Fonksiyonun kendisini ver: lambda: datetime.now(timezone.utc) ya da server_default=func.now(). || The brackets call the function once, when the class loads. Pass a function: lambda: datetime.now(timezone.utc), or server_default=func.now().
+
+q 4 Canlı ortamda Base.metadata.create_all() neden yeterli değildir? || Why isn't Base.metadata.create_all() enough in production?
+- Yalnızca SQLite'ta çalışır || It only works on SQLite
+* Var olan tabloyu değiştirmez || It doesn't change a table that exists
+- Her açılışta verileri siler || It deletes the data at each start
+why: Yalnızca eksik tabloları oluşturur. Kolon eklemek ve geçmişi izlemek için Alembic gerekir. || It only creates missing tables. To add columns and keep a history you need Alembic.
+
+i 2 ORM kullanmanın artı ve eksileri neler? || What are the pros and cons of an ORM?
++ Daha az tekrar, tip ve parametre güvenliği || Less repetition, safe types and parameters
++ Arkadaki SQL gizlenir, N+1 riski || The SQL is hidden, with a risk of N+1
++ Rapor sorgularında SQL || SQL for reports
+
+i 3 Mapped tipli yeni biçim eskisine göre ne kazandırır? || What does the new style with Mapped types gain over the old one?
++ Tip denetleyici alanları tanır || Type checkers know the fields
++ NULL bilgisi tipten gelir || Whether it's NULL comes from the type
++ Daha az tekrar || Less repetition
+
+i 4 Veritabanı modelini iş modelinden ne zaman ayırırsın? || When do you separate the database model from the business model?
++ Kurallar tablo yapısından çok farklıysa || When the rules differ a lot from the tables
++ Dönüştürme maliyetini hesaba katar || Counts the cost of mapping
++ Basit CRUD'da tek model yeterli || One model is enough for simple CRUD
+
+@topic sa-queries | Sorgular ve session | Queries and the session
+doc: https://docs.sqlalchemy.org/en/21/orm/queryguide/select.html
+doc: https://docs.sqlalchemy.org/en/21/orm/session_basics.html
+match: select(, .scalars(, .scalar_one, .scalar(, session.add(, .order_by(, sessionmaker(
+
+q 1 session.add(order) sonrası kayıt ne zaman kalıcı olur? || After session.add(order), when is the record permanent?
+- Hemen, add çağrılınca || At once, when add is called
+* session.commit() çağrılınca || When session.commit() is called
+- Program kapanınca || When the program closes
+why: Session, değişiklikleri toplayan bir alışveriş sepeti gibidir; commit kasadır. || A session is like a shopping cart that gathers changes, and commit is the till.
+
+q 1 Anahtarı bilinen tek kaydı almanın kısa yolu hangisi? || What is the short way to get one record by its key?
+* session.get(Order, 5) || session.get(Order, 5)
+- session.find("orders", 5) || session.find("orders", 5)
+- Order.load(5) || Order.load(5)
+why: Kayıt yoksa None döner. Session'da zaten varsa sorgu bile çalışmaz. || It returns None if there's no record. If the session already has it, no query runs at all.
+
+q 1 select(Order).where(Order.total > 100) hangi SQL'e benzer? || Which SQL is select(Order).where(Order.total > 100) like?
+- DELETE FROM orders ... || DELETE FROM orders ...
+- UPDATE orders ... || UPDATE orders ...
+* SELECT ... WHERE total > 100 || SELECT ... WHERE total > 100
+why: Bu ifade yalnızca sorguyu tarif eder. Çalışması için session.scalars(...) gibi bir çağrı gerekir. || This only describes the query. To run it you need a call such as session.scalars(...).
+
+q 2 session.execute(select(Order)).all() ile session.scalars(select(Order)).all() farkı nedir? || How do session.execute(select(Order)).all() and session.scalars(select(Order)).all() differ?
+- execute yalnızca INSERT için kullanılır || execute is only for INSERT
+* execute satır (Row), scalars Order nesnesi verir || execute gives rows (Row), scalars Order objects
+- scalars yalnızca ilk kaydı getirir || scalars only brings the first record
+why: Tek varlık seçiyorsan scalars, birkaç kolon seçiyorsan execute kullan. || Use scalars when you select one entity and execute when you select several columns.
+
+q 2 Bu koşul neden hatalıdır? || Why is this condition wrong?
+| select(Order).where(Order.total > 100 and Order.paid)
+- where yalnızca eşitlik kabul eder || where only accepts equality
+- paid ve total aynı sorguda kullanılamaz || paid and total can't be in one query
+* Python'un and'i SQL koşullarını birleştiremez || Python's and can't combine SQL conditions
+why: TypeError verir. where(a, b) yaz ya da (a) & (b) biçiminde parantezle kullan. || It raises a TypeError. Write where(a, b), or (a) & (b) with brackets.
+
+q 3 flush ile commit farkı nedir? || How do flush and commit differ?
+* flush SQL'i gönderir, commit transaction'ı bitirir || flush sends the SQL, commit ends the transaction
+- flush belleği boşaltır, commit diske yedek alır || flush empties memory, commit makes a backup
+- flush geri alır, commit onaylar || flush undoes, commit confirms
+why: flush sonrası order.id dolar ama rollback ile hâlâ geri alınabilir. || After a flush order.id is filled in, but a rollback can still undo it.
+
+q 3 scalar_one() ile first() ne zaman farklı davranır? || When do scalar_one() and first() behave differently?
+- Sorgu yavaş çalıştığında || When the query is slow
+* Hiç ya da birden çok kayıt olduğunda || When there are no records, or several
+- Süzülen kolonda index olmadığında || When the filtered column has no index
+why: scalar_one ikisinde de hata verir, first ise ilkini ya da None döndürür. "Tam bir tane olmalı" diyorsan scalar_one yaz. || scalar_one raises in both cases, while first returns the first one or None. If there must be exactly one, write scalar_one.
+
+q 4 commit sonrası order.total okununca yeni bir SELECT çalıştı. Neden? || After a commit, reading order.total ran a new SELECT. Why?
+- Session her okumada veritabanına gider || A session goes to the database on every read
+- total kolonunun index'i yoktur || The total column has no index
+* commit nesneleri "expired" yapar || commit marks objects as expired
+why: Başka transaction değeri değiştirmiş olabilir. expire_on_commit=False bunu kapatır, async kullanımda genelde böyle ayarlanır. || Another transaction may have changed it. expire_on_commit=False turns this off, and async code usually sets it.
+
+i 2 Session nedir? || What is a session?
++ Birlikte kaydedilen değişiklikler || Changes saved together
++ Yüklenen nesneleri tanır (identity map) || Knows the objects it has loaded (identity map)
++ İstek başına kısa ömür || A short life, one per request
+
+i 3 Unit of work ve identity map'i anlat. || Explain the unit of work and the identity map.
++ Değişiklikleri izleyip sırayla yazar || Tracks changes and writes them in order
++ Aynı anahtar için tek nesne || One object per key
++ Uzun yaşayan session'ın riskleri || The risks of a long-lived session
+
+i 4 Yavaş bir listeleme sorgusunu SQLAlchemy'de nasıl iyileştirirsin? || How do you improve a slow list query in SQLAlchemy?
++ Üretilen SQL'i ve EXPLAIN'i görür || Looks at the SQL produced and EXPLAIN
++ Yalnızca gereken kolonlar || Only the columns needed
++ Index ve keyset sayfalama || Indexes and keyset pagination
+
+@topic sa-alembic | Alembic ile migration | Migrations with Alembic
+doc: https://alembic.sqlalchemy.org/en/latest/tutorial.html
+doc: https://alembic.sqlalchemy.org/en/latest/autogenerate.html
+match: op.add_column(, op.create_table(, op.drop_column(, op.create_index(, op.alter_column(, op.execute(, def upgrade(), def downgrade(), down_revision, alembic
+
+q 1 Migration nedir? || What is a migration?
+- Verileri başka ülkeye taşımak || Moving data to another country
+* Tablo yapısındaki değişikliğin kodu || Code for a change to the tables
+- Kullanıcıları yeni siteye yönlendirmek || Sending users to a new site
+why: Herkes aynı değişikliği aynı sırayla uygular, git gibi bir geçmiş oluşur. || Everyone applies the same changes in the same order, which gives a history like git's.
+
+q 1 Bekleyen migration'ları uygulayan komut hangisi? || Which command applies the migrations that are waiting?
+- alembic start || alembic start
+- alembic push || alembic push
+* alembic upgrade head || alembic upgrade head
+why: head en son sürümdür. Veritabanı hangi sürümde olduğunu alembic_version tablosunda tutar. || head is the latest one. The database keeps its version in the table alembic_version.
+
+q 1 upgrade() ve downgrade() ne yapar? || What do upgrade() and downgrade() do?
+* Biri değişikliği uygular, öteki geri alır || One applies the change, the other undoes it
+- Biri Python'u, öteki pip'i günceller || One updates Python, the other pip
+- Biri tabloyu, öteki sunucuyu büyütür || One grows the table, the other the server
+why: Geri alma da denenmelidir, ama silinen veri geri gelmez. || Undoing should be tested too, though deleted data won't come back.
+
+q 2 alembic revision --autogenerate ne üretir? || What does alembic revision --autogenerate make?
+- Verilerin tam yedeğini || A full backup of the data
+* Model ile veritabanı farkından bir taslak || A draft from how models and database differ
+- Kontrolü gerekmeyen kesin bir migration || A final migration that needs no review
+why: Taslağı mutlaka oku: bazı farkları göremez. || Always read the draft, as there are differences it can't see.
+
+q 2 Modelde name alanının adını full_name yaptın. autogenerate ne yazar? || You rename name to full_name in the model. What does autogenerate write?
+- Kolonun adını değiştirir || It renames the column
+- Hiçbir fark bulmaz || It finds no difference
+* Eskiyi siler, yenisini ekler || It drops the old and adds the new
+why: Ad değişikliğini anlayamaz ve veri kaybolur. op.alter_column(..., new_column_name="full_name") ile elle düzelt. || It can't tell that it's a rename, and data is lost. Fix it by hand with op.alter_column(..., new_column_name="full_name").
+
+q 3 İki geliştirici aynı sürümden migration açtı. Alembic ne der? || Two developers made a migration from the same revision. What does Alembic say?
+* İki "head" var, birleştirmek gerekir || There are two heads, which must be merged
+- İkincisini kendiliğinden siler || It deletes the second one by itself
+- Tarihi eski olanı yok sayar || It ignores the older one
+why: alembic merge heads bir birleştirme sürümü üretir. CI'da tek head denetimi bunu erken yakalar. || alembic merge heads makes a merge revision. A single-head check in CI catches it early.
+
+q 3 Dolu tabloya NOT NULL kolon ekleyen migration hata veriyor. Doğru sıra hangisi? || A migration that adds a NOT NULL column to a table with rows fails. What is the right order?
+- Tabloyu silip yeniden oluşturmak || Drop the table and create it again
+- Önce kısıt, sonra kolon, sonra veri || The constraint, the column, then the data
+* NULL'lu ekle, doldur, sonra NOT NULL yap || Add it as NULL, fill it, then make it NOT NULL
+why: Tek adımda istersen server_default ver, var olan satırlar o değeri alır. || To do it in one step give a server_default, which existing rows will take.
+
+q 4 Migration'ı uygulama açılırken her pod'da çalıştırmanın sorunu nedir? || What is the problem with running migrations in each pod at start-up?
+- Alembic container içinde çalışmaz || Alembic doesn't work in containers
+* Pod'lar aynı anda çalıştırıp çakışabilir || Pods may run them at once and clash
+- Pod'lar birbirinden farklı tablolar görür || The pods see different tables
+why: Yayından önce tek seferlik bir iş (job) olarak çalıştır. Eski ve yeni sürüm bir süre birlikte çalışacağı için değişiklik ikisine de uymalı. || Run them once as a job before the release. Old and new versions run together for a while, so the change must suit both.
+
+i 2 Migration dosyaları neden git'te tutulur? || Why are migration files kept in git?
++ Aynı sıra her ortamda || The same order in every environment
++ Kodla birlikte incelenir || Reviewed with the code
++ Yayınlananı değiştirmek yerine yenisi eklenir || Add a new one, don't edit a released one
+
+i 3 autogenerate'in göremediği değişikliklere örnek ver. || Give examples of changes autogenerate can't see.
++ Ad değişiklikleri || Renames
++ CHECK kısıtları, trigger, view || CHECK constraints, triggers, views
++ Veri taşıma || Moving data
+
+i 4 Kullanılan bir kolonu kesintisiz nasıl kaldırırsın? || How do you remove a column in use with no downtime?
++ Genişlet ve daralt: önce kod kullanmayı bırakır || Expand and contract: the code stops using it first
++ Sonraki yayında silinir || Dropped in a later release
++ Kilit süresi ve geri dönüş planı || Lock time and a way back
+
+@topic sa-relationships | SQLAlchemy ilişkileri | SQLAlchemy relationships
+doc: https://docs.sqlalchemy.org/en/21/orm/basic_relationships.html
+match: relationship(, back_populates=, ForeignKey(, cascade=, secondary=, delete-orphan, uselist=, backref=
+
+q 1 relationship() ne sağlar? || What does relationship() give you?
+- İki veritabanını birbirine bağlar || It connects two databases
+- Tabloya yeni bir kolon ekler || It adds a column to the table
+* İlgili nesnelere alan gibi ulaşmayı || Access to related objects as a field
+why: customer.orders müşterinin siparişlerini verir. Kolonu ise ForeignKey oluşturur. || customer.orders gives the customer's orders. The column itself comes from ForeignKey.
+
+q 1 Bir müşterinin çok siparişi var. Foreign key hangi tabloda durur? || A customer has many orders. Which table holds the foreign key?
+* orders || orders
+- customers || customers
+- İkisinde de || Both
+why: Her sipariş kime ait olduğunu yazar: orders.customer_id. || Each order says whose it is: orders.customer_id.
+
+q 1 orders: Mapped[list["Order"]] ne anlatır? || What does orders: Mapped[list["Order"]] say?
+- En çok bir sipariş vardır || There's one order at most
+* Birden çok sipariş olabilir || There can be several orders
+- Siparişler metin olarak saklanır || Orders are stored as text
+why: Karşı tarafta customer: Mapped["Customer"] tek nesnedir. || On the other side customer: Mapped["Customer"] is a single object.
+
+q 2 back_populates ne işe yarar? || What is back_populates for?
+- Silinen kayıtları geri getirir || It brings back deleted records
+- Tabloyu örnek veriyle doldurur || It fills the table with sample data
+* İlişkinin iki ucunu eşzamanlı tutar || It keeps both ends of a relationship in step
+why: customer.orders.append(order) yazınca order.customer da dolar. || After customer.orders.append(order), order.customer is filled in too.
+
+q 2 Öğrenci ve ders arasında çoktan çoğa ilişki nasıl kurulur? || How do you set up a many-to-many between students and courses?
+- Öğrenci tablosuna ders listesi metni yazılır || With a text list of courses in students
+* Ara tablo ve secondary= ile || With a link table and secondary=
+- İki tabloya da ForeignKey konur || With a ForeignKey in both tables
+why: Kayıt tarihi gibi ek bilgi gerekiyorsa ara tablo kendi modeli olmalıdır. || If you need extra details such as the enrolment date, the link table should be a model of its own.
+
+q 3 customer.orders.clear() sonrası commit "NOT NULL constraint failed" veriyor. Neden? || After customer.orders.clear(), the commit says "NOT NULL constraint failed". Why?
+* Siparişler silinmez, customer_id NULL yapılır || Orders aren't deleted; customer_id is set to NULL
+- clear yalnızca boş listelerde kullanılabilir || clear can only be used on empty lists
+- Müşteri de siparişlerle birlikte silinir || The customer is deleted with the orders
+why: Listeden çıkan satır silinsin istiyorsan cascade="all, delete-orphan" yaz. || If rows taken out of the list should be deleted, write cascade="all, delete-orphan".
+
+q 3 Müşteri silinirken 100.000 sipariş tek tek yükleniyor. Ne yaparsın? || Deleting a customer loads 100,000 orders one by one. What do you do?
+- Siparişleri önce elle listeye alırım || Put the orders in a list by hand first
+- relationship'i modelden kaldırırım || Take the relationship out of the model
+* ON DELETE CASCADE ve passive_deletes=True || ON DELETE CASCADE with passive_deletes=True
+why: Silmeyi veritabanı yapar, ORM nesneleri yüklemez. || The database does the deleting, and the ORM doesn't load the objects.
+
+q 4 Müşterinin milyonlarca siparişi var. customer.orders ilişkisi nasıl tanımlanmalı? || A customer has millions of orders. How should customer.orders be defined?
+- lazy="joined" ile || With lazy="joined"
+* lazy="write_only" ya da hiç || With lazy="write_only", or not at all
+- lazy="immediate" ile || With lazy="immediate"
+why: write_only bütün listeyi asla yüklemez, sayfalı sorgu yazman gerekir. Çoğu zaman yalnızca order.customer yeterlidir. || write_only never loads the whole list, so you write a paged query. Often order.customer alone is enough.
+
+i 2 Bire çok ve çoktan çoğa ilişkiyi örnekle anlat. || Explain one-to-many and many-to-many with examples.
++ Foreign key'in yeri || Where the foreign key goes
++ Ara tablo || A link table
++ relationship ve back_populates || relationship and back_populates
+
+i 3 Cascade seçeneklerini ve veritabanı cascade'ini karşılaştır. || Compare ORM cascades with the database's own.
++ ORM nesneleri yükler, olayları çalıştırır || The ORM loads objects and runs events
++ Veritabanı hızlıdır, her istemcide geçerlidir || The database is fast and applies to every client
++ Yanlış cascade veri siler || A wrong cascade deletes data
+
+i 4 Modeller arasında çift yönlü ilişkiyi her yerde kurar mısın? || Do you set up two-way relationships everywhere?
++ Gerekmedikçe tek yön || One way unless needed
++ Büyük koleksiyon ve modül bağımlılığı || Large collections and module dependencies
++ Aggregate sınırında id ile bağ || Links by id across aggregates
+
+@topic sa-n-plus-one | N+1 ve eager loading | N+1 and eager loading
+doc: https://docs.sqlalchemy.org/en/21/orm/queryguide/relationships.html
+match: selectinload(, joinedload(, raiseload(, contains_eager(, .options(, .unique(), lazy=, load_only(
+
+q 1 100 sipariş listelenirken 101 sorgu çalışıyor. Bu sorunun adı nedir? || Listing 100 orders runs 101 queries. What is this problem called?
+- Deadlock || Deadlock
+* N+1 || N+1
+- Overflow || Overflow
+why: Bir sorgu listeyi, her satır için bir sorgu da ilişkisini getirir. || One query brings the list, and one more per row brings its relation.
+
+q 1 "Lazy loading" ne demektir? || What does "lazy loading" mean?
+* İlişki ancak ona dokununca yüklenir || A relation is loaded only when touched
+- Sorgular gece saatlerinde çalışır || Queries run at night
+- Veriler hiç yüklenmez || The data is never loaded
+why: Tek nesnede rahattır, döngüde her turda yeni bir sorgu demektir. || It's handy for one object, but in a loop it means a new query on each turn.
+
+q 1 "Eager loading" ne yapar? || What does "eager loading" do?
+- Veritabanını hızlandıran donanım ekler || It adds hardware to speed up the database
+- Bütün tabloları belleğe alır || It takes all tables into memory
+* İlişkileri baştan birlikte getirir || It brings relations along from the start
+why: select(Order).options(selectinload(Order.items)) gibi yazılır. || You write select(Order).options(selectinload(Order.items)).
+
+q 2 selectinload 100 müşterinin siparişlerini nasıl getirir? || How does selectinload bring the orders of 100 customers?
+- Her müşteri için ayrı sorguyla || With a query for each customer
+* İkinci bir WHERE ... IN (...) sorgusuyla || With a second query, WHERE ... IN (...)
+- Tek sorguda JOIN ile || With a JOIN in a single query
+why: Toplam 2 sorgu çalışır. Koleksiyonlar için genelde ilk tercihtir. || 2 queries run in all. It's usually the first choice for collections.
+
+q 2 joinedload hangi ilişki için en uygundur? || Which relation does joinedload suit best?
+* Tekil olan: order.customer || A single one: order.customer
+- Çok satırlı olan: customer.orders || One with many rows: customer.orders
+- İç içe üç koleksiyon || Three nested collections
+why: Koleksiyonda JOIN satırları çoğaltır ve sonuç için .unique() ister. || With a collection the JOIN multiplies the rows, and the result needs .unique().
+
+q 3 Kodda unutulan lazy loading'i testte yakalamak için ne kullanılır? || What do you use to catch forgotten lazy loading in tests?
+- expire_all() || expire_all()
+- echo=False || echo=False
+* raiseload("*") || raiseload("*")
+why: Yüklenmemiş ilişkiye dokununca sorgu yerine hata çıkar. Sorgu sayısını sayan bir test de işe yarar. || Touching a relation that isn't loaded raises an error, not a query. A test that counts queries helps too.
+
+q 3 Müşteriyi adına göre süzüp siparişle birlikte yüklüyorsun; join zaten yazılı. Tekrar JOIN olmaması için? || You filter orders by the customer's name and load the customer too; the join is already written. How do you avoid a second JOIN?
+- joinedload(Order.customer) || joinedload(Order.customer)
+* contains_eager(Order.customer) || contains_eager(Order.customer)
+- selectinload(Order.customer) || selectinload(Order.customer)
+why: contains_eager, sorgudaki var olan JOIN'in kolonlarını ilişkiye doldurur. || contains_eager fills the relation from the columns of the JOIN already in the query.
+
+q 4 Listede yalnızca her müşterinin sipariş sayısı gösteriliyor. En iyi çözüm hangisi? || A list only shows each customer's number of orders. What is the best answer?
+- selectinload ile yükleyip len() almak || Loading with selectinload and taking len()
+- Her satırda ayrı COUNT sorgusu || A COUNT query for each row
+* GROUP BY ile sayıyı sorguda almak || Getting the count in the query with GROUP BY
+why: Binlerce nesne yalnızca saymak için yüklenmez. Hazır alan olarak column_property de tanımlanabilir. || You don't load thousands of objects just to count them. A column_property can also make it a ready field.
+
+i 2 N+1 sorununu örnekle anlat ve nasıl fark ettiğini söyle. || Explain N+1 with an example, and how you notice it.
++ Döngüde ilişkiye erişim || Touching a relation in a loop
++ echo=True ya da log'da tekrar eden sorgu || echo=True, or repeated queries in the log
++ Eager loading ile çözüm || The fix with eager loading
+
+i 3 selectinload, joinedload ve subqueryload arasında nasıl seçersin? || How do you choose between selectinload, joinedload and subqueryload?
++ Tekil ya da koleksiyon || Single or collection
++ Satır çoğalması ve sayfalama || Multiplied rows and paging
++ Sorgu sayısı ve gecikme || Number of queries and latency
+
+i 4 Büyük bir kod tabanında N+1'i kalıcı olarak nasıl önlersin? || How do you prevent N+1 for good in a large codebase?
++ Varsayılan lazy="raise" || lazy="raise" by default
++ Testte sorgu sayısı sınırı || A limit on queries in tests
++ Canlıda istek başına sorgu ölçümü || Measuring queries per request in production
+
+@topic sa-transactions | Transaction ve session ömrü | Transactions and session lifetime
+doc: https://docs.sqlalchemy.org/en/21/orm/session_transaction.html
+doc: https://docs.sqlalchemy.org/en/21/orm/session_basics.html
+match: .commit(), .rollback(), .begin(), session.begin(, begin_nested(, .flush(), IntegrityError, scoped_session
+
+q 1 Transaction ne sağlar? || What does a transaction give you?
+* Ya hepsi olur ya hiçbiri || All of it happens, or none
+- Sorgular daha kısa yazılır || Queries are shorter to write
+- Veriler her saniye yedeklenir || Data is backed up every second
+why: Para bir hesaptan çıkıp ötekine girmezse çıkış da geri alınır. || If money leaves one account but doesn't reach the other, leaving is undone too.
+
+q 1 Hata olunca yapılan değişiklikleri hangisi geri alır? || Which one undoes the changes after an error?
+- session.commit() || session.commit()
+- session.refresh() || session.refresh()
+* session.rollback() || session.rollback()
+why: with SessionLocal.begin() as session: yazınca başarıda commit, hatada rollback kendiliğinden olur. || With "with SessionLocal.begin() as session:", commit on success and rollback on error happen by themselves.
+
+q 1 Web uygulamasında session ne kadar yaşamalı? || How long should a session live in a web application?
+- Uygulama açık olduğu sürece || As long as the application is open
+* Bir istek boyunca || For one request
+- Kullanıcı çıkış yapana kadar || Until the user signs out
+why: Paylaşılan session, istekleri birbirine karıştırır. || A shared session mixes requests up.
+
+q 2 IntegrityError yakalandı ama sonraki sorgu PendingRollbackError veriyor. Eksik olan ne? || You caught an IntegrityError, but the next query raises PendingRollbackError. What is missing?
+- session.flush() || session.flush()
+* session.rollback() || session.rollback()
+- session.expunge() || session.expunge()
+why: flush başarısız olunca transaction bozulur ve geri alınmadan session kullanılamaz. || When a flush fails the transaction is broken, and the session can't be used until it's rolled back.
+
+q 2 with bloğu bittikten sonra order.customer okununca DetachedInstanceError çıktı. Neden? || After the with block, reading order.customer raised DetachedInstanceError. Why?
+- Müşteri kaydı bu sırada silinmiştir || The customer's record was deleted meanwhile
+- order değişkeni None olmuştur || The variable order became None
+* İlişki yüklenmemiş, session da kapanmıştır || The relation wasn't loaded and the session is closed
+why: Gereken ilişkiyi session açıkken selectinload ile yükle ya da veriyi orada bir modele çevir. || Load the relation with selectinload while the session is open, or turn the data into a model there.
+
+q 3 Bin satırlık içe aktarmada hatalı satırı atlayıp kalanları kaydetmek için ne kullanılır? || In a thousand-row import, what lets you skip a bad row and keep the rest?
+* Satır başına session.begin_nested() || session.begin_nested() for each row
+- Her satırdan sonra yeni bir engine || A new engine after each row
+- Bütün içe aktarma için tek bir try || One try around the whole import
+why: SAVEPOINT oluşturur: yalnızca o satır geri alınır, dıştaki transaction sürer. || It makes a SAVEPOINT: just that row is undone and the outer transaction goes on.
+
+q 3 Repository metotları kendi içinde commit yapmalı mı? || Should repository methods commit by themselves?
+- Evet, yoksa veri hiç yazılmaz || Yes, or data is never written
+- Evet, commit sayısı hızı artırır || Yes, more commits mean more speed
+* Hayır, sınırı işin tamamını bilen katman koyar || No, the layer that knows the whole job sets the limit
+why: Her metot commit yaparsa iki adımlı iş yarıda kalabilir. Repository flush eder, servis commit. || If each method commits, a two-step job may stop half way. The repository flushes and the service commits.
+
+q 4 Transaction açıkken dış ödeme servisi çağrılıyor ve bazen 20 saniye sürüyor. Sonuç ne olur? || An outside payment service is called while a transaction is open, and may take 20 seconds. What happens?
+- Veritabanı ödeme servisini kendisi iptal eder || The database cancels the payment service itself
+* Kilit ve bağlantılar tutulur, havuz tükenir || Locks and connections are held and the pool runs out
+- Transaction kendiliğinden ikiye bölünür || The transaction splits in two by itself
+why: Dış çağrıyı transaction dışına al: "bekliyor" kaydet, çağır, sonucu ayrı transaction'da yaz. || Take the outside call out of the transaction: save "pending", call, then write the result in another one.
+
+i 2 Commit, rollback ve flush'ı anlat. || Explain commit, rollback and flush.
++ Kalıcı yapma, geri alma, SQL gönderme || Making permanent, undoing, sending SQL
++ Hatada rollback şart || A rollback is needed after errors
++ with ile kullanım || Use with "with"
+
+i 3 İstek başına session'ı FastAPI'de nasıl kurarsın? || How do you set up a session per request in FastAPI?
++ yield'li dependency || A dependency with yield
++ sessionmaker bir kez, session her istekte || sessionmaker once, a session per request
++ Testte dependency_overrides || dependency_overrides in tests
+
+i 4 Veritabanına yazma ile kuyruğa mesaj göndermeyi nasıl tutarlı yaparsın? || How do you keep a database write and a queue message consistent?
++ İkisi tek transaction'a girmez || The two can't share a transaction
++ Outbox tablosu || An outbox table
++ Alıcıda tekrar koruması || Protection from repeats in the receiver
+
+@topic sa-async-pool | Async ve connection pool | Async and connection pool
+doc: https://docs.sqlalchemy.org/en/21/orm/extensions/asyncio.html
+doc: https://docs.sqlalchemy.org/en/21/core/pooling.html
+match: create_async_engine(, AsyncSession, async_sessionmaker(, pool_size=, max_overflow=, pool_pre_ping, pool_recycle, expire_on_commit=False, asyncpg, AsyncAttrs
+
+q 1 Connection pool ne işe yarar? || What is a connection pool for?
+- Sorgu sonuçlarını saklar || It stores query results
+* Açık bağlantıları yeniden kullanır || It reuses open connections
+- Veritabanını yedekler || It backs up the database
+why: Her istekte yeni bağlantı açmak yavaştır. Havuz, taksi durağı gibi hazır araç bekletir. || Opening a connection per request is slow. A pool keeps them ready, like a taxi rank.
+
+q 1 Engine kaç kez oluşturulmalı? || How many times should an engine be created?
+* Uygulama başına bir kez || Once per application
+- Her istekte bir kez || Once per request
+- Her sorguda bir kez || Once per query
+why: Havuzun sahibi engine'dir. Her istekte yenisi oluşturulursa havuzun faydası kalmaz. || The engine owns the pool. A new one per request makes the pool useless.
+
+q 1 Async session'da sorgu nasıl çalıştırılır? || How do you run a query in an async session?
+- session.scalars(stmt) || session.scalars(stmt)
+- async session.scalars(stmt) || async session.scalars(stmt)
+* await session.scalars(stmt) || await session.scalars(stmt)
+why: Veritabanı beklenirken event loop başka istekleri işler. || While the database is awaited, the event loop handles other requests.
+
+q 2 Async kodda order.items okununca hata mesajında MissingGreenlet yazıyor. Neden? || Reading order.items in async code fails with MissingGreenlet in the message. Why?
+- greenlet adlı servis kapalıdır || The greenlet service is down
+* Lazy loading await'siz sorgu çalıştıramaz || Lazy loading can't run a query without await
+- items listesi boş olduğu için || Because the items list is empty
+why: İlişkiyi selectinload ile baştan yükle ya da AsyncAttrs ile await order.awaitable_attrs.items yaz. || Load the relation up front with selectinload, or use AsyncAttrs and write await order.awaitable_attrs.items.
+
+q 2 SQLAlchemy 2.1'de async kullanmak için kurulumda ne gerekir? || What does async use need at install time in SQLAlchemy 2.1?
+- Hiçbir şey, async her zaman hazırdır || Nothing, async is always ready
+- Python'un GIL'siz sürümü || The Python build without the GIL
+* sqlalchemy[asyncio] ve async bir sürücü || sqlalchemy[asyncio] and an async driver
+why: 2.1'den beri greenlet kendiliğinden kurulmaz. Sürücü olarak PostgreSQL için asyncpg ya da psycopg kullanılır. || Since 2.1 greenlet isn't installed by default. For PostgreSQL the driver is asyncpg or psycopg.
+
+q 3 "QueuePool limit of size 5 overflow 10 reached" hatası neyi gösterir? || What does "QueuePool limit of size 5 overflow 10 reached" show?
+* 15 bağlantı da kullanımda, yenisi beklerken süre doldu || All 15 connections are in use, and waiting timed out
+- Veritabanında yalnızca 5 tablo olabilir || The database can only have 5 tables
+- Bir sorgu 10 saniyeden uzun sürdü ve iptal edildi || A query took longer than 10 seconds and was cancelled
+why: Çoğu zaman neden geri verilmeyen session ya da uzun transaction'dır. Havuzu büyütmeden önce onu bul. || The cause is often a session not given back, or a long transaction. Find that before making the pool larger.
+
+q 3 Gece boşta kalan uygulama sabah ilk istekte "server has gone away" veriyor. Hangisi yardım eder? || An application idle overnight says "server has gone away" on the morning's first request. Which helps?
+- echo=True || echo=True
+* pool_pre_ping=True || pool_pre_ping=True
+- max_overflow=0 || max_overflow=0
+why: Bağlantı kullanılmadan önce yoklanır, ölmüşse yenilenir. pool_recycle de bağlantıları belli sürede yeniler. || A connection is tested before use and replaced if dead. pool_recycle also renews them after a set time.
+
+q 4 20 pod, pod başına 2 worker, havuz 5 + 10. Veritabanı 300 bağlantı kabul ediyor. Sorun var mı? || 20 pods, 2 workers each, a pool of 5 + 10. The database takes 300 connections. Is there a problem?
+- Yok, toplam 100 bağlantı eder || No, it comes to 100 connections
+- Yok, havuz bütün pod'lar arasında paylaşılır || No, all the pods share one pool
+* Var, zirvede 600 bağlantı istenebilir || Yes, up to 600 may be wanted at the peak
+why: 20 x 2 x 15 = 600. Havuzu küçült ya da araya PgBouncer koy. || 20 x 2 x 15 = 600. Make the pool smaller or put PgBouncer in between.
+
+i 2 Connection pool'u ve faydasını anlat. || Explain a connection pool and what it's good for.
++ Bağlantı açmanın maliyeti || The cost of opening a connection
++ Üst sınır veritabanını korur || The upper limit protects the database
++ Geri vermek için with || "with" to give it back
+
+i 3 Async veritabanı erişimi ne zaman gerçekten kazandırır? || When does async database access really pay off?
++ Çok sayıda eşzamanlı ve bekleyen istek || Many requests waiting at once
++ Tek sorguyu hızlandırmaz || It doesn't speed up a single query
++ Bütün zincir async olmalı || The whole chain must be async
+
+i 4 Havuz tükenmesini canlıda nasıl teşhis edersin? || How do you diagnose an exhausted pool in production?
++ Kullanımdaki bağlantı ve bekleme ölçümleri || Metrics for connections in use and waiting
++ Veritabanında "idle in transaction" || "idle in transaction" in the database
++ Dış çağrı ve sızan session'ları arar || Looks for outside calls and leaking sessions
+
+@topic sa-locking-bulk | Kilitleme ve büyük veri | Locking and large data
+doc: https://docs.sqlalchemy.org/en/21/orm/versioning.html
+doc: https://docs.sqlalchemy.org/en/21/orm/queryguide/dml.html
+match: with_for_update(, version_id_col, StaleDataError, yield_per, bulk_insert_mappings, skip_locked=True, .rowcount, on_conflict_do_update(
+
+q 1 İki kişi aynı kaydı aynı anda düzenleyip kaydederse ne olabilir? || What may happen when two people edit and save the same record at once?
+- Veritabanı iki kopya saklar || The database keeps two copies
+- Kayıt silinir || The record is deleted
+* Sonraki, öncekinin değişikliğini ezer || The later one overwrites the earlier
+why: Buna "lost update" denir. || This is called a lost update.
+
+q 1 10.000 satır eklemenin hızlı yolu hangisi? || What is the fast way to insert 10,000 rows?
+* Hepsini tek seferde listeyle vermek || Passing them all at once as a list
+- Her satırdan sonra commit yapmak || Committing after each row
+- Her satır için yeni session açmak || Opening a new session per row
+why: session.execute(insert(Order), rows) satırları toplu gönderir. || session.execute(insert(Order), rows) sends rows in batches.
+
+q 1 Milyon satırı .all() ile almak neden tehlikelidir? || Why is it dangerous to take a million rows with .all()?
+- .all() yalnızca 1000 satır döndürür || .all() only returns 1,000 rows
+* Hepsi birden belleğe yüklenir || They're all loaded into memory at once
+- Tablo kalıcı olarak kilitlenir || The table is locked for good
+why: Parça parça oku: yield_per ya da sayfalama. || Read in pieces, with yield_per or paging.
+
+q 2 Stoğu azaltmanın yarış durumuna dayanıklı yolu hangisi? || Which way of lowering stock survives a race?
+- p.stock = p.stock - 1 || p.stock = p.stock - 1
+- p.stock -= 1; time.sleep(1) || p.stock -= 1; time.sleep(1)
+* update(P).values(stock=P.stock - 1) || update(P).values(stock=P.stock - 1)
+why: Çıkarma veritabanında yapılır. Eksiye düşmemesi için where(P.stock > 0) ekle ve rowcount'a bak. || The subtraction is done in the database. Add where(P.stock > 0) so it can't go negative, and check rowcount.
+
+q 2 with_for_update() ne yapar? || What does with_for_update() do?
+- Satırı güncelleyip commit eder || It updates the row and commits
+* Satırı transaction bitene kadar kilitler || It locks the row until the transaction ends
+- Tablonun yedeğini alır || It backs up the table
+why: SELECT ... FOR UPDATE çalışır, aynı satırı isteyen diğer işlem bekler. || SELECT ... FOR UPDATE runs, and another transaction wanting that row waits.
+
+q 3 version_id_col nasıl korur? || How does version_id_col protect you?
+* Satır arada değiştiyse StaleDataError verir || It raises StaleDataError if the row has changed
+- Satırı okuyan herkesi bekletir || It makes every reader wait
+- Eski sürümleri ayrı tabloda saklar || It keeps old versions in another table
+why: UPDATE ... WHERE id=? AND version=? çalışır. Etkilenen satır yoksa başkası değiştirmiş demektir. Buna optimistic locking denir. || It runs UPDATE ... WHERE id=? AND version=?. If no row is affected, someone else changed it. This is optimistic locking.
+
+q 3 Birkaç worker aynı "bekleyen işler" tablosundan iş alıyor. Aynı işi almamaları için? || Several workers take jobs from one "pending jobs" table. How do you keep them from taking the same job?
+- order_by(func.random()) || order_by(func.random())
+- Her worker'ı farklı saatte başlatmak || Starting each worker at another time
+* with_for_update(skip_locked=True) || with_for_update(skip_locked=True)
+why: Kilitli satırlar beklenmeden atlanır, her worker başka satır alır. || Locked rows are skipped without waiting, so each worker takes another row.
+
+q 4 update(Order).where(...) ile toplu güncellemede hangisi gözden kaçar? || What is easily missed in a bulk update(Order).where(...)?
+- Güncelleme transaction dışında çalışır || The update runs outside the transaction
+* ORM olayları (before_update gibi) çalışmaz || ORM events (such as before_update) don't run
+- Aynı sorguda birden çok satır değişemez || One query can't change several rows
+why: Nesneler tek tek ele alınmadığı için updated_at'i olayda dolduran kod atlanır. Kolondaki onupdate ise çalışır. || Objects aren't handled one by one, so code that sets updated_at in an event is skipped. onupdate on the column does run.
+
+i 2 "Lost update" sorununu bir örnekle anlat. || Explain the lost update problem with an example.
++ Oku, değiştir, yaz arasındaki boşluk || The gap between read, change and write
++ Veritabanında hesaplama || Doing the sum in the database
++ Kilit ya da sürüm || A lock or a version
+
+i 3 Optimistic ve pessimistic locking'i karşılaştır. || Compare optimistic and pessimistic locking.
++ Çakışma sıklığı || How often clashes happen
++ Kullanıcının uzun düzenlemesinde sürüm || Versions for long edits by users
++ Pessimistic'te kısa transaction ve sıra || Short transactions and ordering for pessimistic
+
+i 4 50 milyon satırlık bir kolonu canlıda nasıl doldurursun? || How do you fill a column of 50 million rows in production?
++ Anahtar aralığıyla küçük partiler || Small batches by key range
++ Aralarda commit ve bekleme || Commits and pauses in between
++ Kaldığı yerden devam ve ölçüm || Resuming and measuring

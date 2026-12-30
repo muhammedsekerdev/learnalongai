@@ -1,0 +1,24 @@
+{
+  "id": "python",
+  "version": "0.1.0",
+  "title": {
+    "tr": "Python / FastAPI",
+    "en": "Python / FastAPI"
+  },
+  "target": "Python 3.15 / FastAPI 0.170 / SQLAlchemy 2.1",
+  "checked": "2026-12-30",
+  "docs": "https://docs.python.org/3/",
+  "files": ["py", "pyi", "toml", "ini"],
+  "branches": [
+    { "id": "py-basics", "tr": "Python temelleri", "en": "Python basics", "needs": [] },
+    { "id": "py-tools", "tr": "Araçlar ve tipler", "en": "Tools and types", "needs": ["py-basics"] },
+    { "id": "py-oop", "tr": "Python'da OOP", "en": "OOP in Python", "needs": ["py-basics"] },
+    { "id": "fastapi", "tr": "FastAPI", "en": "FastAPI", "needs": ["py-tools"] },
+    { "id": "sqlalchemy", "tr": "SQLAlchemy", "en": "SQLAlchemy", "needs": ["py-oop", "fastapi"] },
+    { "id": "py-advanced", "tr": "İleri Python", "en": "Advanced Python", "needs": ["py-oop"] },
+    { "id": "py-security", "tr": "Güvenlik", "en": "Security", "needs": ["fastapi"] },
+    { "id": "py-testing", "tr": "Test", "en": "Testing", "needs": ["fastapi"] },
+    { "id": "py-background", "tr": "Arka plan işleri ve cache", "en": "Background work and cache", "needs": ["fastapi"] }
+  ],
+  "uses": ["design"]
+}

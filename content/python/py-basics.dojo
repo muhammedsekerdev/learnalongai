@@ -1,0 +1,678 @@
+@topic py-variables | Değişkenler ve mutable/immutable | Variables, mutable and immutable
+doc: faq/programming.html
+doc: reference/datamodel.html
+match: is None, copy.deepcopy, deepcopy(, copy.copy, .copy(), id(
+
+q 1 Python'da değişken neye benzer? || What is a Python variable like?
+- Değerin içine konduğu bir kutuya || A box the value is put into
+* Nesneye takılan bir isim etiketine || A name tag put on an object
+- Tipi baştan belli olan bir alana || A field whose type is fixed
+why: Atama değeri kopyalamaz, yalnızca ismi nesneye bağlar. İki isim aynı nesneyi gösterebilir. || Assignment doesn't copy a value, it binds a name to an object. Two names can point at the same one.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| a = [1, 2]
+| b = a
+| b.append(3)
+| print(a)
+- [1, 2] || [1, 2]
+- [3] || [3]
+* [1, 2, 3] || [1, 2, 3]
+why: b = a kopya oluşturmaz, iki isim de aynı listeyi gösterir. || b = a makes no copy, so both names point at the same list.
+
+q 1 Hangisi immutable (değiştirilemez) bir tiptir? || Which type is immutable (can't be changed)?
+* str || str
+- list || list
+- dict || dict
+why: int, float, str, tuple ve frozenset de değişmez. "Değiştiren" işlem aslında yeni nesne üretir. || int, float, str, tuple and frozenset don't change either. What looks like a change makes a new object.
+
+q 2 is ile == arasındaki fark nedir? || What is the difference between is and ==?
+- is tipleri, == isimleri karşılaştırır || is compares types, == compares names
+* is aynı nesne mi, == eşit değer mi diye bakar || is asks for the same object, == for an equal value
+- İkisi aynıdır, is yalnızca daha hızlıdır || They're the same, is only faster
+why: is yalnızca None gibi tek olan nesneler için kullanılır: x is None. Sayı ve metinde == yaz. || Use is only for one-of-a-kind objects such as None: x is None. For numbers and text write ==.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| def add(items):
+|     items.append("x")
+|     items = []
+|
+| data = []
+| add(data)
+| print(data)
+- [] || []
+- None || None
+* ['x'] || ['x']
+why: append gelen listeyi değiştirir. items = [] ise yalnızca yerel ismi başka listeye bağlar, dışarıyı etkilemez. || append changes the list passed in. items = [] only binds the local name to another list and doesn't touch the caller's.
+
+q 3 copy.copy ile kopyalanan iç içe listede ne olur? || What happens to a nested list copied with copy.copy?
+| import copy
+| a = [[1], [2]]
+| b = copy.copy(a)
+| b[0].append(9)
+| print(a)
+* [[1, 9], [2]] || [[1, 9], [2]]
+- [[1], [2]] || [[1], [2]]
+- [[9], [2]] || [[9], [2]]
+why: Yüzeysel kopyada dış liste yenidir ama içindekiler ortaktır. Tam ayrılık için copy.deepcopy gerekir. || In a shallow copy the outer list is new but what's inside is shared. For full separation use copy.deepcopy.
+
+q 3 Bu kod çalışınca ne olur? || What happens when this code runs?
+| t = ([1], 2)
+| t[0] += [3]
+- Hata olmaz, t ([1, 3], 2) olur || No error, and t becomes ([1, 3], 2)
+- TypeError olur, liste aynı kalır || A TypeError, and the list stays the same
+* TypeError olur ama liste [1, 3] olur || A TypeError, yet the list becomes [1, 3]
+why: += önce listeyi yerinde uzatır, sonra sonucu tuple'a yazmaya çalışır; hata ikinci adımda çıkar. t[0].append(3) sorunsuz çalışır. || += first extends the list in place, then tries to store it in the tuple, and that step fails. t[0].append(3) works fine.
+
+q 4 Bir fonksiyon, gelen ayar sözlüğünü değiştirdiği için başka yerde hatalar çıkıyor. En sağlam çözüm hangisi? || A function changes the settings dict it's given and causes bugs elsewhere. What is the soundest fix?
+- Sözlüğü global yapıp her yerden okumak || Making the dict global and reading it everywhere
+* Yeni bir sözlük üretip onu döndürmek || Building a new dict and returning that
+- Çağrıdan önce sözlüğü elle yedeklemek || Backing the dict up by hand before each call
+why: {**settings, "debug": True} girdiyi değiştirmez. Python 3.15'teki frozendict ise değişikliği baştan engeller. || {**settings, "debug": True} leaves the input alone. frozendict in Python 3.15 rules the change out from the start.
+
+i 2 Mutable ve immutable tipleri örneklerle anlat. || Explain mutable and immutable types with examples.
++ list, dict, set değişir; int, str, tuple değişmez || list, dict and set change; int, str and tuple don't
++ Aynı nesneyi gösteren iki isim || Two names pointing at the same object
++ dict anahtarının hashable olması gerekir || A dict key must be hashable
+
+i 3 Python argümanları nasıl geçirir: değerle mi, referansla mı? || How does Python pass arguments: by value or by reference?
++ Nesne referansı atama gibi geçer || The object's reference is passed, like an assignment
++ Yerinde değişiklik dışarıdan görülür || A change in place is seen outside
++ İsme yeniden atama görülmez || Rebinding the name isn't
+
+i 4 Büyük bir kod tabanında paylaşılan mutable durumun yarattığı hataları nasıl azaltırsın? || How do you cut down on bugs from shared mutable state in a large codebase?
++ Frozen dataclass, tuple, frozendict || Frozen dataclasses, tuples, frozendict
++ Girdiyi değiştirmeyen fonksiyonlar || Functions that don't change their input
++ Sınırda kopya, tiplerde Sequence ve Mapping || Copies at the edges, Sequence and Mapping in types
+
+@topic py-strings | String ve f-string | Strings and f-strings
+doc: tutorial/inputoutput.html
+doc: library/stdtypes.html
+match: .split(, .strip(), .join(, .replace(, .format(, .encode(, .decode(, .startswith(, .removesuffix(, .lower()
+
+q 1 Bu kod ne yazar? || What does this code print?
+| name = "Ada"
+| print(f"Merhaba {name}")
+- Merhaba {name} || Merhaba {name}
+* Merhaba Ada || Merhaba Ada
+- Merhaba name || Merhaba name
+why: f harfiyle başlayan metinde süslü parantez içindeki ifade hesaplanıp yerine yazılır. || In a string that starts with f, the expression in braces is worked out and put in its place.
+
+q 1 "a,b,c".split(",") ne döndürür? || What does "a,b,c".split(",") return?
+* ['a', 'b', 'c'] || ['a', 'b', 'c']
+- 'abc' || 'abc'
+- ('a', 'b', 'c') || ('a', 'b', 'c')
+why: split listeye böler, ",".join(liste) ise geri birleştirir. || split cuts into a list, and ",".join(items) puts it back together.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| s = "python"
+| s.upper()
+| print(s)
+- PYTHON || PYTHON
+- Python || Python
+* python || python
+why: String değişmez. upper() yeni bir metin döndürür, onu bir isme bağlamak gerekir: s = s.upper(). || Strings don't change. upper() returns new text that you have to keep: s = s.upper().
+
+q 2 s = "python" için s[-3:] nedir? || For s = "python", what is s[-3:]?
+- 'pyt' || 'pyt'
+* 'hon' || 'hon'
+- 'noh' || 'noh'
+why: Negatif indeks sondan sayar. [-3:] son üç karakteri verir. || A negative index counts from the end, so [-3:] gives the last three characters.
+
+q 2 Döngüde binlerce parçayı metne eklemenin doğru yolu hangisi? || What is the right way to put thousands of pieces into one text?
+- Her turda metin += parça yazmak || Writing text += piece on each turn
+- Her turda yeni bir f-string kurmak || Building a new f-string on each turn
+* Listede toplayıp "".join ile birleştirmek || Collecting a list and using "".join
+why: += her seferinde yeni bir metin kopyalayabilir. join boyu baştan hesaplar. || += may copy the whole text each time. join works out the length once.
+
+q 3 "test.txt".rstrip(".txt") ne döndürür? || What does "test.txt".rstrip(".txt") return?
+- 'test' || 'test'
+* 'tes' || 'tes'
+- 'test.txt' || 'test.txt'
+why: rstrip bir son ek değil, karakter kümesi alır ve sondaki t'yi de siler. Son ek için removesuffix(".txt") kullan. || rstrip takes a set of characters, not a suffix, so the last t goes too. For a suffix use removesuffix(".txt").
+
+q 3 str ile bytes arasındaki geçiş nasıl yapılır? || How do you go between str and bytes?
+* encode ile bytes'a, decode ile str'ye || encode to bytes, decode to str
+- decode ile bytes'a, encode ile str'ye || decode to bytes, encode to str
+- Aralarında + kullanınca kendiliğinden || By itself, when you use + between them
+why: str karakterlerdir, bytes ağdan ve diskten geçen ham veridir. Kodlamayı (utf-8) açıkça yaz. || str is characters, bytes is the raw data that goes over the network or to disk. Name the encoding (utf-8).
+
+q 4 Python 3.14 ile gelen t"..." (template string) f-string'den nasıl ayrılır? || How does t"..." (template string), new in Python 3.14, differ from an f-string?
+- Aynı metni üretir ama daha hızlı çalışır || It makes the same text but runs faster
+- Yalnızca başka dillere çeviri için kullanılır || It's only used for translation
+* Metin değil, parçaları ayrı tutan nesne verir || It gives an object with the parts kept apart, not text
+why: Sabit metin ve değerler ayrı kaldığı için bir kütüphane değerleri HTML ya da SQL için güvenle işleyebilir. || As fixed text and values stay apart, a library can treat the values safely for HTML or SQL.
+
+i 2 String birleştirmenin yollarını karşılaştır. || Compare the ways to put strings together.
++ f-string okunaklıdır || f-strings are readable
++ Çok parçada join || join for many pieces
++ += döngüde pahalı olabilir || += in a loop can be costly
+
+i 3 Unicode hatası (UnicodeDecodeError) aldığında ne yaparsın? || What do you do about a UnicodeDecodeError?
++ Verinin gerçek kodlamasını bulur || Finds the data's real encoding
++ Sınırda decode, içeride str || Decodes at the edge and uses str inside
++ errors="ignore" veri kaybettirir || errors="ignore" loses data
+
+i 4 Kullanıcı metnini HTML, SQL ve log'a yazarken nelere dikkat edersin? || What do you watch for when user text goes into HTML, SQL and logs?
++ Her hedefin kendi kaçış yöntemi: şablon, parametre || Each target has its own way: templates, parameters
++ Log'da satır sonu ve kişisel veri || Line breaks and personal data in logs
++ f-string ile SQL ve HTML kurmamak || No SQL or HTML built with f-strings
+
+@topic py-lists-tuples | list ve tuple | Lists and tuples
+doc: tutorial/datastructures.html
+match: .append(, .extend(, .sort(, sorted(, .pop(, .insert(, deque, enumerate(, zip(
+
+q 1 list ile tuple arasındaki temel fark nedir? || What is the main difference between a list and a tuple?
+* Liste değişebilir, tuple değişmez || A list can change, a tuple can't
+- Liste sıralıdır, tuple sırasızdır || A list has an order, a tuple hasn't
+- Liste sayı, tuple metin tutar || A list holds numbers, a tuple text
+why: Koordinat gibi sabit bir grup için tuple, büyüyüp küçülen bir dizi için list uygundur. || A tuple suits a fixed group such as coordinates, a list a sequence that grows and shrinks.
+
+q 1 numbers = [10, 20, 30] için numbers[1] nedir? || For numbers = [10, 20, 30], what is numbers[1]?
+- 10 || 10
+* 20 || 20
+- 30 || 30
+why: İndeks 0'dan başlar. || Indexes start at 0.
+
+q 1 Listenin sonuna eleman eklemek için hangisi kullanılır? || Which one adds an item to the end of a list?
+- numbers.push(5) || numbers.push(5)
+- numbers.add(5) || numbers.add(5)
+* numbers.append(5) || numbers.append(5)
+why: add set'e aittir, push ise başka dillerde vardır. Birden çok eleman için extend kullanılır. || add belongs to sets and push to other languages. For several items use extend.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| numbers = [3, 1, 2]
+| result = numbers.sort()
+| print(result)
+- [1, 2, 3] || [1, 2, 3]
+* None || None
+- [3, 1, 2] || [3, 1, 2]
+why: sort listeyi yerinde sıralar ve None döndürür. Yeni liste istersen sorted(numbers) kullan. || sort works in place and returns None. If you want a new list use sorted(numbers).
+
+q 2 Tek elemanlı tuple nasıl yazılır? || How do you write a tuple with one item?
+* (5,) || (5,)
+- (5) || (5)
+- [5] || [5]
+why: Tuple'ı parantez değil virgül yapar. (5) yalnızca 5 sayısıdır. || The comma makes a tuple, not the brackets. (5) is just the number 5.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| nums = [1, 2, 2, 3]
+| for n in nums:
+|     if n == 2:
+|         nums.remove(n)
+| print(nums)
+- [1, 3] || [1, 3]
+- RuntimeError || RuntimeError
+* [1, 2, 3] || [1, 2, 3]
+why: Eleman silinince sıra kayar ve ikinci 2 atlanır. Yeni liste kur: [n for n in nums if n != 2]. || Removing an item shifts the rest, so the second 2 is skipped. Build a new list: [n for n in nums if n != 2].
+
+q 3 Kuyruğun başından sürekli eleman alıyorsun. list.pop(0) yerine ne kullanırsın? || You keep taking items from the front of a queue. What do you use, not list.pop(0)?
+- list.pop() || list.pop()
+* deque.popleft() || deque.popleft()
+- sorted(list)[0] || sorted(list)[0]
+why: pop(0) kalan bütün elemanları kaydırır. collections.deque iki uçtan da sabit sürede çalışır. || pop(0) shifts all the rest. collections.deque works in constant time at both ends.
+
+q 4 Bu kod ne yazar? || What does this code print?
+| grid = [[0] * 2] * 2
+| grid[0][0] = 1
+| print(grid)
+- [[1, 0], [0, 0]] || [[1, 0], [0, 0]]
+* [[1, 0], [1, 0]] || [[1, 0], [1, 0]]
+- [[1, 1], [0, 0]] || [[1, 1], [0, 0]]
+why: * 2 aynı iç listeyi iki kez gösterir. Ayrı satırlar için [[0] * 2 for _ in range(2)] yaz. || * 2 points at the same inner list twice. For separate rows write [[0] * 2 for _ in range(2)].
+
+i 2 list ve tuple'ı ne zaman seçersin? || When do you choose a list, and when a tuple?
++ Değişen dizi ve sabit kayıt || A changing sequence and a fixed record
++ Tuple dict anahtarı olabilir || A tuple can be a dict key
++ Fonksiyondan çok değer döndürme || Returning several values
+
+i 3 Liste işlemlerinin maliyetini anlat. || Explain what list operations cost.
++ Sona ekleme ve indeksle erişim hızlı || Adding at the end and access by index are fast
++ Başa ekleme ve "in" araması doğrusal || Adding at the front and "in" are linear
++ Arama için set ya da dict || A set or dict for lookups
+
+i 4 On milyon sayıyla çalışırken list neden pahalıdır, yerine ne düşünürsün? || Why is a list costly for ten million numbers, and what else would you consider?
++ Her eleman ayrı bir nesneye işaretçidir || Each item is a pointer to an object of its own
++ array, NumPy ya da generator || array, NumPy or a generator
++ Ölçüp karar verir || Measures before deciding
+
+@topic py-dicts-sets | dict ve set | Dicts and sets
+doc: tutorial/datastructures.html
+doc: library/stdtypes.html
+match: .items(), .keys(), .values(), .setdefault(, defaultdict, Counter(, set(), frozenset, frozendict, .union(
+
+q 1 Sözlükten (dict) değer nasıl okunur? || How do you read a value from a dict?
+| user = {"name": "Ada", "age": 36}
+- user.0 || user.0
+* user["name"] || user["name"]
+- user("name") || user("name")
+why: dict, anahtardan değere giden bir rehberdir: ad verilir, numara bulunur. || A dict goes from key to value, like a phone book from name to number.
+
+q 1 set neyi garanti eder? || What does a set guarantee?
+- Elemanların küçükten büyüğe sıralı olmasını || Items sorted from small to large
+- Elemanların sonradan değişmemesini || Items that never change later
+* Aynı elemanın bir kez bulunmasını || Each item being there only once
+why: set([1, 1, 2]) yalnızca 1 ve 2'yi tutar. || set([1, 1, 2]) holds just 1 and 2.
+
+q 1 Olmayan bir anahtar user["phone"] ile okunursa ne olur? || What happens when user["phone"] reads a key that isn't there?
+* KeyError oluşur || A KeyError is raised
+- None döner || It returns None
+- Boş metin döner || It returns empty text
+why: Hata istemiyorsan user.get("phone") None döndürür, get("phone", "-") ise verdiğin değeri. || If you don't want an error, user.get("phone") returns None and get("phone", "-") the value you give.
+
+q 2 Hangisi dict anahtarı olamaz? || Which one can't be a dict key?
+- ("tr", 1) || ("tr", 1)
+- 3.5 || 3.5
+* ["tr", 1] || ["tr", 1]
+why: Anahtar hashable olmalıdır. Liste değişebildiği için olamaz, tuple olabilir. || A key must be hashable. A list can change, so it isn't, while a tuple is.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| d = {1: "a", True: "b"}
+| print(d)
+- {1: 'a', True: 'b'} || {1: 'a', True: 'b'}
+* {1: 'b'} || {1: 'b'}
+- {True: 'b'} || {True: 'b'}
+why: 1 == True ve hash'leri aynıdır, bu yüzden tek anahtar sayılırlar. İlk anahtar kalır, değer güncellenir. || 1 == True and their hashes match, so they count as one key. The first key stays and the value is updated.
+
+q 3 10.000 id'nin her birini 1 milyonluk listede "in" ile arıyorsun ve yavaş. En kolay çözüm hangisi? || You look up each of 10,000 ids with "in" in a list of a million, and it's slow. What is the easiest fix?
+* Listeyi bir kez set'e çevirmek || Turning the list into a set once
+- Listeyi her aramadan önce sıralamak || Sorting the list before each lookup
+- "in" yerine list.index kullanmak || Using list.index in place of "in"
+why: Listede arama baştan sona gider, set ise hash ile doğrudan bulur. || A list is searched from start to end, while a set goes straight there by hash.
+
+q 3 Döngüyle gezerken dict'ten anahtar silersen ne olur? || What happens if you delete keys from a dict while looping over it?
+- Silinen anahtarlar sessizce atlanır || The deleted keys are quietly skipped
+- Döngü baştan başlar || The loop starts again
+* RuntimeError oluşur || A RuntimeError is raised
+why: "dictionary changed size during iteration". list(d) üzerinde dön ya da yeni bir dict kur. || "dictionary changed size during iteration". Loop over list(d) or build a new dict.
+
+q 4 __eq__ yazdığın sınıfın nesnesi set'e konunca TypeError veriyor. Neden? || You wrote __eq__ in a class, and putting its object in a set gives a TypeError. Why?
+- set yalnızca sayı ve metin kabul eder || A set only takes numbers and text
+* __eq__ tanımlanınca __hash__ None olur || Defining __eq__ sets __hash__ to None
+- __eq__ her zaman False döndürür || __eq__ always returns False
+why: Eşit nesnelerin hash'i de eşit olmalıdır. Aynı alanlardan __hash__ yaz ya da frozen dataclass kullan. || Equal objects must have equal hashes. Write __hash__ from the same fields, or use a frozen dataclass.
+
+i 2 dict, set ve list arasında nasıl seçim yaparsın? || How do you choose between a dict, a set and a list?
++ Anahtarla erişim: dict || Access by key: dict
++ Tekillik ve üyelik: set || Uniqueness and membership: set
++ Sıra ve tekrar: list || Order and repeats: list
+
+i 3 dict içeride nasıl çalışır? || How does a dict work inside?
++ Hash tablosu ve çakışma || A hash table, and collisions
++ Ortalama sabit süre || Constant time on average
++ Eklenme sırasını korur || Keeps insertion order
+
+i 4 Uygulama belleğinde büyüyen bir dict'i cache olarak kullanmanın riskleri neler? || What are the risks of using a growing dict in memory as a cache?
++ Sınır ve süre yoktur, bellek dolar || No limit or expiry, so memory fills
++ Her süreç kendi kopyasını tutar || Each process has its own copy
++ lru_cache, TTL ya da Redis || lru_cache, a TTL or Redis
+
+@topic py-control-flow | Koşullar, döngüler ve None | Conditions, loops and None
+doc: tutorial/controlflow.html
+doc: library/stdtypes.html
+match: elif, is not None, range(, continue, break, while True, match , case _:
+
+q 1 Hangi değer if içinde False sayılır? || Which value counts as False in an if?
+- "False" || "False"
+- [0] || [0]
+* [] || []
+why: Boş koleksiyonlar, 0, "" ve None yanlış sayılır. "False" ise dolu bir metindir. || Empty collections, 0, "" and None count as false. "False" is text with content.
+
+q 1 range(3) hangi sayıları verir? || Which numbers does range(3) give?
+* 0, 1, 2 || 0, 1, 2
+- 1, 2, 3 || 1, 2, 3
+- 0, 1, 2, 3 || 0, 1, 2, 3
+why: Üst sınır dahil değildir. || The upper limit isn't included.
+
+q 1 Döngüyü tamamen bitiren kelime hangisi? || Which word ends a loop altogether?
+- continue || continue
+* break || break
+- pass || pass
+why: continue sonraki tura geçer, pass ise hiçbir şey yapmaz. || continue goes to the next turn, and pass does nothing.
+
+q 2 Kullanıcının indirimi 0 olabilir. Hangi kontrol doğrudur? || A user's discount may be 0. Which check is right?
+- if discount: || if discount:
+- if discount == True: || if discount == True:
+* if discount is not None: || if discount is not None:
+why: "if discount:" 0'ı da "yok" sayar. "Değer verilmemiş" ile "sıfır" farklı şeylerdir. || "if discount:" treats 0 as missing too. "Not given" and "zero" are different things.
+
+q 2 Döngüde hem sırayı hem elemanı istiyorsun. Python'a uygun yol hangisi? || You want both the position and the item in a loop. What is the Python way?
+* for i, name in enumerate(names): || for i, name in enumerate(names):
+- for i in range(len(names)): name = names[i] || for i in range(len(names)): name = names[i]
+- i = 0; while i < len(names): i += 1 || i = 0; while i < len(names): i += 1
+why: enumerate sırayı kendisi sayar, iki listeyi birlikte gezmek için de zip vardır. || enumerate counts for you, and zip goes over two lists together.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| for n in [1, 3, 5]:
+|     if n % 2 == 0:
+|         break
+| else:
+|     print("çift yok")
+- Hiçbir şey || Nothing
+* çift yok || çift yok
+- SyntaxError || SyntaxError
+why: Döngünün else bölümü, break ile çıkılmadıysa çalışır. || A loop's else runs when it wasn't left with break.
+
+q 3 name = data.get("name") or "misafir" satırının tuzağı nedir? || What is the trap in name = data.get("name") or "misafir"?
+- name anahtarı yoksa KeyError verir || It raises a KeyError when name is missing
+- or yalnızca bool değerlerle çalışır || or only works with bool values
+* Boş metin de "misafir" olur || Empty text becomes "misafir" too
+why: or ilk doğru sayılan değeri döndürür. Yalnızca None için varsayılan istiyorsan is None ile kontrol et. || or returns the first truthy value. If you want a default for None only, check with is None.
+
+q 4 match ile gelen JSON'u ayırıyorsun. Bu kod {"type": "order", "id": 7, "x": 1} için ne yapar? || You sort incoming JSON with match. What does this do for {"type": "order", "id": 7, "x": 1}?
+| match data:
+|     case {"type": "order", "id": int(order_id)}:
+|         print(order_id)
+|     case _:
+|         print("bilinmiyor")
+- bilinmiyor yazar, çünkü x fazladandır || Prints bilinmiyor, as x is extra
+* 7 yazar || Prints 7
+- KeyError verir || Raises a KeyError
+why: Sözlük deseni fazladan anahtarları görmezden gelir ve int(...) tipi de denetler. || A mapping pattern ignores extra keys, and int(...) checks the type too.
+
+i 2 None nedir ve nasıl kontrol edilir? || What is None, and how do you check for it?
++ "Değer yok" anlamına gelen tek nesne || The one object that means "no value"
++ is None ile || With is None
++ 0 ve "" ile karıştırılmaz || Not mixed up with 0 and ""
+
+i 3 match-case'i if-elif yerine ne zaman kullanırsın? || When do you use match-case rather than if-elif?
++ Verinin yapısına göre ayırırken || When sorting by the shape of data
++ Değer yakalama ve guard || Capturing values, and guards
++ Basit karşılaştırmada if yeterli || if is enough for simple comparisons
+
+i 4 İç içe geçmiş, 80 satırlık bir if bloğunu nasıl sadeleştirirsin? || How do you simplify an 80-line block of nested ifs?
++ Erken dönüş (guard clause) || Early returns (guard clauses)
++ Sözlükle eşleme ya da polymorphism || A dict of handlers, or polymorphism
++ Önce testle davranışı sabitler || Pins the behaviour with tests first
+
+@topic py-functions | Fonksiyonlar ve argümanlar | Functions and arguments
+doc: tutorial/controlflow.html
+doc: faq/programming.html
+match: *args, **kwargs, lambda, =[]), ={}), nonlocal, return None
+
+q 1 return yazılmayan fonksiyon ne döndürür? || What does a function without a return give back?
+- 0 || 0
+* None || None
+- Hata verir || It raises an error
+why: Python'da her fonksiyon bir değer döndürür. || Every function in Python returns something.
+
+q 1 Bu çağrı ne yazar? || What does this call print?
+| def greet(name, word="Merhaba"):
+|     print(word, name)
+|
+| greet("Ada")
+- TypeError || TypeError
+- Ada Merhaba || Ada Merhaba
+* Merhaba Ada || Merhaba Ada
+why: word verilmediği için varsayılan değeri kullanılır. || As word isn't given, its default is used.
+
+q 1 greet(word="Selam", name="Ada") çağrısı geçerli midir? || Is greet(word="Selam", name="Ada") a valid call?
+* Evet, isimle verilince sıra önemli değildir || Yes, with names the order doesn't matter
+- Hayır, name her zaman ilk sırada olmalıdır || No, name must always come first
+- Hayır, varsayılanı olan isimle verilemez || No, one with a default can't be named
+why: İsimle vermek uzun çağrıları okunur kılar. || Naming arguments makes long calls readable.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| def add(item, items=[]):
+|     items.append(item)
+|     return items
+|
+| add(1)
+| print(add(2))
+- [2] || [2]
+- [1] || [1]
+* [1, 2] || [1, 2]
+why: Varsayılan liste fonksiyon tanımlanırken bir kez oluşur ve çağrılar onu paylaşır. items=None yazıp içeride yeni liste oluştur. || The default list is made once, when the function is defined, and calls share it. Write items=None and make a new list inside.
+
+q 2 *args ve **kwargs ne toplar? || What do *args and **kwargs collect?
+- args sayıları, kwargs metinleri || args numbers, kwargs text
+* args sıradan, kwargs isimli argümanları || args positional, kwargs named arguments
+- args zorunlu, kwargs isteğe bağlı olanları || args required, kwargs optional ones
+why: args bir tuple, kwargs bir dict olarak gelir. || args arrives as a tuple and kwargs as a dict.
+
+q 3 def pay(amount, *, currency) tanımındaki * ne yapar? || What does the * do in def pay(amount, *, currency)?
+* Sonrakileri yalnızca isimle verilebilir yapar || Makes what follows usable by name only
+- currency'yi isteğe bağlı bir argüman yapar || Makes currency an optional argument
+- Fazladan argümanları sessizce yok sayar || Quietly ignores extra arguments
+why: pay(10, "TRY") hata verir, pay(10, currency="TRY") okunur. / işareti ise tersini yapar: öncekiler isimle verilemez. || pay(10, "TRY") fails, while pay(10, currency="TRY") reads well. A / does the opposite: what's before it can't be named.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| funcs = [lambda: i for i in range(3)]
+| print([f() for f in funcs])
+- [0, 1, 2] || [0, 1, 2]
+* [2, 2, 2] || [2, 2, 2]
+- NameError || NameError
+why: lambda i'nin değerini değil kendisini hatırlar ve çağrıldığında i 2'dir. lambda i=i: i değeri o anda sabitler. || The lambda remembers i, not its value, and i is 2 when it's called. lambda i=i: i fixes the value at that moment.
+
+q 4 Bu kod neden hata verir? || Why does this code fail?
+| total = 0
+| def add(n):
+|     total += n
+| add(5)
+- Fonksiyonlar dışarıdaki isimleri hiç okuyamaz || Functions can't read outside names at all
+- total bir sabit olduğu için değiştirilemez || total is a constant, so it can't change
+* Atama total'i yerel yapar ve değeri henüz yoktur || The assignment makes total local, with no value yet
+why: UnboundLocalError. global yazmak çalışır ama değeri parametre alıp sonucu döndürmek daha temizdir. || It's an UnboundLocalError. Writing global works, but taking the value as a parameter and returning the result is cleaner.
+
+i 2 Varsayılan argümanda liste kullanmanın sorununu anlat. || Explain the trouble with a list as a default argument.
++ Bir kez oluşur, paylaşılır || Made once and shared
++ None ile çözüm || The fix with None
++ Kısa örnek || A short example
+
+i 3 LEGB kuralı nedir? || What is the LEGB rule?
++ Local, Enclosing, Global, Built-in sırası || The order: local, enclosing, global, built-in
++ Atama ismi yerel yapar || Assigning makes a name local
++ nonlocal ve global || nonlocal and global
+
+i 4 Herkesin kullandığı bir fonksiyona yeni parametre eklerken nasıl davranırsın? || How do you add a parameter to a function that everyone uses?
++ Varsayılanlı ve yalnızca isimle || With a default, by name only
++ Eski davranışı korur || Keeps the old behaviour
++ DeprecationWarning ile kademeli geçiş || A gradual change with DeprecationWarning
+
+@topic py-comprehensions | Comprehension'lar | Comprehensions
+doc: tutorial/datastructures.html
+doc: howto/functional.html
+match: for x in, for i in range(, any(, all(, sum(
+
+q 1 Bu kod ne üretir? || What does this code make?
+| [n * 2 for n in [1, 2, 3]]
+- [1, 2, 3, 1, 2, 3] || [1, 2, 3, 1, 2, 3]
+* [2, 4, 6] || [2, 4, 6]
+- 12 || 12
+why: Her elemana aynı işlemi yapıp yeni bir liste kurar. || It does the same thing to each item and builds a new list.
+
+q 1 Yalnızca çift sayıları hangisi seçer? || Which one picks only the even numbers?
+* [n for n in nums if n % 2 == 0] || [n for n in nums if n % 2 == 0]
+- [if n % 2 == 0 for n in nums] || [if n % 2 == 0 for n in nums]
+- [n % 2 == 0 for n in nums] || [n % 2 == 0 for n in nums]
+why: Süzme koşulu sona yazılır. Üçüncüsü True ve False listesi verir. || The filter goes at the end. The third gives a list of True and False.
+
+q 1 {u.id: u for u in users} ne oluşturur? || What does {u.id: u for u in users} make?
+- Bir set || A set
+- Bir liste || A list
+* Bir dict || A dict
+why: İki nokta varsa dict, yoksa süslü parantez set oluşturur. || With a colon it's a dict, without one braces make a set.
+
+q 2 "a" if n > 0 else "b" koşulu comprehension'ın neresine yazılır? || Where does "a" if n > 0 else "b" go in a comprehension?
+- for'dan sonra, süzme koşulunun yerine || After the for, where the filter goes
+* for'dan önce, üretilen değer olarak || Before the for, as the value made
+- Köşeli parantezin dışına || Outside the square brackets
+why: ["a" if n > 0 else "b" for n in nums] her eleman için bir değer üretir, sondaki if ise eleman eler. || ["a" if n > 0 else "b" for n in nums] makes a value for each item, while an if at the end drops items.
+
+q 2 sum(x.price for x in items) ile sum([x.price for x in items]) farkı nedir? || How do sum(x.price for x in items) and sum([x.price for x in items]) differ?
+- İlki sonucu yuvarlar || The first rounds the result
+- İkincisi yalnızca tam sayılarla çalışır || The second only works with whole numbers
+* İlki arada liste oluşturmaz || The first makes no list on the way
+why: Köşeli parantezsiz olan generator'dır ve değerleri tek tek verir. || Without the square brackets it's a generator, which hands values over one by one.
+
+q 3 Bu kod ne üretir? || What does this code make?
+| [c for row in [[1, 2], [3]] for c in row]
+* [1, 2, 3] || [1, 2, 3]
+- [[1, 2], [3]] || [[1, 2], [3]]
+- [[1, 3], [2]] || [[1, 3], [2]]
+why: for'lar iç içe döngüyle aynı sırada, soldan sağa okunur. Python 3.15'te [*row for row in rows] de yazılabilir. || The fors read left to right, in the order of nested loops. Python 3.15 also allows [*row for row in rows].
+
+q 3 Hangisi comprehension'a uygun değildir? || Which one doesn't suit a comprehension?
+- Kullanıcılardan e-posta listesi çıkarmak || Getting a list of emails from users
+* Her kullanıcıya e-posta göndermek || Sending each user an email
+- Boş satırları elemek || Dropping empty lines
+why: Yan etki için normal döngü yaz. Aksi halde gereksiz bir None listesi oluşur ve niyet gizlenir. || For side effects write a plain loop. Otherwise you make a pointless list of None and hide the intent.
+
+q 4 any(slow_check(x) for x in items) neden köşeli parantezle yazılandan iyidir? || Why is any(slow_check(x) for x in items) better than the one with square brackets?
+* İlk True'da durur, kalanı denetlemez || It stops at the first True and skips the rest
+- Denetimleri aynı anda çalıştırır || It runs the checks at the same time
+- Sonuçları cache'te saklar || It keeps the results in a cache
+why: Liste olsaydı bütün denetimler önce yapılırdı. || With a list, every check would run first.
+
+i 2 Comprehension'ı ne zaman kullanır, ne zaman kullanmazsın? || When do you use a comprehension, and when not?
++ Basit dönüştürme ve süzme || Simple transforming and filtering
++ Yan etkide ve karmaşık mantıkta döngü || A loop for side effects and complex logic
++ Okunabilirlik ölçüttür || Readability decides
+
+i 3 List comprehension ile generator expression'ı karşılaştır. || Compare list comprehensions and generator expressions.
++ Bellek farkı || The difference in memory
++ Generator bir kez gezilir || A generator can be gone over once
++ Uzunluk ve indeks gerekiyorsa liste || A list when you need length or indexes
+
+i 4 10 GB'lık log dosyasından en çok hata veren 10 adresi nasıl bulursun? || How do you find the 10 addresses with the most errors in a 10 GB log file?
++ Satır satır generator zinciri || A chain of generators, line by line
++ Counter ve most_common(10) || Counter and most_common(10)
++ Bellek yalnızca farklı adres sayısıyla büyür || Memory only grows with the number of distinct addresses
+
+@topic py-exceptions | Exception yönetimi | Handling exceptions
+doc: tutorial/errors.html
+match: try:, except, raise, finally:, raise ValueError, except Exception, logger.exception, from err, from e
+
+q 1 Hatayı yakalamak için hangi yapı kullanılır? || Which structure catches an error?
+- if / else || if / else
+- try / catch || try / catch
+* try / except || try / except
+why: Python'da catch yerine except yazılır. || Python writes except where other languages write catch.
+
+q 1 finally bloğu ne zaman çalışır? || When does a finally block run?
+* Hata olsa da olmasa da || Whether or not there was an error
+- Yalnızca hata olunca || Only when there was an error
+- Yalnızca hata olmayınca || Only when there was no error
+why: Dosya kapatmak gibi temizlik işleri için uygundur. || It suits cleaning up, such as closing a file.
+
+q 1 int("abc") hangi hatayı verir? || Which error does int("abc") raise?
+- TypeError || TypeError
+* ValueError || ValueError
+- KeyError || KeyError
+why: Tip doğru (metin) ama değeri sayıya çevrilemez. int([]) ise TypeError verir. || The type is fine (text) but its value can't become a number. int([]) gives a TypeError.
+
+q 2 Çıplak "except:" yazmak neden sakıncalıdır? || Why is a bare "except:" harmful?
+- Yalnızca ilk hatayı yakalar || It only catches the first error
+- Programı yavaşlatır || It slows the program down
+* Ctrl+C'yi ve kendi hatalarını da yutar || It swallows Ctrl+C and your own bugs too
+why: Beklediğin türü yaz: except ValueError. Çok genel gerekiyorsa except Exception yazıp hatayı logla. || Name the kind you expect: except ValueError. If it must be broad, write except Exception and log the error.
+
+q 2 try'daki else bölümü ne işe yarar? || What is the else part of a try for?
+- Hata yakalanınca çalışan ikinci bir plan || A second plan that runs when an error is caught
+* Hata olmadığında çalışan bölüm || The part that runs when there was no error
+- finally'nin eski adı || The old name for finally
+why: try içini kısa tutar: yalnızca hata beklenen satır orada kalır. || It keeps the try short: only the line that may fail stays there.
+
+q 3 raise OrderError("...") from err yazmanın faydası nedir? || What does raise OrderError("...") from err gain you?
+* Asıl neden traceback'te kalır || The original cause stays in the traceback
+- İlk hata kullanıcıya gösterilir || The first error is shown to the user
+- Hata loglardan gizlenir || The error is hidden from the logs
+why: Alt katmanın hatasını kendi diline çevirirken izini kaybetmezsin. "from None" ise izi bilerek gizler. || You turn a lower layer's error into your own without losing the trail. "from None" hides it on purpose.
+
+q 3 Bu kod ne döndürür? || What does this code return?
+| def f():
+|     try:
+|         return 1
+|     finally:
+|         return 2
+- 1 || 1
+* 2 || 2
+- (1, 2) || (1, 2)
+why: finally'deki return öncekini, hatta oluşan hatayı bile yutar. Python 3.14'ten beri SyntaxWarning verir. || A return in finally swallows the earlier one, and even an error on its way out. Since Python 3.14 it gives a SyntaxWarning.
+
+q 4 except* ne için vardır? || What is except* for?
+- Bütün hata türlerini tek satırda yakalamak || Catching every kind of error in one line
+- Aynı hatayı birkaç kez denemek || Trying the same error several times
+* Birlikte oluşan hataları türüne göre ayırmak || Sorting errors that came together by kind
+why: TaskGroup gibi yapılar birden çok hatayı ExceptionGroup içinde verir. except* her türü ayrı ele alır. || Things such as TaskGroup hand several errors over in an ExceptionGroup. except* deals with each kind apart.
+
+i 2 try/except/else/finally akışını anlat. || Explain the flow of try/except/else/finally.
++ Hangi bölüm ne zaman || Which part runs when
++ Özel türü yakalama || Catching a specific kind
++ with ile temizlik || Cleaning up with "with"
+
+i 3 Kendi exception sınıflarını ne zaman ve nasıl yazarsın? || When and how do you write exception classes of your own?
++ Çağıran ayırt edip davranacaksa || When the caller must tell them apart
++ Ortak bir taban sınıf || A shared base class
++ Bilgiyi alanlarda taşır || Carries details in fields
+
+i 4 Bir serviste hatalar hangi katmanda yakalanmalı? || In which layer of a service should errors be caught?
++ Yalnızca bir şey yapabilen yerde || Only where something can be done
++ Sınırda tek yerde HTTP cevabına çevrilir || Turned into HTTP responses at the edge, in one place
++ Bir kez loglanır, yutulmaz || Logged once, never swallowed
+
+@topic py-modules | Modüller, paketler ve import | Modules, packages and imports
+doc: tutorial/modules.html
+match: __name__, __main__, __init__, from ., import *, importlib, sys.path, lazy import, __all__
+
+q 1 Python'da modül nedir? || What is a module in Python?
+* İçinde kod olan bir .py dosyası || A .py file with code in it
+- Sınıfın içindeki bir fonksiyon || A function inside a class
+- Bilgisayardaki Python programı || The Python program on your computer
+why: Paket ise modülleri toplayan bir klasördür. || A package is a folder that gathers modules.
+
+q 1 from math import sqrt yazınca nasıl çağırırsın? || After from math import sqrt, how do you call it?
+- math.sqrt(9) || math.sqrt(9)
+* sqrt(9) || sqrt(9)
+- import.sqrt(9) || import.sqrt(9)
+why: Yalnızca sqrt ismi gelir. "import math" yazsaydın math.sqrt(9) derdin. || Only the name sqrt comes in. With "import math" you'd say math.sqrt(9).
+
+q 1 if __name__ == "__main__": ne işe yarar? || What is if __name__ == "__main__": for?
+- Programı daha hızlı başlatır || It starts the program faster
+- Dosyayı import edilemez yapar || It stops the file from being imported
+* Dosya doğrudan çalıştırılınca çalışır || It runs when the file is run directly
+why: Dosya başka yerden import edilince bu blok atlanır. || When the file is imported from elsewhere, the block is skipped.
+
+q 2 Projendeki dosyanın adı random.py ve import random hata veriyor. Neden? || Your project has a file called random.py, and import random misbehaves. Why?
+- random artık ayrıca kurulması gereken bir pakettir || random is now a package you have to install
+* Senin dosyan standart modülün önüne geçer || Your file comes before the standard module
+- Python büyük harfle Random yazılmasını bekler || Python expects Random with a capital
+why: Çalıştırılan betiğin klasörü önce aranır. Dosyanın adını değiştir. || The folder of the script you run is searched first. Rename the file.
+
+q 2 Aynı modül iki yerde import edilirse kodu kaç kez çalışır? || If one module is imported in two places, how many times does its code run?
+* Bir kez || Once
+- İki kez || Twice
+- Hiç || Never
+why: Modül sys.modules içinde saklanır ve sonraki import'lar onu kullanır. || The module is kept in sys.modules, and later imports use that.
+
+q 3 a.py b'yi, b.py a'yı import ediyor ve ImportError çıkıyor. Kalıcı çözüm hangisi? || a.py imports b and b.py imports a, giving an ImportError. What is the lasting fix?
+- İki dosyada da import * kullanmak || Using import * in both files
+- Dosyaların adını alfabetik sıraya koymak || Naming the files in alphabetical order
+* Ortak kısmı üçüncü bir modüle almak || Moving the shared part to a third module
+why: Döngüsel import, sorumlulukların karıştığını gösterir. import'u fonksiyon içine almak geçici çözümdür. || A circular import shows mixed responsibilities. Importing inside a function is only a stopgap.
+
+q 3 from module import * neden önerilmez? || Why is from module import * discouraged?
+- Python 3'te artık çalışmaz || It no longer works in Python 3
+* İsimlerin nereden geldiği belli olmaz || You can't tell where names come from
+- Modülü her seferinde yeniden yükler || It loads the module again each time
+why: Var olan bir ismin üstüne sessizce yazabilir, araçlar da kullanılmayanı bulamaz. || It may quietly replace a name you have, and tools can't find what's unused.
+
+q 4 Komut satırı aracın büyük kütüphaneler yüzünden 2 saniyede açılıyor. Python 3.15 ne sunar? || Your command line tool takes 2 seconds to start because of large libraries. What does Python 3.15 offer?
+- Kütüphaneleri tek dosyada birleştiren derleyici || A compiler that puts libraries in one file
+* İlk kullanımda yüklenen "lazy import" || "lazy import", which loads on first use
+- Bütün import'ları aynı anda yapan bir seçenek || An option that does all imports at once
+why: lazy import pandas yazınca modül ancak pandas'a dokunulduğunda yüklenir. İçe aktarma hatası da o ana kalır. || With lazy import pandas, the module loads when pandas is first touched. An import error waits until then too.
+
+i 2 import neyi, nerede arar? || Where does import look, and for what?
++ sys.path sırası || The order of sys.path
++ Standart kütüphane ve kurulu paketler || The standard library and installed packages
++ sys.modules'taki kayıt || What's kept in sys.modules
+
+i 3 Döngüsel import'u nasıl bulur ve çözersin? || How do you find and fix a circular import?
++ Traceback'teki import zinciri || The import chain in the traceback
++ Ortak modül ya da bağımlılığı ters çevirme || A shared module, or turning the dependency round
++ TYPE_CHECKING ile yalnızca tip için import || TYPE_CHECKING for imports needed only by types
+
+i 4 Büyüyen bir Python projesinde paket sınırlarını nasıl korursun? || How do you keep package boundaries in a growing Python project?
++ src düzeni ve özelliğe göre paketler || The src layout and packages by feature
++ __init__'te açık bir dış yüz || A clear public face in __init__
++ import-linter gibi bir denetim CI'da || A check such as import-linter in CI

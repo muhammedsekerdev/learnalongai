@@ -1,0 +1,349 @@
+@topic py-packaging | venv, uv ve pyproject.toml | venv, uv and pyproject.toml
+doc: tutorial/venv.html
+doc: https://docs.astral.sh/uv/concepts/projects/dependencies/
+doc: https://packaging.python.org/en/latest/guides/writing-pyproject-toml/
+match: [project], dependencies = [, requires-python, [tool.uv], [dependency-groups], [build-system], [project.scripts]
+
+q 1 Sanal ortam (venv) ne işe yarar? || What is a virtual environment (venv) for?
+- Programı internetten gizler || It hides the program from the internet
+* Her projenin paketlerini ayrı tutar || It keeps each project's packages apart
+- Python kodunu daha hızlı çalıştırır || It makes Python code run faster
+why: Bir proje kütüphanenin eski, öteki yeni sürümünü kullanabilir ve birbirini bozmaz. || One project can use an old version of a library and another the new one, without breaking each other.
+
+q 1 Projenin bağımlılıkları bugün hangi dosyada tanımlanır? || In which file are a project's dependencies declared today?
+- package.json || package.json
+- settings.py || settings.py
+* pyproject.toml || pyproject.toml
+why: Ad, sürüm, gereken Python ve araç ayarları da aynı dosyada durur. || The name, version, needed Python and tool settings are in the same file.
+
+q 1 uv ile projeye paket nasıl eklenir? || How do you add a package to a project with uv?
+* uv add httpx || uv add httpx
+- uv get httpx || uv get httpx
+- uv import httpx || uv import httpx
+why: Paketi kurar, pyproject.toml'a yazar ve uv.lock'u günceller. || It installs the package, writes it to pyproject.toml and updates uv.lock.
+
+q 2 .venv klasörü git'e eklenir mi? || Does the .venv folder go into git?
+- Evet, yoksa proje çalışmaz || Yes, or the project won't run
+* Hayır, dosyalardan yeniden kurulur || No, it's rebuilt from the project's files
+- Yalnızca Windows'ta eklenir || Only on Windows
+why: İçinde bilgisayara özel dosyalar vardır. pyproject.toml ve kilit dosyası yeterlidir. || It holds files specific to your computer. pyproject.toml and the lock file are enough.
+
+q 2 pyproject.toml ile uv.lock arasındaki fark nedir? || What is the difference between pyproject.toml and uv.lock?
+- İlki Windows, ikincisi Linux içindir || The first is for Windows, the second for Linux
+- İlki test, ikincisi canlı ortam içindir || The first is for tests, the second for production
+* İlki istenen aralığı, ikincisi kesin sürümleri yazar || The first has the ranges you want, the second exact versions
+why: fastapi>=0.170 bir aralıktır. Kilit dosyası, dolaylı olanlar dahil her paketin tam sürümünü ve özetini saklar. || fastapi>=0.170 is a range. The lock file keeps each package's exact version and hash, indirect ones included.
+
+q 3 CI'da "uv sync --locked" neden tercih edilir? || Why is "uv sync --locked" preferred in CI?
+- Paketleri her seferinde en yeni sürüme yükseltir || It moves packages to the newest version each time
+* Kilit dosyası güncel değilse hata verir || It fails if the lock file is out of date
+- Test paketlerini kurmadan geçer || It leaves out the test packages
+why: Herkesin ve sunucunun aynı sürümleri kullandığını garanti eder. || It makes sure that everyone, and the server, uses the same versions.
+
+q 3 pytest ve ruff nereye yazılmalı? || Where do pytest and ruff belong?
+* Geliştirme grubuna: uv add --dev || In the development group: uv add --dev
+- Ana bağımlılıklara, uygulamayla birlikte || In the main dependencies, with the application
+- Hiçbir yere, herkes elle kurar || Nowhere, everyone installs them by hand
+why: [dependency-groups] içinde dururlar ve canlı imaja girmezler (uv sync --no-dev). || They sit in [dependency-groups] and stay out of the production image (uv sync --no-dev).
+
+q 4 Bir kütüphane yayınlıyorsun. Bağımlılık sürümünü nasıl yazarsın? || You publish a library. How do you write its dependency versions?
+- Tam sürüme sabitlerim: httpx==0.29.0 || Pinned to an exact version: httpx==0.29.0
+- Sürüm yazmam, kullanıcı kendisi bulur || No version, so users work it out
+* Denenmiş geniş bir aralık: httpx>=0.27 || A wide range I've tested: httpx>=0.27
+why: Kütüphanede tam sürüm, başka paketlerle çakışma yaratır. Tam sürümü uygulamanın kilit dosyası tutar. || Exact versions in a library clash with other packages. The application's lock file holds exact versions.
+
+i 2 Yeni bir Python projesini nasıl kurarsın? || How do you set up a new Python project?
++ Sanal ortam ve pyproject.toml || A virtual environment and pyproject.toml
++ Kilit dosyası git'te || The lock file in git
++ Biçim, lint ve test araçları || Formatter, linter and test tools
+
+i 3 requirements.txt kullanan eski bir projeyi nasıl modernleştirirsin? || How do you modernise an old project that uses requirements.txt?
++ Doğrudan ve dolaylı bağımlılıkları ayırır || Tells direct dependencies from indirect ones
++ pyproject.toml ve kilit dosyası || pyproject.toml and a lock file
++ CI ve Docker'ı birlikte günceller || Updates CI and Docker along with it
+
+i 4 On Python servisinde bağımlılıkları nasıl güncel tutarsın? || How do you keep dependencies current across ten Python services?
++ Otomatik, küçük ve sık güncelleme PR'ları || Automatic, small and frequent update PRs
++ Testler ve kademeli yayın || Tests and gradual releases
++ Güvenlik taraması ve Python sürüm takvimi || Security scans and the Python release calendar
+
+@topic py-files-json | Dosyalar ve JSON | Files and JSON
+doc: library/pathlib.html
+doc: library/json.html
+match: open(, Path(, pathlib, json.loads(, json.dumps(, json.load(, .read_text(, .write_text(, csv.reader, csv.DictReader
+
+q 1 with open("a.txt") as f: yazmanın faydası nedir? || What does with open("a.txt") as f: gain you?
+- Dosyayı şifreleyerek açar || It opens the file encrypted
+- Dosya yoksa kendisi oluşturur || It makes the file if it's missing
+* Dosyayı iş bitince kapatır || It closes the file when done
+why: Blokta hata çıksa bile dosya kapanır. || The file is closed even if the block raises an error.
+
+q 1 JSON metnini Python sözlüğüne hangisi çevirir? || Which one turns JSON text into a Python dict?
+* json.loads(text) || json.loads(text)
+- json.dumps(text) || json.dumps(text)
+- dict(text) || dict(text)
+why: loads metinden okur, dumps metne çevirir. Dosya için sondaki s olmadan load ve dump vardır. || loads reads from text and dumps writes text. For files there are load and dump, without the s.
+
+q 1 Path("data") / "users.json" ne üretir? || What does Path("data") / "users.json" make?
+- Bölme hatası || A division error
+* data/users.json yolunu || The path data/users.json
+- İki ayrı yolun listesini || A list of two paths
+why: pathlib işletim sistemine uygun ayracı kendisi koyar. || pathlib puts in the right separator for the operating system.
+
+q 2 5 GB'lık bir dosyayı işlemenin uygun yolu hangisi? || What is a fitting way to process a 5 GB file?
+- f.read() ile tamamını almak || Taking it all with f.read()
+- f.readlines() ile listeye almak || Taking it into a list with f.readlines()
+* for line in f: ile satır satır gezmek || Going line by line with for line in f:
+why: Dosya nesnesi satırları tek tek verir, bellekte yalnızca biri durur. || A file object hands over lines one at a time, so only one is in memory.
+
+q 2 json.dumps({1: "a"}) sonucu geri okununca ne olur? || What do you get when json.dumps({1: "a"}) is read back?
+- {1: 'a'} || {1: 'a'}
+* {'1': 'a'} || {'1': 'a'}
+- TypeError || TypeError
+why: JSON'da anahtarlar hep metindir. Tuple da liste olarak geri gelir. || Keys in JSON are always text. A tuple comes back as a list too.
+
+q 3 json.dumps(datetime.now()) ne yapar? || What does json.dumps(datetime.now()) do?
+* TypeError verir || It raises a TypeError
+- ISO biçiminde metin üretir || It gives text in ISO form
+- Saniye sayısı üretir || It gives a number of seconds
+why: json tarih, Decimal ve UUID tanımaz. isoformat() kullan, default= ver ya da Pydantic'e bırak. || json doesn't know dates, Decimal or UUID. Use isoformat(), pass default=, or leave it to Pydantic.
+
+q 3 encoding verilmeden açılan dosya için Python 3.15'te ne değişti? || What changed in Python 3.15 for files opened without an encoding?
+- encoding yazmak zorunlu oldu || Giving an encoding became required
+- Dosyalar artık bytes olarak açılıyor || Files now open as bytes
+* Her sistemde varsayılan UTF-8 oldu || UTF-8 became the default on every system
+why: Eskiden Windows'ta sistemin kod sayfası kullanılırdı ve ş, ğ bozulabilirdi. Eski sürümler için encoding="utf-8" yaz. || Windows used the system's code page before, which could garble letters such as ş. For older versions write encoding="utf-8".
+
+q 4 Ayar dosyasını yazarken elektrik kesilirse dosya yarım kalıyor. Nasıl önlersin? || A power cut while writing a settings file leaves it half written. How do you prevent that?
+- Dosyayı iki kez üst üste yazarım || Write the file twice in a row
+* Geçici dosyaya yazıp os.replace ile değiştiririm || Write a temporary file and swap it in with os.replace
+- Dosyayı "a" (ekleme) modunda açarım || Open the file in "a" (append) mode
+why: Aynı diskte os.replace atomiktir: okuyan ya eskiyi ya yeniyi görür. Önce flush ve os.fsync gerekir. || On one disk os.replace is atomic: a reader sees the old file or the new one. Do flush and os.fsync first.
+
+i 2 Dosya okurken with neden önemlidir? || Why does "with" matter when reading files?
++ Hatada bile kapanır || Closes even on an error
++ Açık dosya sayısı sınırlıdır || The number of open files is limited
++ Yazılanın diske gitmesi || What's written reaches the disk
+
+i 3 Büyük bir JSON dosyasını belleğe sığdırmadan nasıl işlersin? || How do you process a JSON file that doesn't fit in memory?
++ JSON Lines ise satır satır || Line by line if it's JSON Lines
++ ijson gibi akış okuyucu || A streaming reader such as ijson
++ Üreten tarafı değiştirme seçeneği || The option of changing the producer
+
+i 4 Kullanıcının yüklediği dosyaları güvenle nasıl saklarsın? || How do you store files uploaded by users safely?
++ Adı kendisi üretir, yol geçişini engeller || Makes up the name, prevents path traversal
++ Boyut ve içerik denetimi || Checks size and content
++ Nesne deposu ve ayrı alan adı || Object storage and a separate domain
+
+@topic py-type-hints | Type hint'ler | Type hints
+doc: library/typing.html
+match: -> list[, -> dict[, list[str], dict[str, | None, Optional[, Union[, Any
+
+q 1 def total(price: int) -> int: satırında -> int ne anlatır? || What does -> int say in def total(price: int) -> int:?
+- Fonksiyonun aldığı değerin tipini || The type of what it takes
+* Fonksiyonun döndürdüğü tipi || The type of what it returns
+- Fonksiyonun en çok kaç kez çağrılacağını || How many times it may be called
+why: İki noktadan sonraki tip girdiyi, ok işareti ise sonucu anlatır. || The type after a colon describes the input, and the arrow the result.
+
+q 1 Çalışırken total("a") çağrılırsa Python ne yapar? || What does Python do if total("a") is called at run time?
+| def total(price: int) -> int:
+|     return price * 2
+* Yine de çalıştırır, "aa" döner || Runs it anyway and returns "aa"
+- Tip uymadığı için TypeError verir || Raises a TypeError as the type is wrong
+- "a" metnini sayıya çevirir || Turns "a" into a number
+why: Tipler çalışırken denetlenmez. Editör ve mypy gibi araçlar hatayı önceden gösterir. || Types aren't checked at run time. Editors and tools such as mypy show the mistake beforehand.
+
+q 1 Metinlerden oluşan bir liste nasıl yazılır? || How do you write a list of text?
+- list(str) || list(str)
+- str[list] || str[list]
+* list[str] || list[str]
+why: Sözlük için dict[str, int]: anahtar metin, değer sayı. || For a dict, dict[str, int]: text keys and number values.
+
+q 2 str | None ne demektir? || What does str | None mean?
+- Boş metin olabilir || It may be empty text
+* Metin ya da None olabilir || It may be text or None
+- Parametre verilmeyebilir || The argument may be left out
+why: Optional[str] ile aynıdır. Parametrenin atlanabilmesi için ayrıca "= None" gerekir. || It's the same as Optional[str]. For the argument to be left out you also need "= None".
+
+q 2 Any yazmanın sonucu nedir? || What does writing Any lead to?
+- Değer çalışırken her tipe çevrilebilir || The value can become any type at run time
+- Yalnızca Python'un kendi tipleri kabul edilir || Only Python's own types are accepted
+* O değerde tip denetimi susar || Type checking goes quiet for that value
+why: Gerçekten bilinmeyen değer için object daha güvenlidir: kullanmadan önce tipini denetlemen gerekir. || For a value you truly don't know, object is safer: you have to check its type before using it.
+
+q 3 Fonksiyon yalnızca üzerinde geziyorsa parametre tipi ne olmalı? || What should a parameter's type be if the function only loops over it?
+- list[Order] || list[Order]
+* Iterable[Order] || Iterable[Order]
+- Any || Any
+why: Girdide geniş, çıktıda dar ol: böylece liste, tuple, set ve generator kabul edilir. || Be wide in what you take and narrow in what you give: this accepts lists, tuples, sets and generators.
+
+q 3 Bu kod sayesinde tip denetleyici ne bilir? || What does the type checker know thanks to this code?
+| def send(user: User | None) -> None:
+|     if user is None:
+|         return
+|     print(user.email)
+* print satırında user'ın None olmadığını || That user isn't None on the print line
+- user'ın hiçbir zaman None gelmediğini || That user is never passed as None
+- email'in dolu bir metin olduğunu || That email is text with content
+why: Buna tip daraltma (narrowing) denir. isinstance ve is None denetimleri tipi daraltır. || This is narrowing. isinstance and is None checks narrow a type.
+
+q 4 JSON'dan gelen, sabit anahtarlı bir sözlüğü sınıf yazmadan tiplemek istiyorsun. Hangisi uygun? || You want to type a dict from JSON with fixed keys, without writing a class for it. Which fits?
+- NamedTuple || NamedTuple
+- dict[str, Any] || dict[str, Any]
+* TypedDict || TypedDict
+why: TypedDict çalışırken sıradan bir dict'tir, anahtarları yalnızca tip denetleyici bilir. Veriyi doğrulamak için Pydantic gerekir. || At run time a TypedDict is a plain dict, and only the type checker knows its keys. To validate data you need Pydantic.
+
+i 2 Type hint'ler ne kazandırır? || What do type hints gain you?
++ Editör desteği ve erken hata || Editor help and early errors
++ Belge görevi görür || They act as documentation
++ Çalışırken denetlenmez || Not checked at run time
+
+i 3 Tipsiz bir projeye type hint'leri nasıl eklersin? || How do you add type hints to an untyped project?
++ Sınırlardan ve sık kullanılan modüllerden başlar || Begins with the edges and much-used modules
++ mypy'yi modül modül sıkılaştırır || Tightens mypy module by module
++ Any ve ignore sayısını izler || Tracks the number of Any and ignore
+
+i 4 Type hint'in çalışırken de kullanıldığı yerlere örnek ver. || Give examples of where type hints are used at run time.
++ FastAPI ve Pydantic, dataclass || FastAPI and Pydantic, dataclasses
++ Annotated ile ek bilgi || Extra details with Annotated
++ 3.14'ten beri annotation'ların geç hesaplanması || Annotations worked out lazily since 3.14
+
+@topic py-type-checking | Generics, mypy ve ruff | Generics, mypy and ruff
+doc: https://mypy.readthedocs.io/en/stable/generics.html
+doc: https://docs.astral.sh/ruff/linter/
+doc: library/typing.html
+match: TypeVar(, Generic[, [tool.mypy], [tool.ruff], # type: ignore, # noqa, Self, overload, Literal[, cast(, def first[T]
+
+q 1 mypy ne yapar? || What does mypy do?
+- Kodu derleyip hızlandırır || It compiles code to make it faster
+- Testleri çalıştırıp raporlar || It runs tests and reports
+* Kodu çalıştırmadan tipleri denetler || It checks types without running the code
+why: "Bu fonksiyon None da döndürebilir" gibi hataları önceden bulur. || It finds mistakes such as "this function may also return None" beforehand.
+
+q 1 ruff ne için kullanılır? || What is ruff used for?
+* Biçimlendirme ve kod kurallarını denetleme || Formatting and checking code rules
+- Veritabanı tablolarını oluşturma || Creating database tables
+- Paketleri internete yayınlama || Publishing packages online
+why: ruff check hataları ve kullanılmayan import'ları bulur, ruff format kodu aynı biçime sokar. || ruff check finds mistakes and unused imports, and ruff format gives code one style.
+
+q 1 Literal["asc", "desc"] tipi neye izin verir? || What does the type Literal["asc", "desc"] allow?
+- Dört harften kısa her metne || Any text shorter than five letters
+* Yalnızca bu iki metne || Only these two texts
+- Her metne, bunlar örnektir || Any text, as these are examples
+why: "acs" gibi bir yazım hatasını tip denetleyici yakalar. || The type checker catches a typo such as "acs".
+
+q 2 Bu fonksiyondaki T ne sağlar? || What does T do in this function?
+| def first[T](items: list[T]) -> T:
+|     return items[0]
+- Listenin yalnızca metin taşımasını || It makes the list hold only text
+* Listedeki tip neyse onun dönmesini || It returns whatever type the list holds
+- Fonksiyonun daha hızlı çalışmasını || It makes the function run faster
+why: first([1, 2]) için sonuç int, metin listesi için str bilinir. Bu yazım Python 3.12 ile geldi, öncesinde TypeVar vardı. || For first([1, 2]) the result is known as int, for a list of text as str. This form came with Python 3.12; before that there was TypeVar.
+
+q 2 # type: ignore yazman gerekti. Doğrusu hangisi? || You need a # type: ignore. Which is the right way?
+- Dosyanın başına yazıp hepsini susturmak || Putting it at the top to silence everything
+- Bütün parametreleri Any yapmak || Making every parameter Any
+* Hata kodunu yazmak: ignore[arg-type] || Naming the error code: ignore[arg-type]
+why: Yalnızca o hata susar, yeni bir hata yine görünür. warn_unused_ignores gereksiz kalanları bulur. || Only that error is silenced and a new one still shows. warn_unused_ignores finds those no longer needed.
+
+q 3 list[Dog] neden list[Animal] isteyen yere verilemez? || Why can't a list[Dog] go where a list[Animal] is wanted?
+- Dog sınıfı Animal'dan türemediği için || Because Dog doesn't derive from Animal
+* Alan taraf listeye bir Cat ekleyebileceği için || Because the receiver could add a Cat to it
+- Listeler tip parametresi alamadığı için || Because lists can't take a type parameter
+why: Değiştirilebilen koleksiyonlar invariant'tır. Yalnızca okunuyorsa Sequence[Animal] yaz, o kabul eder. || Collections that can change are invariant. If it's only read, write Sequence[Animal], which accepts it.
+
+q 3 Zincirleme çağrılan bir metot alt sınıfın tipini döndürmeli. Ne yazarsın? || A method made for chaining should return the subclass's type. What do you write?
+* -> Self || -> Self
+- -> object || -> object
+- -> type || -> type
+why: Self, metodun çağrıldığı nesnenin sınıfıdır. Alt sınıfta çağrılınca alt sınıf bilinir. || Self is the class of the object the method is called on, so in a subclass it's the subclass.
+
+q 4 mypy strict açılınca eski projede 4.000 hata çıktı. Ne yaparsın? || Turning on mypy strict shows 4,000 errors in an old project. What do you do?
+- Hepsini tek bir PR'da düzeltirim || Fix them all in a single PR
+- mypy'yi projeden tamamen kaldırırım || Take mypy out of the project
+* Yeni kodda açar, eskileri modül modül alırım || Turn it on for new code and take old modules one by one
+why: [[tool.mypy.overrides]] ile modül bazında ayar yapılır. CI hata sayısının artmasına izin vermez. || Set it per module with [[tool.mypy.overrides]]. CI doesn't let the number of errors grow.
+
+i 2 Lint, biçimlendirme ve tip denetiminin farkını anlat. || Explain linting, formatting and type checking.
++ Her birinin bulduğu sorun || What each one finds
++ Editörde, pre-commit'te ve CI'da çalışması || Run in the editor, in pre-commit and in CI
++ Tartışmayı kişilerden araca taşır || Moves the debate from people to a tool
+
+i 3 Generic bir sınıf yazma ihtiyacına örnek ver. || Give an example of needing a generic class.
++ Repository[T] ya da Page[T] || Repository[T] or Page[T]
++ Sınır koyma: T: Base || A bound: T: Base
++ Any'den farkı || How it differs from Any
+
+i 4 Tip denetiminin veremediği güvenceyi nasıl tamamlarsın? || How do you cover what type checking can't guarantee?
++ Dış veriyi sınırda doğrular || Validates outside data at the edge
++ İş kuralları için test || Tests for business rules
++ cast ve ignore'u gözden geçirir || Reviews cast and ignore
+
+@topic py-supply-chain | Bağımlılık güvenliği | Dependency security
+doc: https://pip.pypa.io/en/stable/topics/secure-installs/
+doc: https://docs.pypi.org/trusted-publishers/
+doc: https://docs.astral.sh/uv/concepts/projects/sync/
+match: --require-hashes, --index-url, --extra-index-url, exclude-newer, pip-audit, [[tool.uv.index]], sha256:
+
+q 1 pip install ile bir paket kurunca neye güvenmiş olursun? || What do you trust when you pip install a package?
+* Paketi yazanların koduna || The code of the people who wrote it
+- Python ekibinin her paketi incelemesine || The Python team reviewing every package
+- Paketin internete erişemeyeceğine || The package having no internet access
+why: PyPI'ye herkes yükleyebilir. Kurulan kod senin yetkilerinle çalışır. || Anyone can upload to PyPI. What you install runs with your rights.
+
+q 1 "requests" yerine "reqeusts" kurmak neden tehlikelidir? || Why is installing "reqeusts" for "requests" dangerous?
+- pip yanlış adı düzeltip iki paketi birden kurar || pip corrects the name and installs both
+* Adı benzeyen paket zararlı olabilir || A package with a similar name may be malicious
+- Yanlış ad bütün paketleri siler || A wrong name removes all packages
+why: Buna typosquatting denir. Adı resmi dokümandan kopyala. || That's typosquatting. Copy the name from the official docs.
+
+q 1 Bilinen güvenlik açığı olan paketleri ne bulur? || What finds packages with known security holes?
+- pytest || pytest
+- ruff format || ruff format
+* pip-audit || pip-audit
+why: Kurulu sürümleri açık veritabanıyla karşılaştırır. CI'da düzenli çalıştır. || It compares installed versions with a database of holes. Run it regularly in CI.
+
+q 2 Kilit dosyasındaki hash'ler neyi engeller? || What do the hashes in a lock file prevent?
+- Paketin yavaş çalışmasını || The package running slowly
+* Aynı sürümün içeriğinin değişmesini || The same version arriving with other content
+- Paketin yeni sürümünün çıkmasını || A new version coming out
+why: İndirilen dosyanın özeti tutmazsa kurulum durur. || If the download's hash doesn't match, the install stops.
+
+q 2 Yeni bir paket eklemeden önce en anlamlı kontrol hangisi? || What is the most useful check before adding a new package?
+* Bakımı, kullanımı ve gerçekten gerekip gerekmediği || Its upkeep, its use, and whether you need it
+- Adının kısa ve akılda kalıcı olması || Its name being short and easy to remember
+- README dosyasında çok sayıda rozet bulunması || Its README having many badges
+why: On satırla yazılabilecek iş için eklenen her paket, yıllarca takip edilecek bir risktir. || Every package added for ten lines of work is a risk to follow for years.
+
+q 3 Şirket içi "acme-utils" paketi için --extra-index-url kullanılıyor. Risk nedir? || --extra-index-url is used for the in-house package "acme-utils". What is the risk?
+- İç paket, sunucu yavaşlayınca kurulamaz || The in-house package can't install when the server is slow
+- pip iki adresi aynı anda kullanamaz || pip can't use two addresses at once
+* PyPI'deki aynı adlı yabancı paket kurulabilir || A stranger's package of the same name on PyPI may be installed
+why: Buna dependency confusion denir: pip iki kaynağı eşit sayar. uv'de paketi [tool.uv.sources] ile tek indekse bağla. || That's dependency confusion: pip treats both sources alike. In uv, tie the package to one index with [tool.uv.sources].
+
+q 3 PyPI'ye yayın için "trusted publishing" ne sağlar? || What does "trusted publishing" give you for releases to PyPI?
+- Paketin PyPI ekibince onaylanmasını || Approval of the package by the PyPI team
+* CI'nın kalıcı token olmadan yayınlamasını || CI publishing without a long-lived token
+- Paketin yalnızca ücretli üyelere açılmasını || The package being open to paying members only
+why: GitHub Actions gibi bir CI kısa ömürlü kimlik alır, çalınacak kalıcı bir sır kalmaz. || A CI such as GitHub Actions gets a short-lived identity, so there's no lasting secret to steal.
+
+q 4 Popüler bir paketin yeni sürümü ele geçirildi ve 6 saat sonra kaldırıldı. Seni en çok ne korurdu? || A new release of a popular package was hijacked and pulled 6 hours later. What would have protected you most?
+- Her derlemede en yeni sürümü kurmak || Installing the newest version in each build
+* Kilit dosyası ve yeni sürümler için bekleme süresi || A lock file and a waiting time for new releases
+- Paketi kurduktan sonra README'sini okumak || Reading its README after the install
+why: uv'deki exclude-newer, birkaç günden yeni sürümleri görmezden gelir. Acil güvenlik yamaları için istisna tanı. || exclude-newer in uv ignores releases younger than a few days. Allow exceptions for urgent security fixes.
+
+i 2 Projene yeni bir kütüphane eklerken nelere bakarsın? || What do you look at when adding a library to your project?
++ Bakım, lisans, kullanım || Upkeep, licence, use
++ Kendi bağımlılıkları || Its own dependencies
++ Standart kütüphane yeter mi || Whether the standard library is enough
+
+i 3 Bir bağımlılıkta kritik açık duyuruldu. Ne yaparsın? || A critical hole is announced in a dependency. What do you do?
++ Hangi servislerde olduğunu bulur || Finds which services have it
++ Gerçekten etkilenip etkilenmediğine bakar || Checks whether they're really affected
++ Günceller ya da geçici önlem alır || Updates, or takes a temporary measure
+
+i 4 Şirket genelinde Python paket güvenliğini nasıl kurarsın? || How do you set up Python package security across a company?
++ İç indeks ya da proxy || An in-house index or proxy
++ Kilit, hash, tarama ve SBOM || Locks, hashes, scans and an SBOM
++ CI yetkilerini daraltır || Narrows what CI may do

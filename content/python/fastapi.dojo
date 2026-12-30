@@ -1,0 +1,625 @@
+@topic fastapi-routing | Routing ve parametreler | Routing and parameters
+doc: https://fastapi.tiangolo.com/tutorial/path-params/
+doc: https://fastapi.tiangolo.com/tutorial/query-params/
+match: @app.get(, @app.post(, @router.get(, @router.post(, @app.put(, @app.delete(, Path(), Query(, FastAPI()
+
+q 1 @app.get("/orders") ne anlatır? || What does @app.get("/orders") say?
+- /orders dosyasını diskten oku || Read the file /orders from disk
+- /orders adresine istek gönder || Send a request to /orders
+* /orders'a GET gelince bu fonksiyonu çalıştır || Run this function on a GET to /orders
+why: Decorator fonksiyonu adres ve HTTP metoduyla eşler. || The decorator ties the function to an address and an HTTP method.
+
+q 1 /orders/5 adresindeki 5 fonksiyona nasıl gelir? || How does the 5 in /orders/5 reach the function?
+* "/orders/{id}" yazıp id parametresi alarak || With "/orders/{id}" and a parameter id
+- request.args[5] okunarak || By reading request.args[5]
+- Kendiliğinden global bir değişkene yazılarak || Through a global variable, by itself
+why: id: int yazarsan metin sayıya çevrilir ve doğrulanır. || If you write id: int, the text is turned into a number and checked.
+
+q 1 FastAPI'nin hazır API dokümanı hangi adrestedir? || At which address is FastAPI's ready-made API documentation?
+- /admin || /admin
+* /docs || /docs
+- /help || /help
+why: Tiplerden OpenAPI şeması üretir ve /docs'ta denenebilir bir sayfa gösterir. || It makes an OpenAPI schema from your types and shows a page to try it at /docs.
+
+q 2 Bu adrese /orders?limit=abc ile gelinirse ne döner? || What comes back for /orders?limit=abc?
+| @app.get("/orders")
+| def orders(limit: int = 10): ...
+- limit 10 kabul edilir || limit is taken as 10
+- 500 döner || A 500
+* 422 döner || A 422
+why: Yolda geçmeyen parametre query'den okunur. Tipe uymayan değer, hangi alanın hatalı olduğunu yazan bir 422 verir. || A parameter that isn't in the path is read from the query. A value of the wrong type gives a 422 naming the field.
+
+q 2 /users/me isteğine 422 dönüyor. Neden? || A request to /users/me gets a 422. Why?
+| @app.get("/users/{id}")
+| def user(id: int): ...
+|
+| @app.get("/users/me")
+| def me(): ...
+* İlk eşleşen rota çalışır, "me" int olamaz || The first match wins, and "me" isn't an int
+- "me" FastAPI'de ayrılmış bir kelimedir || "me" is a reserved word in FastAPI
+- Aynı ön ekle iki rota yazılamaz || Two routes can't share a prefix
+why: Rotalar yazıldıkları sırayla denenir. Sabit adresi (/users/me) üste al. || Routes are tried in the order they're written. Put the fixed one (/users/me) first.
+
+q 3 ?tag=a&tag=b değerlerini listeye almak için ne yazılır? || What do you write to get ?tag=a&tag=b as a list?
+- tag: str || tag: str
+- tag: tuple = () || tag: tuple = ()
+* tag: Annotated[list[str], Query()] || tag: Annotated[list[str], Query()]
+why: Query() olmadan list tipi istek gövdesi sayılır. || Without Query() a list type is taken as the request body.
+
+q 3 def ile async def yazılan endpoint nasıl çalıştırılır? || How are endpoints written with def and with async def run?
+- İkisi de ana event loop içinde çalışır || Both run on the main event loop
+* def thread havuzunda, async def event loop'ta || def in a thread pool, async def on the event loop
+- def her istekte yeni bir süreç açar || def starts a new process for each request
+why: async def içinde requests ya da time.sleep gibi bloklayan çağrı bütün istekleri durdurur. Bloklayan kütüphane varsa def yaz. || Inside async def, a blocking call such as requests or time.sleep stops all requests. With a blocking library write def.
+
+q 4 Liste adresinde limit için üst sınır neden konur? || Why give limit an upper bound on a list address?
+| limit: Annotated[int, Query(ge=1, le=100)] = 20
+- Büyük sayılar JSON'a yazılamadığı için || Because large numbers don't fit in JSON
+* Tek istek bütün tabloyu çekmesin diye || So one request can't pull the whole table
+- OpenAPI şeması sınırsız sayı kabul etmediği için || Because OpenAPI doesn't accept unbounded numbers
+why: Sınır, belleği ve veritabanını korur. Kural şemada da görünür. || The bound protects memory and the database. The rule also shows in the schema.
+
+i 2 Path, query ve body parametrelerini ne zaman kullanırsın? || When do you use path, query and body parameters?
++ Path: kaynağın kimliği || Path: which resource
++ Query: süzme, sıralama, sayfa || Query: filters, order, page
++ Body: oluşturulan ya da değişen veri || Body: data being made or changed
+
+i 3 FastAPI'yi Flask ya da Django ile karşılaştır. || Compare FastAPI with Flask or Django.
++ Tiplerden doğrulama ve doküman || Validation and docs from types
++ Async desteği || Async support
++ Django'nun hazır ORM ve admin'i || Django's ready ORM and admin
+
+i 4 Bir endpoint'in async mi def mi olacağına nasıl karar verirsin? || How do you decide whether an endpoint is async or def?
++ Kullanılan sürücü ve kütüphanelere bakar || Looks at the drivers and libraries used
++ Thread havuzunun sınırı || The limit of the thread pool
++ Yük testiyle ölçer || Measures with a load test
+
+@topic fastapi-validation | Pydantic ile doğrulama | Validation with Pydantic
+doc: https://fastapi.tiangolo.com/tutorial/body/
+doc: https://docs.pydantic.dev/latest/concepts/models/
+doc: https://docs.pydantic.dev/latest/concepts/validators/
+match: BaseModel, Field(, @field_validator, @model_validator, model_config, ConfigDict, model_dump(, model_validate(, EmailStr
+
+q 1 Pydantic modeli ne işe yarar? || What is a Pydantic model for?
+- Veritabanı tablosunu kendisi oluşturur || It creates the database table
+* Gelen verinin biçimini tanımlar ve denetler || It describes and checks incoming data
+- Sayfanın HTML'ini üretir || It makes the page's HTML
+why: class OrderIn(BaseModel) içine alanları ve tiplerini yazarsın. || You write the fields and their types in class OrderIn(BaseModel).
+
+q 1 Bir alanı isteğe bağlı yapan hangisidir? || Which one makes a field optional?
+- note: str || note: str
+- note: str | None || note: str | None
+* note: str | None = None || note: str | None = None
+why: İsteğe bağlı olmayı varsayılan değer sağlar. Tek başına "| None" yalnızca null gönderilebileceğini söyler. || The default makes it optional. "| None" alone only says that null may be sent.
+
+q 1 price: Decimal = Field(gt=0) ne ister? || What does price: Decimal = Field(gt=0) ask for?
+* 0'dan büyük bir sayı || A number greater than 0
+- En çok 0 karakter || At most 0 characters
+- Tam olarak 0 || Exactly 0
+why: gt "greater than" demektir. 0 da kabul edilsin istersen ge yaz. || gt means "greater than". If 0 is fine too, write ge.
+
+q 2 Modelde olmayan bir alan gönderilirse varsayılan davranış nedir? || What happens by default when a field that isn't in the model is sent?
+- 422 hatası döner || A 422 is returned
+* Alan sessizce yok sayılır || The field is quietly ignored
+- Alan modele eklenir || The field is added to the model
+why: Katı olmak için model_config = ConfigDict(extra="forbid") yaz. || To be strict write model_config = ConfigDict(extra="forbid").
+
+q 2 {"qty": "3"} gönderildi, alan qty: int. Ne olur? || {"qty": "3"} is sent and the field is qty: int. What happens?
+- 422 döner, çünkü değer metindir || A 422, as the value is text
+- qty "3" metni olarak kalır || qty stays the text "3"
+* qty 3 sayısına çevrilir || qty becomes the number 3
+why: Pydantic varsayılan olarak makul dönüşümleri yapar. Kesin tip için strict=True kullanılır. "3.5" ise hata verir. || Pydantic makes sensible conversions by default. For exact types use strict=True. "3.5" would be an error.
+
+q 3 PATCH isteğinde yalnızca gönderilen alanları güncellemek için ne kullanılır? || What do you use to update only the fields sent in a PATCH?
+* model_dump(exclude_unset=True) || model_dump(exclude_unset=True)
+- model_dump(exclude_none=True) || model_dump(exclude_none=True)
+- model_dump_json() || model_dump_json()
+why: exclude_none, bilerek null gönderilen alanı da atar. exclude_unset ikisini ayırır. || exclude_none also drops a field sent as null on purpose. exclude_unset tells the two apart.
+
+q 3 "Bitiş tarihi başlangıçtan sonra olmalı" kuralı nereye yazılır? || Where does the rule "the end date must be after the start" go?
+- İki ayrı @field_validator içine || In two separate @field_validator methods
+* @model_validator(mode="after") içine || In a @model_validator(mode="after")
+- Field(gt=start) olarak alana || On the field, as Field(gt=start)
+why: Kural birden çok alana baktığı için bütün model hazır olunca çalışmalıdır. || The rule looks at several fields, so it must run once the whole model is ready.
+
+q 4 "Bu e-posta kayıtlı mı?" denetimi Pydantic validator içinde olmalı mı? || Should "is this email taken?" be checked in a Pydantic validator?
+- Evet, bütün kurallar modelde toplanmalıdır || Yes, all rules should be in the model
+- Evet, ama yalnızca async validator ile || Yes, but only in an async validator
+* Hayır, veritabanı işi servis katmanında olmalı || No, database work belongs in the service layer
+why: Model veritabanına bağlanırsa her yerde kurulamaz. Asıl garantiyi UNIQUE kısıtı verir, çünkü denetimle kayıt arasında başkası ekleyebilir. || If the model needs a database, you can't build it everywhere. The UNIQUE constraint is the real guarantee, as someone may add it between the check and the insert.
+
+i 2 Gelen veriyi neden sunucuda doğrularsın? || Why do you validate incoming data on the server?
++ İstemci atlatılabilir || The client can be bypassed
++ Anlaşılır hata mesajı || Clear error messages
++ İçerideki kod güvenle çalışır || The code inside can trust it
+
+i 3 Create, update ve cevap için ayrı modeller kullanır mısın? || Do you use separate models for create, update and response?
++ Alanları farklıdır || Their fields differ
++ İstemci id ya da rol gönderemez || Clients can't send an id or role
++ Ortak alanlar için taban model || A base model for shared fields
+
+i 4 Büyük gövdelerde doğrulama yavaşladı. Ne yaparsın? || Validation has got slow for large bodies. What do you do?
++ Ölçer, boyut sınırı koyar || Measures, and limits the size
++ Python validator'larını azaltır || Uses fewer validators written in Python
++ model_validate_json ve toplu iş || model_validate_json and batch work
+
+@topic fastapi-responses | Response model ve durum kodları | Response models and status codes
+doc: https://fastapi.tiangolo.com/tutorial/response-model/
+doc: https://fastapi.tiangolo.com/tutorial/response-status-code/
+match: response_model, status_code=, status.HTTP_, JSONResponse, StreamingResponse, FileResponse, Response(
+
+q 1 Endpoint bir dict döndürürse istemciye ne gider? || If an endpoint returns a dict, what does the client get?
+* JSON || JSON
+- HTML || HTML
+- Python nesnesi || A Python object
+why: FastAPI dict, list ve modelleri kendiliğinden JSON'a çevirir. || FastAPI turns dicts, lists and models into JSON by itself.
+
+q 1 Yeni kayıt oluşturan POST için uygun durum kodu hangisi? || Which status code fits a POST that creates a record?
+- 200 || 200
+* 201 || 201
+- 302 || 302
+why: @app.post("/orders", status_code=201) yazılır. || You write @app.post("/orders", status_code=201).
+
+q 1 response_model ne için kullanılır? || What is response_model for?
+- İsteğin gövdesini doğrulamak || Validating the request's body
+- Cevabı cache'te saklamak || Keeping the response in a cache
+* Cevapta hangi alanların olacağını belirlemek || Deciding which fields the response has
+why: Aynı işi fonksiyonun dönüş tipi de yapar: -> UserOut. || The function's return type does the same: -> UserOut.
+
+q 2 Kullanıcı nesnesini doğrudan döndürmenin riski nedir? || What is the risk of returning the user object as it is?
+- Cevap JSON'a çevrilemez || The response can't become JSON
+* password_hash gibi alanlar dışarı sızar || Fields such as password_hash leak out
+- Kullanıcı veritabanından silinir || The user is deleted from the database
+why: Yalnızca gereken alanları taşıyan bir UserOut modeli döndür, fazlası ayıklanır. || Return a UserOut model with just the fields needed, and the rest is filtered out.
+
+q 2 Başarılı silme işleminde gövdesiz cevap nasıl verilir? || How do you give a response with no body after a delete?
+- return {} ile 200 || 200 with return {}
+- return "" ile 404 || 404 with return ""
+* status_code=204 ile || With status_code=204
+why: 204 "başarılı, gösterecek içerik yok" demektir. Fonksiyon None döndürür. || 204 means "done, with no content to show". The function returns None.
+
+q 3 Döndürdüğün veri response_model'e uymuyorsa istemci ne görür? || What does the client see if your data doesn't fit the response_model?
+* 500 || 500
+- 422 || 422
+- 200 ve eksik alanlar || 200 with missing fields
+why: Hata istemcinin değil sunucunundur. Log'da ResponseValidationError olarak görünür. || The fault is the server's, not the client's. It shows in the log as ResponseValidationError.
+
+q 3 SQLAlchemy nesnesini Pydantic modeline çevirmek için ne gerekir? || What is needed to turn a SQLAlchemy object into a Pydantic model?
+- Nesneyi önce json.dumps ile yazmak || Writing it with json.dumps first
+* ConfigDict(from_attributes=True) || ConfigDict(from_attributes=True)
+- Modeli Base sınıfından türetmek || Deriving the model from Base
+why: Pydantic böylece dict anahtarı yerine nesnenin alanlarını okur. İlişki alanı varsa tembel yükleme tetiklenebilir, önceden yükle. || Pydantic then reads attributes, not dict keys. A relationship field may trigger lazy loading, so load it beforehand.
+
+q 4 200 MB'lık bir CSV dışa aktarımı belleği dolduruyor. Hangisi uygun? || A 200 MB CSV export fills memory. Which fits?
+- Cevabı sıkıştırılmış tek JSON olarak vermek || Giving the answer as one compressed JSON
+- response_model'i kaldırıp dict döndürmek || Dropping response_model and returning a dict
+* Satırları üreten generator ile StreamingResponse || StreamingResponse with a generator of rows
+why: Satırlar veritabanından parça parça okunup gönderilir. Çok uzun işlerde dosyayı arka planda hazırlayıp bağlantı vermek daha iyidir. || Rows are read from the database in pieces and sent. For very long jobs, prepare the file in the background and give a link.
+
+i 2 Sık kullandığın durum kodlarını anlat. || Explain the status codes you use often.
++ 200, 201, 204 || 200, 201, 204
++ 400, 401, 403, 404, 409, 422 || 400, 401, 403, 404, 409, 422
++ 500 sunucunun hatasıdır || 500 is the server's fault
+
+i 3 API cevabını veritabanı modelinden neden ayırırsın? || Why do you keep API responses apart from database models?
++ Sızıntıyı önler || Prevents leaks
++ Tablo değişince API bozulmaz || The API survives table changes
++ Sözleşme açıkça görünür || The contract is explicit
+
+i 4 Yayındaki bir cevabın alan adını değiştirmen gerekiyor. Nasıl yaparsın? || You must rename a field in a live response. How do you do it?
++ İki alanı bir süre birlikte verir || Gives both fields for a while
++ Kullanımı ölçer, tarih duyurur || Measures use and announces a date
++ Sürümleme ya da sözleşme testi || Versioning or contract tests
+
+@topic fastapi-depends | Depends ile dependency injection | Dependency injection with Depends
+doc: https://fastapi.tiangolo.com/tutorial/dependencies/
+doc: https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/
+match: Depends(, Annotated[, yield session, yield db, dependencies=[, SessionDep, CurrentUser
+
+q 1 Depends(get_db) ne yapar? || What does Depends(get_db) do?
+- get_db'yi program açılırken bir kez çalıştırır || It runs get_db once when the program starts
+- get_db'yi arka plan işine çevirir || It turns get_db into a background job
+* get_db'yi çalıştırıp sonucunu parametreye verir || It runs get_db and passes in the result
+why: Endpoint neye ihtiyacı olduğunu söyler, onu FastAPI hazırlar. || The endpoint says what it needs and FastAPI prepares it.
+
+q 1 Dependency olarak ne verilebilir? || What can be a dependency?
+* Çağrılabilen her şey: fonksiyon ya da sınıf || Anything callable: a function or class
+- Yalnızca Depends'ten türeyen sınıflar || Only classes derived from Depends
+- Yalnızca async fonksiyonlar || Only async functions
+why: Bir container'a kayıt yapılmaz, fonksiyonun kendisi yazılır. || You register nothing in a container; you name the function itself.
+
+q 1 Oturum açmış kullanıcıyı 20 endpoint'te almak için en iyi yol hangisi? || What is the best way to get the signed-in user in 20 endpoints?
+- Token çözme kodunu 20 yere kopyalamak || Copying the token code to 20 places
+* get_current_user dependency'si yazmak || Writing a get_current_user dependency
+- Kullanıcıyı global bir değişkende tutmak || Keeping the user in a global variable
+why: Global değişken istekler arasında karışır. Dependency her istek için ayrı çalışır. || A global gets mixed up between requests. A dependency runs for each request on its own.
+
+q 2 Bu dependency'de close ne zaman çalışır? || When does close run in this dependency?
+| def get_db():
+|     db = Session()
+|     try:
+|         yield db
+|     finally:
+|         db.close()
+- yield'den hemen sonra, endpoint'ten önce || Right after yield, before the endpoint
+* İstek işlendikten sonra || After the request has been handled
+- Sunucu kapanırken || When the server shuts down
+why: yield öncesi hazırlık, sonrası temizliktir. Hata olsa da finally çalışır. || Before the yield is set-up and after it is clean-up. finally runs even after an error.
+
+q 2 Aynı istekte iki yer Depends(get_db) kullanıyor. Kaç kez çalışır? || Two places use Depends(get_db) in one request. How many times does it run?
+- İki kez || Twice
+- Hiç, ilk istekten saklanır || Never, it's kept from the first request
+* Bir kez || Once
+why: Sonuç istek boyunca saklanır. Her seferinde yenisi gerekirse use_cache=False verilir. || The result is kept for the request. If you need a new one each time pass use_cache=False.
+
+q 3 Annotated[Session, Depends(get_db)] yazımının faydası nedir? || What do you gain by writing Annotated[Session, Depends(get_db)]?
+* Tekrar kullanılabilir bir tip olur: SessionDep || It becomes a type you can reuse: SessionDep
+- Dependency yalnızca bir kez, açılışta çalışır || The dependency runs only once, at start-up
+- Session doğrulanıp şemaya eklenir || The session is validated and put in the schema
+why: SessionDep = Annotated[...] bir kez yazılır, endpoint'ler db: SessionDep der. Fonksiyon FastAPI dışından da normal çağrılabilir. || SessionDep = Annotated[...] is written once and endpoints say db: SessionDep. The function can also be called normally outside FastAPI.
+
+q 3 Bir router'daki bütün adresler için yetki denetimi nasıl zorunlu kılınır? || How do you make a permission check required for all addresses in a router?
+- Her fonksiyonun ilk satırına if yazarak || By writing an if on each function's first line
+* APIRouter(dependencies=[Depends(require_admin)]) || APIRouter(dependencies=[Depends(require_admin)])
+- Router'ın adını "admin" yaparak || By naming the router "admin"
+why: Yeni eklenen adres de kendiliğinden korunur, unutulamaz. || An address added later is protected too, and can't be forgotten.
+
+q 4 ASP.NET Core'daki singleton servisin FastAPI'deki karşılığı nedir? || What is the FastAPI counterpart of a singleton service in ASP.NET Core?
+- Depends(service, scope="singleton") || Depends(service, scope="singleton")
+- Her istekte yeni HTTP istemcisi açan dependency || A dependency that opens a new HTTP client per request
+* lifespan'de oluşturulup app.state'te tutulan nesne || An object made in lifespan and kept in app.state
+why: Bağlantı havuzu gibi pahalı nesneler açılışta bir kez oluşur, kapanışta kapatılır. Dependency onu yalnızca okur. || Costly objects such as connection pools are made once at start and closed at shutdown. The dependency just reads them.
+
+i 2 Dependency injection'ın faydasını bir örnekle anlat. || Explain the benefit of dependency injection with an example.
++ Testte sahte nesne verilebilir || You can pass a fake in tests
++ Tekrar eden hazırlık tek yerde || Repeated set-up in one place
++ Neye ihtiyaç olduğu imzada görünür || The signature shows what's needed
+
+i 3 yield'li dependency ile transaction yönetimini anlat. || Explain managing a transaction with a yield dependency.
++ Başarıda commit, hatada rollback || Commit on success, rollback on error
++ Çıkış kodunun cevaptan sonra çalışabilmesi || Exit code may run after the response
++ Bu yüzden commit'i endpoint'te yapma seçeneği || Hence the option to commit in the endpoint
+
+i 4 FastAPI'de iş mantığını Depends'e bağımlı olmadan nasıl kurarsın? || How do you build business logic in FastAPI that doesn't depend on Depends?
++ Servisler düz parametre alır || Services take plain parameters
++ Depends yalnızca en dış katmanda || Depends only in the outermost layer
++ Aynı kod worker ve CLI'da çalışır || The same code runs in workers and the CLI
+
+@topic fastapi-middleware | Middleware, CORS ve lifespan | Middleware, CORS and lifespan
+doc: https://fastapi.tiangolo.com/tutorial/middleware/
+doc: https://fastapi.tiangolo.com/tutorial/cors/
+doc: https://fastapi.tiangolo.com/advanced/events/
+match: add_middleware(, @app.middleware, call_next, CORSMiddleware, allow_origins, lifespan, app.state, GZipMiddleware
+
+q 1 Middleware ne zaman çalışır? || When does middleware run?
+- Yalnızca hata olduğunda || Only when there's an error
+* Her istekte, endpoint'ten önce ve sonra || On each request, before and after the endpoint
+- Yalnızca sunucu açılırken || Only when the server starts
+why: Süre ölçmek ya da istek numarası eklemek gibi ortak işler için uygundur. || It suits shared jobs such as timing or adding a request id.
+
+q 1 Tarayıcı "blocked by CORS policy" diyor. Sorun nerede çözülür? || The browser says "blocked by CORS policy". Where is it fixed?
+- Kullanıcının tarayıcı ayarlarında || In the user's browser settings
+- Frontend'deki fetch çağrısında || In the front end's fetch call
+* API'nin gönderdiği başlıklarda || In the headers the API sends
+why: Tarayıcı, başka adresteki sayfanın cevabı okumasına API izin verirse izin verir. || The browser lets a page from another address read the response only if the API allows it.
+
+q 1 lifespan fonksiyonunda yield'den önceki kod ne zaman çalışır? || When does the code before yield in a lifespan function run?
+* Uygulama açılırken bir kez || Once, when the application starts
+- Her istekten önce || Before each request
+- Uygulama kapanırken || When the application closes
+why: yield'den sonrası kapanışta çalışır. Bağlantı havuzunu açıp kapatmak için uygundur. || What's after the yield runs at shutdown. It suits opening and closing a connection pool.
+
+q 2 CORS bir API'yi neye karşı korumaz? || What does CORS not protect an API from?
+- Başka sitedeki sayfanın cevabı okumasına || A page on another site reading responses
+* Tarayıcı dışından gelen isteklere || Requests from outside a browser
+- Tarayıcıdaki izinsiz okumalara || Unwanted reads in a browser
+why: curl ya da bir betik CORS'a bakmaz. Kimlik ve yetki denetimi yine gerekir. || curl or a script ignores CORS. You still need authentication and permission checks.
+
+q 2 Çerezle oturum kullanan API'de allow_origins nasıl olmalı? || How should allow_origins be set for an API with cookie sessions?
+- ["*"], böylece her sayfa çalışır || ["*"], so every page works
+- Boş, tarayıcı kendisi bulur || Empty, the browser works it out
+* Bilinen adreslerin açık listesi || An explicit list of known addresses
+why: Tarayıcı çerezli istekte "*" kabul etmez; allow_credentials=True ile birlikte yazılırsa FastAPI her sitenin adresini tek tek onaylar ve API herkese açılır. || Browsers refuse "*" with cookies. Written along with allow_credentials=True, FastAPI approves each site's address by name, which opens the API to all of them.
+
+q 3 A, sonra B middleware'i add_middleware ile eklendi. İsteği ilk hangisi görür? || Middleware A, then B, is added with add_middleware. Which sees the request first?
+- A || A
+* B || B
+- İkisi aynı anda || Both at once
+why: Son eklenen en dışta durur: istek B → A → endpoint, cevap ters yönde gider. || The last one added is outermost: the request goes B → A → endpoint, and the response the other way.
+
+q 3 Yetki denetimini middleware yerine dependency'de yapmanın üstünlüğü nedir? || What is better about checking permissions in a dependency than in middleware?
+* Adrese göre değişir, dokümanda görünür || It varies by address and shows in the docs
+- Middleware'ler başlıkları okuyamaz || Middleware can't read headers
+- Dependency yalnızca bir kez çalışır || A dependency only runs once
+why: Middleware bütün isteklere uygulanır ve hangi rotanın çalışacağını bilmez. || Middleware applies to every request and doesn't know which route will run.
+
+q 4 Dört worker'lı sunucuda lifespan içinde "her gece rapor gönder" zamanlayıcısı başlatıldı. Ne olur? || A "send the report nightly" timer is started in lifespan on a server with four workers. What happens?
+- Yalnızca ilk worker'da çalışır || It runs in the first worker only
+- lifespan içinde zamanlayıcı başlatılamaz || Timers can't be started in lifespan
+* Rapor dört kez gönderilir || The report is sent four times
+why: Her worker ayrı süreçtir ve kendi lifespan'ini çalıştırır. Zamanlı işi Celery beat ya da cron'a taşı. || Each worker is its own process and runs its own lifespan. Move scheduled work to Celery beat or cron.
+
+i 2 CORS'u basitçe anlat. || Explain CORS simply.
++ Tarayıcının kuralıdır || It's a rule of the browser
++ Origin: şema, alan adı, port || Origin: scheme, domain, port
++ Preflight (OPTIONS) isteği || The preflight (OPTIONS) request
+
+i 3 Her isteğe izlenebilir bir kimlik nasıl eklersin? || How do you give each request an id you can trace?
++ Middleware'de başlıktan okur ya da üretir || Reads it from a header or makes one, in middleware
++ contextvars ile log'a yazar || Puts it in logs with contextvars
++ Cevaba ve alt çağrılara ekler || Adds it to the response and onward calls
+
+i 4 Middleware zinciri yavaşladı. Nasıl incelersin? || The middleware chain has got slow. How do you look into it?
++ Her katmanın süresini ölçer || Times each layer
++ @app.middleware yerine saf ASGI || Pure ASGI rather than @app.middleware
++ Gereksizleri belirli rotalara indirir || Limits those not needed to certain routes
+
+@topic fastapi-errors | API'de hata yönetimi | Handling errors in an API
+doc: https://fastapi.tiangolo.com/tutorial/handling-errors/
+match: HTTPException, @app.exception_handler, RequestValidationError, add_exception_handler, detail=
+
+q 1 Kayıt bulunamayınca ne yapılır? || What do you do when a record isn't found?
+* raise HTTPException(404) || raise HTTPException(404)
+- return None ile 200 || return None with a 200
+- print("yok") || print("yok")
+why: raise ile fonksiyon orada durur ve istemci anlamlı bir kod alır. || raise stops the function there and the client gets a meaningful code.
+
+q 1 HTTPException'daki detail nereye gider? || Where does the detail of an HTTPException go?
+- Yalnızca sunucu log'una || To the server's log only
+* İstemciye giden JSON'a || Into the JSON sent to the client
+- Veritabanına || To the database
+why: Bu yüzden içine teknik ayrıntı ya da gizli bilgi yazma. || So don't put technical details or secrets in it.
+
+q 1 Yakalanmayan bir hata istemciye nasıl görünür? || How does an uncaught error look to the client?
+- 404 olarak || As a 404
+- Bağlantı sonsuza kadar bekler || The connection waits for ever
+* 500 olarak || As a 500
+why: Ayrıntı log'da kalır, istemci "Internal Server Error" görür. || The details stay in the log and the client sees "Internal Server Error".
+
+q 2 E-posta zaten kayıtlıysa hangi kod en uygundur? || Which code fits best when an email is already registered?
+- 500 || 500
+* 409 || 409
+- 401 || 401
+why: 409 Conflict: istek doğru yazılmış ama var olan durumla çakışıyor. || 409 Conflict: the request is well formed but clashes with what's there.
+
+q 2 return HTTPException(404) yazılırsa ne olur? || What happens if you write return HTTPException(404)?
+- raise ile aynı sonucu verir || The same as with raise
+- Uygulama kapanır || The application closes
+* 404 yerine başarılı bir cevap döner || A successful response, not a 404
+why: Hata fırlatılmadığı için handler çalışmaz, nesne normal sonuç sayılır. raise yaz. || Nothing is raised, so the handler doesn't run and the object counts as a normal result. Write raise.
+
+q 3 Servis katmanı HTTPException fırlatmalı mı? || Should the service layer raise HTTPException?
+* Hayır, kendi hatasını fırlatır, handler çevirir || No, it raises its own error and a handler translates
+- Evet, hatayı en iyi servis bilir || Yes, the service knows the error best
+- Evet, yoksa istemci hep 200 alır || Yes, or the client always gets a 200
+why: OrderNotFound gibi hatalar @app.exception_handler ile tek yerde 404'e çevrilir. Servis, worker ve CLI'dan da kullanılabilir. || Errors such as OrderNotFound become a 404 in one place with @app.exception_handler. The service can then be used from workers and the CLI too.
+
+q 3 422 cevaplarının biçimini bütün API'de değiştirmek için ne yazılır? || What do you write to change the form of 422 responses across the API?
+- Her endpoint'e try / except || A try / except in each endpoint
+- Pydantic modellerine özel bir alan || A special field in Pydantic models
+* RequestValidationError için bir handler || A handler for RequestValidationError
+why: Tek handler, örneğin RFC 9457'deki problem+json biçimini her yerde verir. || One handler gives, for example, the problem+json form of RFC 9457 everywhere.
+
+q 4 Müşteri "hata aldım" diyor, log'da binlerce satır var. Hangi tasarım en hızlı sonucu verir? || A customer says "I got an error" and the log has thousands of lines. Which design finds it fastest?
+- İstemciye traceback'in tamamını göstermek || Showing the client the whole traceback
+* Cevapta ve log'da aynı hata kimliğini vermek || The same error id in the response and the log
+- Bütün hataları 200 ile döndürmek || Returning all errors with a 200
+why: Traceback dosya yollarını ve kütüphaneleri ele verir. Kimlik ise yalnızca sende anlam taşır. || A traceback gives away paths and libraries. An id only means something to you.
+
+i 2 400, 401, 403, 404 ve 422 arasındaki farkı anlat. || Explain the difference between 400, 401, 403, 404 and 422.
++ Kim olduğun, yetkin, kaynağın varlığı || Who you are, what you may do, whether it exists
++ 422 doğrulama || 422 is for validation
++ Örneklerle || With examples
+
+i 3 Tutarlı bir hata biçimini nasıl kurarsın? || How do you set up a consistent form for errors?
++ Merkezi handler'lar || Central handlers
++ Makinenin okuyacağı kod, insanın okuyacağı mesaj || A code for machines, a message for people
++ OpenAPI'de belgelenir || Documented in OpenAPI
+
+i 4 Dış servis hatalarını kendi API'nde nasıl yansıtırsın? || How do you reflect an outside service's errors in your API?
++ 502, 503, 504 ayrımı || Telling 502, 503 and 504 apart
++ Retry-After, zaman aşımı || Retry-After, timeouts
++ Dış mesajı olduğu gibi sızdırmaz || Doesn't leak the outside message as it is
+
+@topic fastapi-settings | Ayarlar ve secret'lar | Settings and secrets
+doc: https://fastapi.tiangolo.com/advanced/settings/
+match: BaseSettings, SettingsConfigDict, os.environ, os.getenv(, env_file, SecretStr, pydantic_settings
+
+q 1 Veritabanı şifresi nerede durmamalı? || Where must a database password not be?
+- Ortam değişkeninde || In an environment variable
+- Secret kasasında || In a secrets vault
+* Git'teki kaynak kodda || In source code in git
+why: Git geçmişi silinmez, depoyu gören herkes şifreyi görür. || Git history isn't erased, so anyone who sees the repository sees the password.
+
+q 1 os.environ["DB_URL"] ne okur? || What does os.environ["DB_URL"] read?
+* DB_URL ortam değişkenini || The environment variable DB_URL
+- DB_URL adlı dosyayı || A file named DB_URL
+- Veritabanındaki DB_URL satırını || The row DB_URL in the database
+why: Aynı kod her ortamda farklı değerle çalışabilir. || The same code can run with different values in each environment.
+
+q 1 .env dosyası git'e eklenmeli mi? || Should the .env file go into git?
+- Evet, ekip aynı değerleri kullansın || Yes, so the team uses the same values
+* Hayır, yerine .env.example eklenir || No, add a .env.example instead
+- Yalnızca canlı ortamın dosyası || Only the one for production
+why: Örnek dosya hangi değişkenlerin gerektiğini gösterir, değerleri içermez. || The example file shows which variables are needed, without their values.
+
+q 2 pydantic-settings'teki BaseSettings ne kazandırır? || What does BaseSettings from pydantic-settings gain you?
+- Ayarları her saniye yeniden okur || It rereads settings every second
+- Şifreleri kendiliğinden değiştirir || It changes passwords by itself
+* Tipli ayar ve açılışta erken hata || Typed settings and early errors at start
+why: Zorunlu db_url eksikse uygulama ilk istekte değil, açılırken anlaşılır biçimde durur. || If the required db_url is missing, the application stops clearly at start and not on the first request.
+
+q 2 Ortam değişkenindeki "false" metni bool("false") ile ne olur? || What does bool("false") make of the text "false" in an environment variable?
+- False || False
+* True || True
+- ValueError || ValueError
+why: Dolu her metin True'dur. BaseSettings'te debug: bool alanı "false" ve "0" değerlerini doğru çevirir. || Any text with content is True. A debug: bool field in BaseSettings converts "false" and "0" properly.
+
+q 3 get_settings fonksiyonuna @lru_cache neden konur? || Why put @lru_cache on get_settings?
+* Ayarlar bir kez okunur, testte değiştirilebilir kalır || Settings are read once, yet tests can still swap them
+- Ayarlar şifrelenerek bellekte tutulur || Settings are kept encrypted in memory
+- Her worker aynı bellek alanını paylaşır || All workers share the same memory
+why: Dependency olarak kullanılınca testte dependency_overrides ile başka ayar verilir. || Used as a dependency, tests can give other settings with dependency_overrides.
+
+q 3 SecretStr neyi önler? || What does SecretStr prevent?
+- Değerin kod tarafından okunmasını || The value being read by code
+* Değerin log'a yanlışlıkla yazılmasını || The value ending up in a log by accident
+- Değerin ağda şifresiz gitmesini || The value travelling unencrypted
+why: print ve repr yıldız gösterir. Gerçek değer için get_secret_value() çağırman gerekir. || print and repr show stars. For the real value you have to call get_secret_value().
+
+q 4 Bir API anahtarı yanlışlıkla GitHub'a gönderildi. İlk adım ne? || An API key was pushed to GitHub by accident. What is the first step?
+- Commit'i geri alıp yeniden push etmek || Reverting the commit and pushing again
+- Depoyu hemen gizli yapmak || Making the repository private at once
+* Anahtarı iptal edip yenisini üretmek || Revoking the key and making a new one
+why: Botlar açık depoları dakikalar içinde tarar. Geçmişi temizlemek ikinci adımdır. || Bots scan public repositories within minutes. Cleaning the history is the second step.
+
+i 2 Yerel, test ve canlı ortam ayarlarını nasıl ayırırsın? || How do you keep local, test and production settings apart?
++ Aynı kod, farklı ortam değişkeni || Same code, different environment variables
++ .env yalnızca yerelde || .env only locally
++ Varsayılanlar güvenli olmalı || Defaults must be safe
+
+i 3 Secret'ları Kubernetes ya da bulutta nasıl verirsin? || How do you hand out secrets in Kubernetes or the cloud?
++ Kasa ya da yönetilen kimlik || A vault or managed identity
++ İmaja gömülmez || Not baked into the image
++ Erişim kaydı ve yenileme || Access logs and rotation
+
+i 4 Secret'ları kesintisiz yenilemeyi (rotation) nasıl kurarsın? || How do you set up rotating secrets with no downtime?
++ İki geçerli anahtarlı geçiş dönemi || A period with two valid keys
++ Uygulamanın yeniden okuması || The application rereads them
++ Otomatik ve denenmiş süreç || An automated, tested process
+
+@topic fastapi-structure | Router'larla proje yapısı | Project structure with routers
+doc: https://fastapi.tiangolo.com/tutorial/bigger-applications/
+match: APIRouter(, include_router(, prefix=, tags=[, routers
+
+q 1 APIRouter ne işe yarar? || What is APIRouter for?
+- İnternet yönlendiricisini ayarlar || It configures the internet router
+* İlgili adresleri ayrı dosyada toplar || It gathers related addresses in a file
+- Veritabanı bağlantısı açar || It opens a database connection
+why: orders.py ve users.py kendi router'ını tanımlar, main.py onları ekler. || orders.py and users.py each define a router, and main.py includes them.
+
+q 1 Router ana uygulamaya nasıl eklenir? || How do you add a router to the main application?
+- app.append(router) || app.append(router)
+- app.run(router) || app.run(router)
+* app.include_router(router) || app.include_router(router)
+why: Eklenmeyen router'ın adresleri 404 verir. || Addresses of a router that isn't included give a 404.
+
+q 1 APIRouter(prefix="/orders") içindeki @router.get("/{id}") hangi adrestir? || In APIRouter(prefix="/orders"), which address is @router.get("/{id}")?
+* /orders/{id} || /orders/{id}
+- /{id} || /{id}
+- /{id}/orders || /{id}/orders
+why: Ön ek her adresin başına gelir, tekrar yazmazsın. || The prefix goes before each address, so you don't repeat it.
+
+q 2 Endpoint fonksiyonunda ne bulunmalı? || What should be in an endpoint function?
+- Bütün iş kuralları ve SQL sorguları || All business rules and SQL queries
+* HTTP işi: veriyi al, servisi çağır, cevabı ver || HTTP work: take data, call a service, respond
+- Yalnızca print satırları || Only print lines
+why: İş kuralı serviste durunca HTTP olmadan test edilir ve worker'da da kullanılır. || With the rules in a service, you can test them without HTTP and use them in a worker.
+
+q 2 orders.py, main.py'den app'i import ediyor, main.py da orders'ı. Ne olur? || orders.py imports app from main.py, and main.py imports orders. What happens?
+- FastAPI sıralamayı kendisi düzeltir || FastAPI sorts the order out by itself
+- Yalnızca /docs sayfası açılmaz || Only the /docs page fails to open
+* Döngüsel import hatası || A circular import error
+why: APIRouter bunu çözer: router app'i bilmez, main.py onu ekler. || APIRouter solves it: the router doesn't know about app, and main.py includes it.
+
+q 3 50 endpoint'li projede "routers, models, services" klasörleri yerine özelliğe göre bölmenin (orders/, billing/) kazancı nedir? || In a project with 50 endpoints, what do you gain by splitting by feature (orders/, billing/) and not "routers, models, services"?
+* Bir değişiklik tek klasörde kalır || A change stays in one folder
+- Import'lar daha hızlı yüklenir || Imports load faster
+- Testlere gerek kalmaz || Tests are no longer needed
+why: Birlikte değişen kod birlikte durur ve özelliğin sınırı görünür. || Code that changes together sits together, and the feature's boundary shows.
+
+q 3 create_app() fonksiyonu (application factory) ne sağlar? || What does a create_app() function (an application factory) give you?
+- Uygulamanın birden çok dilde çalışmasını || An application that runs in several languages
+- Daha az bellek kullanımını || Lower memory use
+* Testte farklı ayarla yeni uygulama kurmayı || A new application with other settings in tests
+why: Modül import edilirken bağlantı açılmaz, her test temiz bir uygulama alabilir. || No connection opens when the module is imported, and each test can have a clean application.
+
+q 4 Sipariş modülü fatura modülünün tablosunu doğrudan sorguluyor. Neden sorun olur? || The orders module queries the billing module's table directly. Why is that a problem?
+- İki modül aynı veritabanını kullanamaz || Two modules can't use the same database
+* Fatura tablosu değişince siparişler bozulur || A change to the billing table breaks orders
+- Sorgu iki kat daha yavaş çalışır || The query takes twice as long
+why: Fatura modülü dışarıya bir fonksiyon sunmalı. Sınırı import-linter gibi bir araçla CI'da koru. || Billing should offer a function to the outside. Guard the boundary in CI with a tool such as import-linter.
+
+i 2 Yeni bir FastAPI projesinin klasörlerini nasıl düzenlersin? || How do you lay out the folders of a new FastAPI project?
++ Router, servis, şema, model || Routers, services, schemas, models
++ Ayar ve veritabanı ayrı || Settings and database kept apart
++ Testler || Tests
+
+i 3 Router, servis ve repository katmanlarının sorumluluğunu anlat. || Explain what the router, service and repository layers do.
++ HTTP, iş kuralı, veri erişimi || HTTP, business rules, data access
++ Bağımlılık yönü || The direction of dependencies
++ Küçük projede katman azaltılabilir || Small projects can have fewer layers
+
+i 4 Tek FastAPI uygulamasını servislere ayırma isteğini nasıl değerlendirirsin? || How do you judge a wish to split one FastAPI application into services?
++ Önce modül sınırları || Module boundaries first
++ Ekip, ölçek ve yayın ihtiyacı || The needs of teams, scale and releases
++ Ağ, izleme ve tutarlılık maliyeti || The cost in network, monitoring and consistency
+
+@topic fastapi-deploy | Uvicorn ve container ile yayın | Deploying with Uvicorn and containers
+doc: https://fastapi.tiangolo.com/deployment/docker/
+doc: https://fastapi.tiangolo.com/deployment/server-workers/
+doc: https://uvicorn.dev/deployment/
+match: uvicorn.run(, --workers, uvicorn, gunicorn, --proxy-headers, root_path, reload=True, /health
+
+q 1 Uvicorn nedir? || What is Uvicorn?
+- Python için bir kod editörü || A code editor for Python
+- Bir veritabanı || A database
+* FastAPI uygulamasını çalıştıran sunucu || The server that runs a FastAPI application
+why: HTTP isteklerini alır ve ASGI ile uygulamaya iletir. || It takes HTTP requests and passes them to the application over ASGI.
+
+q 1 fastapi dev ile fastapi run farkı nedir? || How do fastapi dev and fastapi run differ?
+* dev, kod değişince yeniden başlar || dev restarts when the code changes
+- run yalnızca Windows'ta çalışır || run only works on Windows
+- dev internete açık, run kapalıdır || dev is open to the internet, run isn't
+why: Otomatik yeniden başlatma geliştirme içindir, canlıda kullanılmaz. || Automatic restarting is for development and isn't used in production.
+
+q 1 Container imajı neyi içerir? || What does a container image contain?
+- Yalnızca kaynak kodun bağlantısını || Just a link to the source code
+* Uygulamayı, Python'u ve paketleri || The application, Python and packages
+- Kullanıcıların verilerini || The users' data
+why: Böylece her bilgisayarda aynı ortam çalışır. || So the same environment runs on every computer.
+
+q 2 Dockerfile'da önce uv.lock, sonra kod neden kopyalanır? || Why does a Dockerfile copy uv.lock first and the code after?
+- Docker dosyaları alfabetik ister || Docker wants files in alphabetical order
+- Kod önce gelirse şifrelenmez || The code isn't encrypted if it comes first
+* Kod değişince paketler yeniden kurulmasın diye || So packages aren't reinstalled when code changes
+why: Docker değişmeyen katmanı cache'ten alır. Kod sık, bağımlılıklar seyrek değişir. || Docker takes unchanged layers from its cache. Code changes often, dependencies seldom.
+
+q 2 Uygulama container içinde 127.0.0.1'i dinliyor ve dışarıdan ulaşılamıyor. Çözüm? || The application listens on 127.0.0.1 in its container and can't be reached. What is the fix?
+- Port numarasını 443 yapmak || Changing the port to 443
+* 0.0.0.0 adresini dinlemek || Listening on 0.0.0.0
+- Container'ı yeniden başlatmak || Restarting the container
+why: 127.0.0.1 container'ın kendi içidir. fastapi run varsayılan olarak 0.0.0.0 dinler. || 127.0.0.1 is the container's own inside. fastapi run listens on 0.0.0.0 by default.
+
+q 3 Kubernetes'te her pod'da kaç Uvicorn worker'ı önerilir? || How many Uvicorn workers per pod are usual in Kubernetes?
+* Bir, çoğaltmayı Kubernetes yapar || One, as Kubernetes does the copying
+- Sunucudaki çekirdek sayısının iki katı || Twice the number of the server's cores
+- En az sekiz, yoksa istek kaybolur || At least eight, or requests are lost
+why: Pod başına tek süreç bellek ve ölçeklemeyi öngörülebilir yapar. Tek sunucuda ise --workers uygundur. || One process per pod makes memory and scaling predictable. On a single server, --workers fits.
+
+q 3 Uygulama proxy arkasında ve request.url http gösteriyor, oysa kullanıcı https ile geliyor. Neden? || The application is behind a proxy and request.url says http, though users come over https. Why?
+- FastAPI https desteklemez || FastAPI doesn't support https
+- Sertifikanın süresi dolmuştur || The certificate has expired
+* Güvenilen proxy başlıkları okunmuyordur || Headers from the trusted proxy aren't read
+why: X-Forwarded-Proto okunması için --forwarded-allow-ips ile yalnızca kendi proxy'ne güven. "*" yazmak istemcinin sahte adres vermesine yol açabilir. || For X-Forwarded-Proto to be read, trust just your own proxy with --forwarded-allow-ips. "*" may let clients fake their address.
+
+q 4 Yeni sürüm yayınlanırken bazı istekler yarıda kesiliyor. Ne kontrol edilir? || Some requests are cut off while a new version goes out. What do you check?
+- Yeni sürümün daha az satır kod içerip içermediği || Whether the new version has fewer lines
+* SIGTERM sonrası bekleme ve readiness ayarı || Waiting after SIGTERM, and the readiness setting
+- İmajın boyutunun değişip değişmediği || Whether the image's size has changed
+why: Pod önce trafikten çıkmalı, sonra elindeki istekleri bitirip kapanmalıdır. sh -c ile başlatılan süreç SIGTERM'i hiç almayabilir. || A pod must first leave the traffic, then finish its requests and close. A process started through sh -c may never get SIGTERM.
+
+i 2 FastAPI uygulamasını canlıya almanın adımlarını anlat. || Explain the steps of putting a FastAPI application into production.
++ İmaj, ortam değişkenleri || An image, environment variables
++ Proxy ve HTTPS || A proxy and HTTPS
++ Sağlık kontrolü ve log || Health checks and logs
+
+i 3 Küçük ve güvenli bir Python imajı nasıl yaparsın? || How do you make a small, safe Python image?
++ Çok aşamalı derleme, slim taban || Multi-stage builds, a slim base
++ root olmayan kullanıcı || A user that isn't root
++ Kilit dosyasıyla kurulum, tarama || Installing from the lock file, scanning
+
+i 4 Worker sayısı, veritabanı havuzu ve pod sayısını birlikte nasıl hesaplarsın? || How do you work out workers, database pool and pods together?
++ pod x worker x havuz ≤ veritabanı sınırı || pods x workers x pool ≤ the database's limit
++ Yük testiyle doğrular || Confirms with a load test
++ PgBouncer gibi bir ara havuz || A pool in between, such as PgBouncer

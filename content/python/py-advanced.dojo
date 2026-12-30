@@ -1,0 +1,639 @@
+@topic py-decorators | Decorator'lar | Decorators
+doc: library/functools.html
+doc: reference/datamodel.html
+match: @wraps, functools.wraps, def wrapper(, def decorator(, return wrapper, @lru_cache, @cache, partial(, singledispatch
+
+q 1 Decorator ne yapar? || What does a decorator do?
+- Koda renk ve biçim verir || It gives code colours and style
+- Fonksiyonu siler || It deletes the function
+* Fonksiyonu sarıp ona davranış ekler || It wraps a function and adds behaviour
+why: Hediye paketi gibi: içindeki aynı kalır, dışına bir şey eklenir. || Like gift wrap: what's inside stays the same and something is added outside.
+
+q 1 @log ile işaretlenen f fonksiyonu neyle aynıdır? || What is a function f marked with @log the same as?
+* f = log(f) || f = log(f)
+- log = f() || log = f()
+- f = log || f = log
+why: @ yalnızca kısa yazımdır. || The @ is just a shorter way to write it.
+
+q 1 @lru_cache ne işe yarar? || What is @lru_cache for?
+- Fonksiyonu arka planda çalıştırır || It runs the function in the background
+* Aynı argümanın sonucunu saklar || It keeps results for the same arguments
+- Fonksiyonun hatalarını gizler || It hides the function's errors
+why: İkinci çağrıda hesap yapılmaz, saklanan sonuç döner. || The second call does no work and returns the kept result.
+
+q 2 Decorator yazarken @functools.wraps(func) neden eklenir? || Why add @functools.wraps(func) when writing a decorator?
+- Fonksiyonu daha hızlı çağırmak için || To call the function faster
+- Hataları kendiliğinden yakalamak için || To catch errors by itself
+* Asıl adı, dokümanı ve imzayı korumak için || To keep the real name, docs and signature
+why: Yoksa log'da ve araçlarda her fonksiyon "wrapper" görünür. FastAPI de parametreleri bu imzadan okur. || Without it every function shows up as "wrapper" in logs and tools. FastAPI reads parameters from that signature too.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| def twice(f):
+|     print("sarıldı")
+|     def wrapper():
+|         f(); f()
+|     return wrapper
+|
+| @twice
+| def hi():
+|     print("hi")
+- Hiçbir şey || Nothing
+* sarıldı || sarıldı
+- sarıldı, hi, hi || sarıldı, hi, hi
+why: Decorator tanım anında çalışır. hi() hiç çağrılmadığı için "hi" yazılmaz. || A decorator runs when the function is defined. "hi" isn't printed because hi() is never called.
+
+q 3 @retry(times=3) gibi parametreli decorator kaç katlı fonksiyondur? || How many nested functions does a decorator with arguments, such as @retry(times=3), have?
+- Bir || One
+- İki || Two
+* Üç || Three
+why: retry ayarı alır, içindeki decorator fonksiyonu alır, en içteki wrapper çağrıyı karşılar. || retry takes the settings, the decorator inside takes the function, and the innermost wrapper handles the call.
+
+q 3 @a üstte, @b altta yazıldı. Çağrıda ilk hangisinin kodu çalışır? || @a is written above @b. Whose code runs first on a call?
+* a'nın || a's
+- b'nin || b's
+- Sıra belli değildir || The order isn't fixed
+why: f = a(b(f)) demektir: sarmak alttan üste, çağrı dıştan içe gider. || It means f = a(b(f)): wrapping goes from the bottom up, calls from the outside in.
+
+q 4 Bir sınıfın metoduna @lru_cache koymanın sorunu nedir? || What is the problem with @lru_cache on a class's method?
+- Metotlar hashable olmadığı için hata verir || It fails, as methods aren't hashable
+* Cache self'i tutar, nesneler bellekte kalır || The cache holds self, so objects stay in memory
+- Sonuçlar yalnızca bir saniye saklanır || Results are kept for only a second
+why: Nesne artık kullanılmasa da silinemez. Argümansız hesap için cached_property kullan ya da cache'i nesnenin içinde tut. || An object can't be freed even when it's no longer used. For work without arguments use cached_property, or keep the cache in the object.
+
+i 2 Bir decorator'ın ne yaptığını örnekle anlat. || Explain what a decorator does, with an example.
++ Fonksiyon alır, fonksiyon döndürür || Takes a function, returns a function
++ Log, süre, yetki gibi ortak işler || Shared jobs: logs, timing, permissions
++ @ yazımının karşılığı || What the @ stands for
+
+i 3 Hem def hem async def ile çalışan bir decorator nasıl yazarsın? || How do you write a decorator that works with both def and async def?
++ Coroutine fonksiyonunu ayırt eder || Tells coroutine functions apart
++ Async wrapper await eder || The async wrapper awaits
++ wraps ve ParamSpec ile tip || Types with wraps and ParamSpec
+
+i 4 Decorator'ların fazla kullanılması ne sorun yaratır? || What trouble does overusing decorators cause?
++ Akış gizlenir, sıra önem kazanır || The flow is hidden and order matters
++ Hata ayıklama ve test zorlaşır || Debugging and testing get harder
++ Açık çağrı ya da context manager || A plain call or a context manager
+
+@topic py-generators | Iterator ve generator | Iterators and generators
+doc: howto/functional.html
+doc: library/itertools.html
+match: yield, next(, iter(, itertools, StopIteration, yield from, islice(, chain(, batched(, Iterator[, Generator[
+
+q 1 yield içeren fonksiyon ne döndürür? || What does a function with yield return?
+- Bir liste || A list
+* Bir generator || A generator
+- İlk değeri || The first value
+why: Çağırınca kod hemen çalışmaz. Değerler istendikçe tek tek üretilir. || Calling it doesn't run the code at once. Values are made one by one, as they're asked for.
+
+q 1 Generator'ın listeye göre en büyük faydası nedir? || What is a generator's main benefit over a list?
+* Bütün değerleri bellekte tutmaz || It doesn't hold all values in memory
+- Değerleri kendiliğinden sıralar || It sorts values by itself
+- Değerlere indeksle erişim sağlar || It gives access by index
+why: Musluk gibidir: bütün su depoda durmaz, açtıkça akar. || It's like a tap: the water isn't all in a tank, it flows as you open it.
+
+q 1 for döngüsü generator bitince ne yapar? || What does a for loop do when a generator ends?
+- Baştan başlar || It starts again
+- Hata gösterir || It shows an error
+* Döngüyü bitirir || It ends the loop
+why: Arka planda StopIteration oluşur, for bunu yakalayıp durur. || Behind the scenes StopIteration is raised, and for catches it and stops.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| g = (n for n in [1, 2])
+| print(list(g), list(g))
+- [1, 2] [1, 2] || [1, 2] [1, 2]
+* [1, 2] [] || [1, 2] []
+- TypeError || TypeError
+why: Generator bir kez gezilir. Tekrar gerekiyorsa listeye çevir ya da yeniden oluştur. || A generator can be gone over once. If you need it again, turn it into a list or make a new one.
+
+q 2 Bir generator'dan yalnızca ilk 10 değeri nasıl alırsın? || How do you take just the first 10 values from a generator?
+- g[:10] || g[:10]
+- g.first(10) || g.first(10)
+* itertools.islice(g, 10) || itertools.islice(g, 10)
+why: Generator dilimlenemez. islice sonsuz bir generator'da bile çalışır. || A generator can't be sliced. islice works even on an endless one.
+
+q 3 Bu generator'daki dosya ne zaman kapanır? || When is the file in this generator closed?
+| def lines(path):
+|     with open(path) as f:
+|         for line in f:
+|             yield line
+- Her yield'den sonra || After each yield
+- Fonksiyon çağrılır çağrılmaz || As soon as the function is called
+* Sonuna gelince ya da generator kapanınca || At the end, or when the generator is closed
+why: Yarıda bırakılırsa dosya, generator silinene ya da close() çağrılana kadar açık kalır. || If left half way, the file stays open until the generator is deleted or close() is called.
+
+q 3 yield from other() ne yapar? || What does yield from other() do?
+* other'ın değerlerini sırayla dışarı verir || It passes on other's values in turn
+- other'ı ayrı bir thread'de çalıştırır || It runs other in a thread of its own
+- other'ı listeye çevirip tek değer verir || It gives other as one list value
+why: İç içe for yazmaktan kurtarır, ağaç gezerken kullanışlıdır. || It saves a nested for, and is handy when walking a tree.
+
+q 4 list(orders()) çağrısı InvalidRequestError veriyor. Neden? || Calling list(orders()) raises InvalidRequestError. Why?
+| def orders():
+|     with Session() as s:
+|         return (o for o in s.scalars(query))
+- Generator en çok 100 değer üretebilir || A generator can make 100 values at most
+* Session, değerler okunmadan kapanır || The session closes before values are read
+- scalars yalnızca liste döndürür || scalars only returns lists
+why: return, with bloğunu hemen bitirir; okuma sonra başlar. return yerine blok içinde yield kullan. || return ends the with block at once, and reading starts later. Use yield inside the block, not return.
+
+i 2 Generator'ı ne zaman listeye tercih edersin? || When do you prefer a generator to a list?
++ Büyük ya da sonsuz veri || Large or endless data
++ Tek geçiş yeterliyse || When one pass is enough
++ Bellek örneği || An example about memory
+
+i 3 Iterable ile iterator farkını anlat. || Explain iterables and iterators.
++ __iter__ ve __next__ || __iter__ and __next__
++ Liste her seferinde yeni iterator verir || A list gives a new iterator each time
++ Iterator tükenir || An iterator runs out
+
+i 4 Büyük bir CSV'yi dönüştürüp veritabanına yazan hattı nasıl kurarsın? || How do you build a pipeline that transforms a large CSV and writes it to a database?
++ Okuma, dönüştürme, yazma generator'ları || Generators for reading, transforming, writing
++ itertools.batched ile partiler || Batches with itertools.batched
++ Hatalı satır ve kaldığı yerden devam || Bad rows, and resuming
+
+@topic py-context-managers | Context manager | Context managers
+doc: library/contextlib.html
+doc: reference/datamodel.html
+match: @contextmanager, __enter__, __exit__, async with, @asynccontextmanager, contextlib, suppress(, closing(
+
+q 1 with bloğu neyi garanti eder? || What does a with block guarantee?
+- Kodun hatasız çalışmasını || Code that runs without errors
+- Kodun daha hızlı bitmesini || Code that finishes sooner
+* Çıkışta temizliğin yapılmasını || Clean-up on the way out
+why: Hata olsa da kapanış kodu çalışır: dosya kapanır, kilit bırakılır. || The closing code runs even after an error: files are closed and locks released.
+
+q 1 with open("a.txt") as f: satırında f nedir? || What is f in with open("a.txt") as f:?
+* Açılan dosya nesnesi || The open file object
+- Dosyanın adı || The file's name
+- Dosyanın bütün içeriği || The file's whole content
+why: as, __enter__'ın döndürdüğü değere ad verir. || as names the value that __enter__ returns.
+
+q 1 Hangisi context manager için iyi bir iştir? || Which job suits a context manager?
+- İki sayıyı toplamak || Adding two numbers
+* Kilidi alıp sonra bırakmak || Taking a lock and releasing it
+- Metni büyük harfe çevirmek || Turning text into capitals
+why: "Aç ve mutlaka kapat" biçimindeki işler için vardır. || It's for jobs of the kind "open, and be sure to close".
+
+q 2 Bu context manager'da hangi eksik hataya yol açar? || What is missing in this context manager?
+| @contextmanager
+| def timer():
+|     start = time.perf_counter()
+|     yield
+|     print(time.perf_counter() - start)
+- yield bir değer vermeli || yield must give a value
+- Fonksiyon async olmalı || The function should be async
+* yield try/finally içinde olmalı || yield should be in a try/finally
+why: with içinde hata çıkarsa yield satırında fırlatılır ve finally yoksa son satır çalışmaz. || An error in the with block is raised at the yield, and without finally the last line doesn't run.
+
+q 2 İki dosyayı birlikte açmanın doğru yolu hangisi? || What is the right way to open two files together?
+- with open(a), as x and open(b) as y: || with open(a), as x and open(b) as y:
+* with open(a) as x, open(b) as y: || with open(a) as x, open(b) as y:
+- with (open(a) + open(b)) as x: || with (open(a) + open(b)) as x:
+why: Ters sırayla kapanırlar. Uzunsa parantez içinde alt alta yazılabilir. || They're closed in reverse order. If long, they can go on separate lines in brackets.
+
+q 3 __exit__ True döndürürse ne olur? || What happens if __exit__ returns True?
+* Hata yutulur, kod devam eder || The error is swallowed and code goes on
+- Hata yeniden fırlatılır || The error is raised again
+- with bloğu yeniden çalışır || The with block runs again
+why: suppress(FileNotFoundError) böyle çalışır. Yanlışlıkla True döndürmek hataları gizler. || suppress(FileNotFoundError) works that way. Returning True by mistake hides errors.
+
+q 3 async with ne zaman gerekir? || When is async with needed?
+- async fonksiyondaki her with için || For every with in an async function
+- Dosya 1 MB'tan büyükse || When a file is over 1 MB
+* Açma ya da kapama await gerektirince || When opening or closing needs await
+why: Async HTTP istemcisi ve veritabanı session'ı kapanırken ağ işi yapar. __aenter__ ve __aexit__ kullanırlar. || Async HTTP clients and database sessions do network work on closing. They use __aenter__ and __aexit__.
+
+q 4 Koşula göre 0–5 kaynağı açıp hepsini güvenle kapatmak istiyorsun. Hangisi uygun? || Depending on conditions you open 0 to 5 resources and want all closed safely. Which fits?
+- Beş ayrı iç içe with bloğu || Five nested with blocks
+* contextlib.ExitStack || contextlib.ExitStack
+- Program sonunda gc.collect() || gc.collect() at the end of the program
+why: enter_context ile eklenenler ters sırayla kapanır, üçüncüsü açılırken hata çıksa bile ilk ikisi kapanır. || Those added with enter_context are closed in reverse order, and if the third fails to open, the first two are still closed.
+
+i 2 with'in try/finally'ye göre faydası nedir? || What does "with" gain over try/finally?
++ Kapatma unutulmaz || Closing isn't forgotten
++ Tekrar kullanılır || It can be reused
++ Daha okunur || It reads better
+
+i 3 Kendi context manager'ını iki yolla nasıl yazarsın? || How do you write a context manager of your own, in two ways?
++ __enter__ / __exit__ sınıfı || A class with __enter__ and __exit__
++ @contextmanager ve yield || @contextmanager and yield
++ Hata durumunun ele alınması || How errors are handled
+
+i 4 Testte ortamı geçici olarak değiştiren bir yardımcı nasıl tasarlarsın? || How do you design a helper that changes the environment for a test?
++ Eski değeri saklar, finally'de geri koyar || Keeps the old value and restores it in finally
++ Paralel testte paylaşılan durum || Shared state in parallel tests
++ contextvars ya da parametre || contextvars or a parameter
+
+@topic py-async | async/await ve asyncio | async/await and asyncio
+doc: library/asyncio-task.html
+doc: library/asyncio-dev.html
+match: async def, await, asyncio.run(, asyncio.gather(, asyncio.sleep(, create_task(, httpx.AsyncClient, to_thread(
+
+q 1 async/await en çok hangi işte fayda sağlar? || Where does async/await help most?
+- Uzun matematik hesaplarında || In long calculations
+* Ağ ve veritabanı beklerken || While waiting for networks and databases
+- Büyük metinleri birleştirirken || When joining large texts
+why: Garson gibi: yemek pişerken masada beklemez, başka masaya gider. || Like a waiter who serves another table while the food is cooking.
+
+q 1 async def ile yazılan f'i f() diye çağırınca ne olur? || What happens when you call f(), written with async def?
+- Kod hemen çalışıp sonucu verir || The code runs and gives its result
+- Yeni bir thread açılır || A new thread starts
+* Bir coroutine oluşur, kod henüz çalışmaz || A coroutine is made and no code runs yet
+why: Çalışması için await f() ya da asyncio.run(f()) gerekir. Unutursan "was never awaited" uyarısı çıkar. || To run it you need await f() or asyncio.run(f()). If you forget, you get a "was never awaited" warning.
+
+q 1 await nerede yazılabilir? || Where can you write await?
+* async def içinde || Inside async def
+- Her fonksiyonda || In any function
+- Yalnızca sınıflarda || Only in classes
+why: Normal fonksiyondan async koda girmek için asyncio.run kullanılır. || To enter async code from a normal function use asyncio.run.
+
+q 2 Her biri 1 saniye süren üç istek böyle yazıldı. Toplam ne kadar sürer? || Three requests of 1 second each are written like this. How long do they take?
+| a = await fetch(1)
+| b = await fetch(2)
+| c = await fetch(3)
+- Yaklaşık 1 saniye || About 1 second
+* Yaklaşık 3 saniye || About 3 seconds
+- Yaklaşık 9 saniye || About 9 seconds
+why: await sıradakine geçmeden önce bitmesini bekler. Birlikte çalışmaları için gather ya da TaskGroup kullan. || await waits for one to end before the next. For them to run together use gather or a TaskGroup.
+
+q 2 async def içinde time.sleep(5) yazılırsa ne olur? || What happens if you write time.sleep(5) in an async def?
+- Yalnızca o istek bekler || Only that request waits
+- Hemen hata oluşur || An error is raised at once
+* Bütün event loop 5 saniye durur || The whole event loop stops for 5 seconds
+why: await asyncio.sleep(5) yaz. requests gibi bloklayan kütüphane için httpx.AsyncClient ya da asyncio.to_thread kullan. || Write await asyncio.sleep(5). For a blocking library such as requests use httpx.AsyncClient or asyncio.to_thread.
+
+q 3 gather'daki bir görev hata verirse ötekilere ne olur? || If one task in a gather fails, what happens to the others?
+* Çalışmaya devam ederler || They go on running
+- Hemen iptal edilirler || They're cancelled at once
+- Baştan başlatılırlar || They're started again
+why: Hata çağırana hemen ulaşır ama ötekiler arkada sürer. TaskGroup ise kalanları iptal eder ve hepsinin bitmesini bekler. || The error reaches the caller at once, yet the others go on behind it. A TaskGroup cancels the rest and waits for all to end.
+
+q 3 asyncio.create_task(send_mail()) sonucu saklanmadan bırakıldı. Risk nedir? || The result of asyncio.create_task(send_mail()) isn't kept. What is the risk?
+- Görev iki kez çalışabilir || The task may run twice
+* Görev yarıda silinebilir, hatası görünmez || It may vanish half way, and its error isn't seen
+- Görev ana programı kilitler || The task locks the main program
+why: Event loop yalnızca zayıf referans tutar. Görevi bir set'te sakla ya da TaskGroup kullan. || The event loop only holds a weak reference. Keep the task in a set or use a TaskGroup.
+
+q 4 10.000 adrese aynı anda istek atınca karşı sunucu engelliyor. Ne eklersin? || Sending 10,000 requests at once gets you blocked. What do you add?
+- Her istek için yeni bir event loop || A new event loop for each request
+- Daha çok await || More awaits
+* asyncio.Semaphore(20) ile sınır || A limit with asyncio.Semaphore(20)
+why: Aynı anda en çok 20 istek gider. İstek sayısı çok fazlaysa kuyruk ve sabit sayıda işçi, bellek için de daha iyidir. || At most 20 requests go at once. With very many, a queue and a fixed number of workers is better for memory too.
+
+i 2 Async programlamayı günlük bir örnekle anlat. || Explain async programming with an everyday example.
++ Beklerken başka iş || Other work while waiting
++ Tek thread || A single thread
++ İşlemci işini hızlandırmaz || It doesn't speed up calculations
+
+i 3 Event loop'un bloklandığını nasıl fark edersin? || How do you notice that the event loop is blocked?
++ Bütün istekler birlikte yavaşlar || All requests slow down together
++ asyncio debug modu || asyncio's debug mode
++ to_thread ya da süreç || to_thread or a process
+
+i 4 Senkron bir servisi async'e çevirmeye değer mi, nasıl karar verirsin? || Is it worth turning a sync service into an async one? How do you decide?
++ Zamanın beklemede mi hesapta mı geçtiği || Whether time goes on waiting or computing
++ Bütün kütüphanelerin desteği || Support in all the libraries
++ Karmaşıklık ve ekip bilgisi || Complexity and what the team knows
+
+@topic py-gil | GIL, thread ve process | The GIL, threads and processes
+doc: library/concurrent.futures.html
+doc: faq/programming.html
+match: ThreadPoolExecutor, ProcessPoolExecutor, threading, multiprocessing, threading.Lock(, Lock(), InterpreterPoolExecutor, queue.Queue
+
+q 1 GIL ne yapar? || What does the GIL do?
+- Python dosyalarını şifreler || It encrypts Python files
+* Aynı anda tek thread'e Python kodu çalıştırtır || It lets one thread run Python code at a time
+- İnternet bağlantısını sınırlar || It limits the internet connection
+why: Tek mikrofonlu bir oda gibi: herkes konuşabilir ama sırayla. || Like a room with one microphone: all may speak, but in turn.
+
+q 1 Thread ile process arasındaki temel fark nedir? || What is the main difference between a thread and a process?
+* Thread'ler belleği paylaşır, süreçler ayrıdır || Threads share memory, processes are separate
+- Thread'ler yalnızca Linux'ta bulunur || Threads only exist on Linux
+- Süreçler yalnızca dosya okuyabilir || Processes can only read files
+why: Aynı evdeki kişiler ile ayrı evlerdeki kişiler gibi. || Like people in one house and people in different houses.
+
+q 1 100 web sayfasını indirmek için ThreadPoolExecutor işe yarar mı? || Is ThreadPoolExecutor any use for downloading 100 web pages?
+- Hayır, GIL yüzünden hiçbir faydası olmaz || No, because of the GIL it gains nothing
+- Hayır, thread'ler internete erişemez || No, threads can't reach the internet
+* Evet, ağ beklenirken GIL bırakılır || Yes, the GIL is released while waiting
+why: Bekleyen thread başkasını engellemez. || A waiting thread doesn't block the others.
+
+q 2 Ağır bir hesap 4 thread'e bölündü ama hızlanmadı. Neden? || Heavy calculation was split over 4 threads but got no faster. Why?
+- Thread'ler yalnızca gece çalışır || Threads only run at night
+* GIL yüzünden hesap sırayla yürür || Because of the GIL the work goes in turn
+- 4 thread için 4 bilgisayar gerekir || 4 threads need 4 computers
+why: İşlemci işinde ProcessPoolExecutor ya da GIL'i bırakan NumPy gibi kütüphaneler kullanılır. || For CPU work use ProcessPoolExecutor, or libraries such as NumPy that release the GIL.
+
+q 2 İki thread aynı sayaçta count += 1 yapıyor. GIL varken güvenli mi? || Two threads do count += 1 on one counter. Is that safe with the GIL?
+- Evet, GIL her satırı korur || Yes, the GIL protects each line
+- Evet, sayılar değişmez || Yes, numbers are immutable
+* Hayır, artışlar kaybolabilir || No, increments may be lost
+why: Oku, artır, yaz üç adımdır ve araya öteki thread girebilir. Lock kullan. || Reading, adding and writing are three steps, and the other thread may get in between. Use a Lock.
+
+q 3 ProcessPoolExecutor'a lambda verince hata çıkıyor. Neden? || Passing a lambda to ProcessPoolExecutor fails. Why?
+* Süreçler arası veri pickle'lanır, lambda pickle'lanamaz || Data between processes is pickled, and lambdas can't be
+- Lambda'lar yalnızca ana thread'de çalışabilir || Lambdas can only run in the main thread
+- Süreçler parametre alan fonksiyon çalıştıramaz || Processes can't run functions with parameters
+why: Modül düzeyinde bir fonksiyon yaz. Büyük veriyi taşımanın maliyeti kazancı yiyebilir. || Write a function at module level. The cost of moving large data may eat up the gain.
+
+q 3 Windows'ta multiprocessing kodu sonsuz süreç açıyor ya da RuntimeError veriyor. Eksik olan ne? || On Windows, multiprocessing code keeps starting processes or raises RuntimeError. What is missing?
+- import threading satırı || The line import threading
+* if __name__ == "__main__": koruması || The if __name__ == "__main__": guard
+- Yönetici hakları || Administrator rights
+why: "spawn" yönteminde her süreç dosyayı yeniden import eder. Python 3.14'ten beri Linux'ta da varsayılan fork değildir, aynı koruma orada da gerekir. || With "spawn" each process imports the file again. Since Python 3.14 fork isn't the default on Linux either, so you need the guard there too.
+
+q 4 Web isteği içinde 30 saniyelik görüntü işleme var. En uygun yapı hangisi? || A web request involves 30 seconds of image processing. Which structure fits best?
+- Endpoint'i async def yapmak || Making the endpoint async def
+- İstek içinde yeni bir thread açmak || Starting a new thread in the request
+* İşi kuyruğa koyup worker sürecinde yapmak || Queueing it for a worker process
+why: async da thread de hesabı hızlandırmaz ve ötekileri yavaşlatır. İstemciye 202 ile iş numarası dön. || Neither async nor a thread speeds up the work, and both slow others down. Answer the client with a 202 and a job id.
+
+i 2 GIL nedir ve ne zaman sorun olur? || What is the GIL, and when is it a problem?
++ Tek seferde bir thread || One thread at a time
++ I/O'da sorun değil || Not a problem for I/O
++ Hesapta süreç || Processes for calculations
+
+i 3 asyncio, thread ve process arasında nasıl seçersin? || How do you choose between asyncio, threads and processes?
++ Çok bağlantı, bloklayan kütüphane, hesap || Many connections, blocking libraries, calculations
++ Veri paylaşımı maliyeti || The cost of sharing data
++ Karmaşıklık || Complexity
+
+i 4 Thread'li bir programda deadlock'u nasıl bulur ve önlersin? || How do you find and prevent a deadlock in a threaded program?
++ Aynı kilit sırası, zaman aşımı || The same lock order, timeouts
++ faulthandler ya da py-spy ile yığın dökümü || Stack dumps with faulthandler or py-spy
++ Kilit yerine kuyruk || Queues in place of locks
+
+@topic py-free-threading | GIL'siz Python ve subinterpreter'lar | Free-threaded Python and subinterpreters
+doc: howto/free-threading-python.html
+doc: library/concurrent.interpreters.html
+match: _is_gil_enabled, Py_GIL_DISABLED, PYTHON_GIL, interpreters, concurrent.interpreters, 3.15t, 3.14t
+
+q 1 Free-threaded Python'da ne farklıdır? || What is different in free-threaded Python?
+* Thread'ler aynı anda Python kodu çalıştırabilir || Threads can run Python code at the same time
+- Program artık hiçbir şekilde thread kullanamaz || A program can no longer use threads in any way
+- Python ücretli hale gelir || Python has to be paid for
+why: GIL kapalıdır, dört çekirdekte dört thread birlikte hesap yapabilir. || The GIL is off, so four threads can compute together on four cores.
+
+q 1 GIL'siz sürüm nasıl elde edilir? || How do you get the version without the GIL?
+- Kodun başına no_gil() yazılarak || By writing no_gil() at the top of the code
+- pip install nogil ile || With pip install nogil
+* Ayrı bir derleme kurularak: python3.15t || By installing a separate build: python3.15t
+why: Normal Python'da GIL durur. uv python install 3.15t bu sürümü kurar. || Normal Python still has the GIL. uv python install 3.15t installs this build.
+
+q 1 Subinterpreter nedir? || What is a subinterpreter?
+- Python kodunu İngilizceye çeviren araç || A tool that turns Python into English
+* Aynı süreçte ayrı bir Python yorumlayıcısı || A separate Python interpreter in one process
+- Thread'in eski adı || The old name for a thread
+why: Her birinin kendi modülleri ve kendi GIL'i vardır. || Each has modules of its own and a GIL of its own.
+
+q 2 GIL olmayınca list.append hâlâ güvenli mi? || Without the GIL, is list.append still safe?
+- Hayır, liste her zaman bozulur || No, the list always gets corrupted
+- Hayır, listeler salt okunur olur || No, lists become read-only
+* Evet, tek işlem iç kilitle korunur || Yes, a single operation is guarded by an inner lock
+why: Ama "varsa ekleme" gibi birkaç adımlık iş için yine kendi Lock'un gerekir. || But for work of several steps, such as "add if missing", you still need a Lock of your own.
+
+q 2 Tek thread'li bir programı free-threaded sürümde çalıştırmak ne getirir? || What does running a single-threaded program on the free-threaded build bring?
+* Genelde biraz yavaşlama || Usually a little slowdown
+- Çekirdek sayısı kadar hızlanma || A speed-up equal to the number of cores
+- Bellek kullanımında yarı yarıya azalma || Half the memory use
+why: Referans sayımı ve kilitler ek iş getirir. Kazanç ancak birden çok thread hesap yapınca gelir. || Reference counting and locks add work. The gain only comes when several threads compute.
+
+q 3 Free-threaded Python'da bir C eklentisi import edildi ve GIL geri açıldı. Neden? || A C extension was imported in free-threaded Python and the GIL came back on. Why?
+- C ile yazılmış eklentiler GIL olmadan hiç derlenemez || Extensions written in C can't be built without the GIL at all
+* Eklenti GIL'siz çalışmayı desteklediğini bildirmemiştir || The extension hasn't declared support for running without it
+- Program 10'dan fazla thread açmıştır || The program started more than 10 threads
+why: Python güvenlik için GIL'i açar ve uyarı verir. sys._is_gil_enabled() ile bak. || Python turns the GIL on for safety and warns you. Check with sys._is_gil_enabled().
+
+q 3 InterpreterPoolExecutor'ın ProcessPoolExecutor'a göre üstünlüğü nedir? || What is InterpreterPoolExecutor's advantage over ProcessPoolExecutor?
+- Bütün nesneleri kopyalamadan paylaşır || It shares all objects without copying
+- Bütün C eklentileriyle sorunsuz çalışır || It works with every C extension
+* Yeni süreç açmadan paralel hesap yapar || Parallel work without starting processes
+why: Daha hafif başlar. Veri çoğunlukla yine kopyalanır ve bazı C eklentileri desteklemez. || It starts lighter. Data is mostly still copied, and some C extensions don't support it.
+
+q 4 Servisini free-threaded Python'a geçirmek istiyorsun. İlk doğru adım hangisi? || You want to move your service to free-threaded Python. What is the right first step?
+- Bütün Lock'ları koddan silmek || Removing all Locks from the code
+* Bağımlılık desteğini ve kazancı ölçmek || Checking dependency support and measuring the gain
+- async kodun tamamını thread'e çevirmek || Turning all async code into threads
+why: Zaman ağ beklemekte geçiyorsa kazanç azdır. Paylaşılan durumdaki gizli yarışlar da ilk kez ortaya çıkabilir. || If time goes on waiting for the network, there's little to gain. Hidden races in shared state may also show up for the first time.
+
+i 2 GIL'in kaldırılması neden önemli? || Why does removing the GIL matter?
++ Çok çekirdekte paralel hesap || Parallel work on several cores
++ Süreç açmadan veri paylaşımı || Sharing data without processes
++ Ayrı bir derleme olarak gelir || It comes as a separate build
+
+i 3 Free-threading, subinterpreter ve multiprocessing'i karşılaştır. || Compare free-threading, subinterpreters and multiprocessing.
++ Bellek paylaşımı ve yalıtım || Shared memory and isolation
++ Başlatma ve kopyalama maliyeti || The cost of starting and copying
++ Kütüphane desteği || Library support
+
+i 4 Kodunun thread-safe olduğundan nasıl emin olursun? || How do you make sure your code is thread-safe?
++ Paylaşılan durumu azaltır || Cuts shared state
++ Kilitlerin neyi koruduğunu yazar || Writes down what each lock guards
++ Baskı testleri ve ThreadSanitizer || Stress tests and ThreadSanitizer
+
+@topic py-asyncio-cancel | asyncio'da iptal ve zaman aşımı | Cancellation and timeouts in asyncio
+doc: library/asyncio-task.html
+match: TaskGroup(, asyncio.timeout(, CancelledError, asyncio.wait_for(, asyncio.shield(, .cancel(), except*, Semaphore(, asyncio.Queue
+
+q 1 Dış servise zaman aşımı neden konur? || Why set a timeout for an outside service?
+- Servisin daha hızlı çalışması için || So the service works faster
+- Cevabın şifrelenmesi için || So the answer is encrypted
+* Cevap gelmezse sonsuza kadar beklememek için || So you don't wait for ever without an answer
+why: Bekleyen istekler birikir ve sonunda senin servisin de durur. || Waiting requests pile up until your own service stops too.
+
+q 1 task.cancel() ne yapar? || What does task.cancel() do?
+* Göreve durma isteği gönderir || It asks the task to stop
+- Bilgisayarı yeniden başlatır || It restarts the computer
+- Görevin sonucunu siler || It deletes the task's result
+why: Görevin beklediği yerde CancelledError oluşur ve temizlik yapma fırsatı bulur. || CancelledError is raised where the task is waiting, giving it a chance to clean up.
+
+q 1 Bu kodda 2 saniye dolunca ne olur? || What happens in this code when 2 seconds are up?
+| async with asyncio.timeout(2):
+|     await fetch()
+- fetch yeniden denenir || fetch is tried again
+* TimeoutError oluşur || A TimeoutError is raised
+- Kod sessizce devam eder || The code goes on quietly
+why: İçerideki iş iptal edilir, bloğun dışında TimeoutError yakalanır. || The work inside is cancelled, and you catch TimeoutError outside the block.
+
+q 2 TaskGroup'ta bir görev hata verirse ne olur? || What happens if a task in a TaskGroup fails?
+- Ötekiler sürer, hata yutulur || The others go on and the error is swallowed
+- Yalnızca o görev yeniden başlar || Only that task starts again
+* Kalanlar iptal edilir, ExceptionGroup oluşur || The rest are cancelled and an ExceptionGroup is raised
+why: Blok, bütün görevler bitmeden kapanmaz; arkada unutulan görev kalmaz. Hatalar except* ile ayrılır. || The block doesn't end until all tasks have, so none is left behind. Sort the errors with except*.
+
+q 2 except Exception, CancelledError'ı yakalar mı? || Does except Exception catch CancelledError?
+- Evet, bütün hataları yakalar || Yes, it catches every error
+* Hayır, BaseException'dan türer || No, it derives from BaseException
+- Yalnızca TaskGroup içinde || Only in a TaskGroup
+why: Böylece genel hata yakalayan kod iptali yanlışlıkla yutmaz. || So code that catches errors broadly doesn't swallow a cancellation by accident.
+
+q 3 CancelledError yakalayıp temizlik yaptın. Sonra ne yapmalısın? || You caught CancelledError and cleaned up. What must you do next?
+* raise ile yeniden fırlatmalısın || Raise it again
+- return None yazmalısın || Write return None
+- Görevi kendin yeniden başlatmalısın || Start the task again yourself
+why: Yutarsan timeout ve TaskGroup iptalin gerçekleştiğini anlayamaz. Çoğu zaman finally yeterlidir. || If you swallow it, timeout and TaskGroup can't tell that it was cancelled. Usually finally is enough.
+
+q 3 asyncio.shield(save()) neyi sağlar? || What does asyncio.shield(save()) give you?
+- save hata verirse yeniden dener || It retries save when it fails
+- save'i ayrı bir süreçte çalıştırır || It runs save in another process
+* Dıştaki iptal save'i durdurmaz || An outer cancellation doesn't stop save
+why: Bekleyen taraf iptal edilir ama save sürer. Görevin referansını saklaman gerekir, yoksa kaybolabilir. || The one waiting is cancelled but save goes on. Keep a reference to the task, or it may vanish.
+
+q 4 Zincirde A servisi 5 sn, B servisi 10 sn zaman aşımı kullanıyor (A, B'yi çağırıyor). Sorun nedir? || Service A calls B. A's timeout is 5 s and B's is 10 s for its own work. What is wrong?
+- B, A'dan önce cevap verir || B answers before A
+* A vazgeçtikten sonra B boşa çalışır || B works for nothing after A gives up
+- İki zaman aşımı toplanır || The two timeouts add up
+why: Kalan süreyi (deadline) çağrıyla birlikte aktar ve içeriye daha kısa süre ver. || Pass the time left (a deadline) along with the call, and give inner calls less.
+
+i 2 Zaman aşımı koymadığın bir HTTP çağrısı neye yol açar? || What does an HTTP call with no timeout lead to?
++ Bekleyen istekler birikir || Waiting requests pile up
++ Bağlantı ve bellek tükenir || Connections and memory run out
++ httpx'in varsayılanı ve requests'in olmayışı || httpx has a default, requests hasn't
+
+i 3 Structured concurrency nedir? || What is structured concurrency?
++ Görevlerin ömrü bloğa bağlı || Tasks live as long as their block
++ Hata ve iptal birlikte yönetilir || Errors and cancellation handled together
++ TaskGroup ile gather farkı || TaskGroup against gather
+
+i 4 Async bir worker'ı kayıpsız nasıl kapatırsın? || How do you shut down an async worker without losing work?
++ SIGTERM'de yeni iş almaz || Takes no new work on SIGTERM
++ Süreli olarak eldekini bitirir || Finishes what it has, within a time limit
++ Bitmeyeni kuyruğa geri bırakır || Gives unfinished work back to the queue
+
+@topic py-memory-gc | Bellek ve garbage collection | Memory and garbage collection
+doc: library/gc.html
+doc: library/tracemalloc.html
+doc: library/weakref.html
+match: gc.collect(, tracemalloc, weakref, __slots__, sys.getsizeof(, gc.freeze(, WeakValueDictionary, __del__
+
+q 1 Python kullanılmayan nesneyi nasıl temizler? || How does Python clean up an object no longer used?
+- Program kapanana kadar tutar || It keeps it until the program closes
+- Programcı free() çağırır || The programmer calls free()
+* Onu gösteren kalmayınca siler || It deletes it when nothing points at it
+why: Her nesnenin bir referans sayacı vardır, sıfır olunca bellek geri verilir. || Each object has a count of references, and at zero the memory is given back.
+
+q 1 del x ne yapar? || What does del x do?
+* x ismini kaldırır || It removes the name x
+- Nesneyi her durumda siler || It always deletes the object
+- x'i None yapar || It sets x to None
+why: Nesneyi gösteren başka isim varsa nesne yaşamaya devam eder. || If another name points at the object, it lives on.
+
+q 1 "Bellek sızıntısı" ne demektir? || What does "memory leak" mean?
+- Belleğin fiziksel olarak bozulması || Memory being physically damaged
+* Gerekmeyen verinin tutulmaya devam etmesi || Data that isn't needed still being held
+- Verinin internete çıkması || Data getting out to the internet
+why: Python'da en sık neden, hiç boşaltılmayan bir liste ya da sözlüktür. || In Python the usual cause is a list or dict that's never emptied.
+
+q 2 İki nesne birbirini gösteriyor ve başka kimse onları göstermiyor. Ne olur? || Two objects point at each other and nothing else points at them. What happens?
+- Sonsuza kadar bellekte kalırlar || They stay in memory for ever
+- Hemen silinirler || They're deleted at once
+* Garbage collector sonra bulup siler || The garbage collector finds them later
+why: Referans sayaçları sıfırlanmaz. gc modülü bu döngüleri arar. || Their counts never reach zero. The gc module looks for such cycles.
+
+q 2 sys.getsizeof(bir_liste) neyi göstermez? || What does sys.getsizeof(a_list) not show?
+- Listenin kendi kapladığı yeri || The space the list itself takes
+* İçindeki nesnelerin boyutunu || The size of the objects in it
+- Byte cinsinden bir sayıyı || A number in bytes
+why: Yalnızca işaretçileri sayar. Gerçek kullanım için tracemalloc ile ölç. || It only counts the pointers. For real use measure with tracemalloc.
+
+q 3 Belleğin nerede büyüdüğünü nasıl bulursun? || How do you find where memory is growing?
+* İki tracemalloc görüntüsünü karşılaştırarak || By comparing two tracemalloc snapshots
+- Koda sık sık gc.collect() ekleyerek || By adding gc.collect() all over the code
+- Bütün değişkenleri print ile yazarak || By printing all the variables
+why: snapshot2.compare_to(snapshot1, "lineno") en çok büyüyen satırları sıralar. || snapshot2.compare_to(snapshot1, "lineno") lists the lines that grew most.
+
+q 3 WeakValueDictionary ne zaman işe yarar? || When is a WeakValueDictionary useful?
+- Değerlerin asla silinmemesi istendiğinde || When values must never be deleted
+- Anahtarlar sıralı tutulacaksa || When keys must be kept in order
+* Cache nesneleri yaşatmasın istendiğinde || When a cache shouldn't keep objects alive
+why: Nesneyi başka kimse kullanmıyorsa kayıt da kendiliğinden kaybolur. || Once nothing else uses the object, its entry vanishes by itself.
+
+q 4 Worker'ın belleği büyük bir işten sonra 2 GB'ta kaldı, sızıntı bulunmuyor. Olası neden? || A worker's memory stays at 2 GB after a large job, yet there's no leak. What is likely?
+- Garbage collector kapanmıştır || The garbage collector has turned off
+* Bellek parçalandı, sisteme geri verilmedi || Memory is fragmented and not given back
+- İşletim sistemi yanlış ölçüyordur || The operating system measures wrongly
+why: Ayırıcı boşalan alanı ileride kullanmak için tutabilir. Büyük işi ayrı süreçte yap ya da worker'ı belli sayıda işten sonra yenile. || The allocator may keep freed space for later. Run large jobs in a process of their own, or renew the worker after a number of jobs.
+
+i 2 Python'da bellek yönetimini kısaca anlat. || Explain memory management in Python in brief.
++ Referans sayımı || Reference counting
++ Döngüler için gc || gc for cycles
++ Kaynaklar için with || "with" for resources
+
+i 3 Uzun çalışan bir serviste bellek sürekli artıyor. Nasıl incelersin? || Memory keeps rising in a long-running service. How do you look into it?
++ Artışı işle ilişkilendirir || Relates the rise to the work done
++ tracemalloc ya da memray || tracemalloc or memray
++ Global cache, bağlı kalan referans || Global caches and lingering references
+
+i 4 Garbage collector ayarlarını ne zaman değiştirirsin? || When do you change the garbage collector's settings?
++ Ancak ölçülmüş duraklama varsa || Only with pauses you've measured
++ fork öncesi gc.freeze || gc.freeze before a fork
++ Kapatmanın riski || The risk of turning it off
+
+@topic py-profiling | Profiling ve performans | Profiling and performance
+doc: library/profiling.html
+doc: library/profiling.sampling.html
+match: cProfile, timeit, perf_counter(, profiling.sampling, py-spy, pstats, line_profiler, memray
+
+q 1 Yavaş bir programı hızlandırmanın ilk adımı nedir? || What is the first step in speeding up a slow program?
+- Kodu başka bir dilde yeniden yazmak || Rewriting it in another language
+- Bütün döngüleri kaldırmak || Removing every loop
+* Zamanın nerede geçtiğini ölçmek || Measuring where the time goes
+why: Tahminler çoğu zaman yanılır. Önce ölç, sonra değiştir, sonra yine ölç. || Guesses are often wrong. Measure, change, then measure again.
+
+q 1 Küçük bir kod parçasının süresi neyle ölçülür? || What measures the time of a small piece of code?
+* timeit || timeit
+- random || random
+- calendar || calendar
+why: Kodu çok kez çalıştırıp güvenilir bir süre verir: python -m timeit "..." || It runs the code many times for a reliable figure: python -m timeit "..."
+
+q 1 Süre ölçerken neden time.time() yerine perf_counter() kullanılır? || Why use perf_counter() and not time.time() to measure time taken?
+- Daha kısa bir isim olduğu için || Because the name is shorter
+* Saat ayarından etkilenmediği için || Because clock changes don't affect it
+- Sonucu dakika olarak verdiği için || Because it answers in minutes
+why: Sistem saati ölçüm sırasında düzeltilirse time.time() yanlış, hatta eksi sonuç verebilir. || If the system clock is corrected meanwhile, time.time() may give a wrong or even negative result.
+
+q 2 Profiler çıktısındaki tottime ile cumtime farkı nedir? || How do tottime and cumtime differ in profiler output?
+- tottime gündüz, cumtime gece ölçülür || tottime is by day, cumtime by night
+- tottime bir tahmindir, cumtime ise kesin ölçülen süredir || tottime is an estimate, while cumtime is measured exactly
+* tottime yalnızca o fonksiyon, cumtime çağırdıkları dahil || tottime is the function alone, cumtime includes what it calls
+why: tottime'ı yüksek olan fonksiyonun kendi kodu yavaştır. || A function with a high tottime has slow code of its own.
+
+q 2 Örnekleyen (sampling) profiler'ın üstünlüğü nedir? || What is the advantage of a sampling profiler?
+* Programı çok az yavaşlatır || It barely slows the program
+- Her çağrıyı tek tek sayar || It counts every single call
+- Hataları da kendisi düzeltir || It fixes errors by itself
+why: Belli aralıklarla yığına bakar, bu yüzden canlıda kullanılabilir. Python 3.15 profiling.sampling ile kendi aracını getirdi. || It looks at the stack at intervals, so you can use it in production. Python 3.15 brings its own in profiling.sampling.
+
+q 3 Profil, sürenin %80'inin veritabanı beklemede geçtiğini gösteriyor. Ne yaparsın? || The profile shows 80% of the time goes on waiting for the database. What do you do?
+- Python döngülerini optimize ederim || Optimise the Python loops
+* Sorgu sayısına ve planlarına bakarım || Look at the number of queries and their plans
+- Daha hızlı bir işlemci alırım || Get a faster processor
+why: Kalan %20'yi sıfırlasan bile en çok 1,25 kat hızlanırsın (Amdahl yasası). || Even if you removed the other 20% altogether, you'd be 1.25 times faster at most (Amdahl's law).
+
+q 3 Python 3.15'te JIT derleyici ve yeni sürümler ne kadar güvenilir bir çözümdür? || How far can you rely on newer versions and the JIT compiler in Python 3.15 for speed?
+- Bütün programları en az 10 kat hızlandırırlar || They make every program at least 10 times faster
+- Yalnızca Windows'taki programlara yararlar || They only help programs on Windows
+* İşe göre değişir, kendi yükünle ölçmek gerekir || It varies, so measure with your own load
+why: Sürüm yükseltmek ucuz bir kazançtır ama kötü bir algoritmayı ya da N+1'i düzeltmez. || Upgrading is a cheap gain, but it doesn't fix a poor algorithm or N+1.
+
+q 4 Saf Python'daki sayısal döngü darboğaz çıktı. En makul sıra hangisi? || A numeric loop in pure Python turns out to be the bottleneck. What is the most sensible order?
+- Önce mikroservise ayırmak, sonra algoritmaya bakmak || Split it into a microservice, then look at the algorithm
+* Önce algoritma, sonra NumPy, en son C ya da Rust || The algorithm first, then NumPy, then C or Rust
+- Önce Rust'a çevirmek, sonra ölçmek || Turn it into Rust first, then measure
+why: Daha iyi bir algoritma ve vektörleştirme çoğu zaman yeter. Native kod derleme ve bakım yükü getirir. || A better algorithm and vectorising are often enough. Native code adds building and upkeep.
+
+i 2 Yavaş bir fonksiyonu nasıl incelersin? || How do you look into a slow function?
++ Ölçer, tahmin etmez || Measures, doesn't guess
++ Profiler çıktısını okur || Reads profiler output
++ Değişiklikten sonra yeniden ölçer || Measures again after the change
+
+i 3 Canlıdaki yavaş bir Python sürecini durdurmadan nasıl incelersin? || How do you study a slow Python process in production without stopping it?
++ Sampling profiler bağlar || Attaches a sampling profiler
++ Alev grafiği okur || Reads a flame graph
++ İzleme verisiyle birleştirir || Combines it with traces
+
+i 4 Performansın zamanla bozulmasını nasıl önlersin? || How do you keep performance from getting worse over time?
++ Bütçe ve hedefler (p95) || Budgets and targets (p95)
++ CI'da karşılaştırmalı ölçüm || Benchmarks compared in CI
++ Yayın sonrası izleme || Watching after releases

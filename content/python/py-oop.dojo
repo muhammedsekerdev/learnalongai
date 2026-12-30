@@ -1,0 +1,563 @@
+@topic py-classes | Sınıflar ve nesneler | Classes and objects
+doc: tutorial/classes.html
+match: def __init__, __init__(self, self., class
+
+q 1 __init__ ne zaman çalışır? || When does __init__ run?
+- Program kapanırken || When the program closes
+* Yeni nesne oluşturulurken || When a new object is made
+- Sınıf dosyası silinince || When the class's file is deleted
+why: User("Ada") yazınca __init__ çalışır ve nesnenin ilk değerlerini koyar. || Writing User("Ada") runs __init__, which sets the object's first values.
+
+q 1 Metotlardaki self nedir? || What is self in a method?
+- Sınıfın adı || The class's name
+- Ana program || The main program
+* Metodun çağrıldığı nesne || The object the method is called on
+why: user.greet() yazınca user kendiliğinden self olarak geçer. || In user.greet(), user is passed as self for you.
+
+q 1 Python'da "private" alan nasıl belirtilir? || How do you mark a "private" field in Python?
+* Başına alt çizgi konur: _balance || With a leading underscore: _balance
+- private kelimesiyle: private balance || With the word private: private balance
+- Büyük harfle yazılır: BALANCE || In capitals: BALANCE
+why: Bu bir anlaşmadır, Python erişimi engellemez. || It's an agreement; Python doesn't stop access.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| class Cart:
+|     items = []
+|     def add(self, x):
+|         self.items.append(x)
+|
+| a, b = Cart(), Cart()
+| a.add("kalem")
+| print(b.items)
+- [] || []
+* ['kalem'] || ['kalem']
+- AttributeError || AttributeError
+why: Sınıf gövdesindeki liste bütün nesnelerce paylaşılır. self.items = [] satırını __init__ içine yaz. || A list in the class body is shared by all objects. Write self.items = [] in __init__.
+
+q 2 self.name yazılırken yanlışlıkla self.nmae = "x" yazıldı. Ne olur? || You mean self.name but write self.nmae = "x". What happens?
+- Python hata verip satırı gösterir || Python raises an error and shows the line
+- name alanı kendiliğinden güncellenir || The name field is updated by itself
+* Yeni bir alan sessizce oluşur || A new field is quietly made
+why: Nesneler çalışırken yeni alan alabilir. __slots__, dataclass(slots=True) ya da mypy bunu yakalar. || Objects can take new fields at run time. __slots__, dataclass(slots=True) or mypy catches this.
+
+q 3 __balance (iki alt çizgi) yazınca ne olur? || What happens when you write __balance (two underscores)?
+* İsim _Account__balance olur || The name becomes _Account__balance
+- Alan sınıf dışından hiç okunamaz || The field can't be read from outside at all
+- Alan salt okunur olur || The field becomes read-only
+why: Buna name mangling denir. Amacı gizlilik değil, alt sınıftaki aynı adla çakışmayı önlemektir. || That's name mangling. It's not for secrecy but to avoid a clash with the same name in a subclass.
+
+q 3 Yalnızca iki fonksiyonu olan ve veri tutmayan bir sınıf için en sade seçenek hangisi? || What is the simplest choice for a class with two functions and no data?
+- Singleton yapıp tek nesne kullanmak || Making it a singleton with one object
+* Modülde iki düz fonksiyon yazmak || Writing two plain functions in a module
+- Bütün metotları static yapmak || Making all the methods static
+why: Python'da modül zaten bir ad alanıdır. Sınıf, durum ve davranış birlikteyken değer katar. || A module is a namespace already. A class adds value when state and behaviour belong together.
+
+q 4 Bellekte 5 milyon küçük nesne var. __slots__ ne kazandırır? || There are 5 million small objects in memory. What does __slots__ gain you?
+- Nesneleri otomatik olarak diske taşır || It moves objects to disk by itself
+- Alanlara erişimi iş parçacıkları için güvenli yapar || It makes field access safe for threads
+* Nesne başına __dict__ tutmaz, bellek azalır || No __dict__ per object, so less memory
+why: Karşılığında sonradan yeni alan eklenemez. Önce tracemalloc ile ölç. || In return you can't add new fields later. Measure with tracemalloc first.
+
+i 2 Sınıf değişkeni ile nesne değişkeni farkını anlat. || Explain class variables and instance variables.
++ Nerede tanımlanır, kim paylaşır || Where they're defined and who shares them
++ Mutable tuzağı || The mutable trap
++ Sabitler için kullanım || Use for constants
+
+i 3 Python'da kapsülleme (encapsulation) nasıl sağlanır? || How do you get encapsulation in Python?
++ Alt çizgi anlaşması || The underscore agreement
++ Gerektiğinde property || property when needed
++ Getter ve setter yazmaya gerek yok || No need for getters and setters
+
+i 4 Çok büyümüş bir "UserService" sınıfını nasıl bölersin? || How would you split a "UserService" class that has grown too large?
++ Birlikte değişen sorumlulukları gruplar || Groups responsibilities that change together
++ Durumsuz parçaları fonksiyona çevirir || Turns stateless parts into functions
++ Testlerle küçük adımlar || Small steps with tests
+
+@topic py-inheritance | Kalıtım ve super() | Inheritance and super()
+doc: tutorial/classes.html
+doc: library/functions.html
+match: super().__init__, super()., isinstance(, issubclass(, __mro__, Mixin
+
+q 1 class Dog(Animal): ne anlatır? || What does class Dog(Animal): say?
+* Dog, Animal'ın özelliklerini alır || Dog takes on what Animal has
+- Dog'un içinde bir Animal nesnesi vardır || Dog has an Animal object inside
+- Animal, Dog'dan sonra silinir || Animal is deleted after Dog
+why: Dog bir Animal'dır: ortak metotları yeniden yazmadan kullanır. || A Dog is an Animal: it uses the shared methods without writing them again.
+
+q 1 Alt sınıf aynı adlı metodu yeniden yazarsa hangisi çalışır? || If a subclass writes a method of the same name, which one runs?
+- Her zaman üst sınıftaki || Always the parent's
+* Alt sınıftaki || The subclass's
+- Önce ikisi de || Both of them
+why: Buna override denir. Üsttekini de istiyorsan super().metot() çağır. || That's overriding. If you want the parent's too, call super().method().
+
+q 1 isinstance(rex, Animal) neyi sorar? || What does isinstance(rex, Animal) ask?
+- rex adında bir dosya var mı || Whether there's a file named rex
+- rex ile Animal eşit mi || Whether rex and Animal are equal
+* rex bir Animal ya da alt türü mü || Whether rex is an Animal or a kind of one
+why: type(rex) == Animal ise alt sınıfları saymaz. || type(rex) == Animal doesn't count subclasses.
+
+q 2 Alt sınıfın __init__'inde super().__init__(name) unutuldu. Ne olur? || super().__init__(name) was forgotten in a subclass's __init__. What happens?
+* Üst sınıfın alanları hiç oluşmaz || The parent's fields are never made
+- Python onu kendisi çağırır || Python calls it for you
+- Sınıf tanımlanırken hata çıkar || Defining the class fails
+why: self.name'e ilk erişimde AttributeError alırsın. || You get an AttributeError the first time self.name is used.
+
+q 2 Kalıtım yerine composition ne zaman uygundur? || When is composition better than inheritance?
+- İki sınıf aynı dosyada olduğunda || When two classes are in the same file
+* İlişki "bir türüdür" değil "sahiptir" ise || When the relation is "has a", not "is a"
+- Alt sınıf üst sınıftan kısaysa || When the subclass is shorter than the parent
+why: Araba bir motor değildir, motora sahiptir. Parçayı dışarıdan vermek test etmeyi de kolaylaştırır. || A car isn't an engine, it has one. Passing the part in makes testing easier too.
+
+q 3 Bu sınıfın metot arama sırası (MRO) nedir? || What is this class's method resolution order (MRO)?
+| class A: ...
+| class B(A): ...
+| class C(A): ...
+| class D(B, C): ...
+- D, B, A, C || D, B, A, C
+- D, A, B, C || D, A, B, C
+* D, B, C, A || D, B, C, A
+why: Ortak ata A, bütün alt sınıflarından sonra gelir. D.__mro__ sırayı gösterir. || The shared ancestor A comes after all its subclasses. D.__mro__ shows the order.
+
+q 3 Yukarıdaki düzende B içindeki super().run() kimi çağırabilir? || With classes D(B, C), B(A) and C(A), whose method may super().run() inside B call?
+- Her zaman A'yı || Always A's
+* D nesnesinde C'yi || C's, for a D object
+- Yalnızca D'yi || Only D's
+why: super() "üst sınıf" değil, nesnenin MRO'sundaki sonraki sınıftır. Mixin'ler bu yüzden birlikte çalışabilir. || super() isn't "the parent" but the next class in the object's MRO. That's how mixins work together.
+
+q 4 list'ten türetip append'i değiştirdin ama extend senin kodunu çağırmıyor. Neden? || You derive from list and override append, but extend doesn't call your code. Why?
+* C'de yazılmış metotlar birbirini override üzerinden çağırmaz || Methods written in C don't call each other through overrides
+- extend yalnızca üst sınıfta tanımlı olduğu için gizlidir || extend is hidden, being defined only in the parent
+- append override edilince list sınıfı kilitlenir || Overriding append locks the list class
+why: Bunun yerine collections.UserList ya da MutableSequence kullan, hatta listeyi içinde tutan bir sınıf yaz. || Use collections.UserList or MutableSequence, or write a class that holds a list.
+
+i 2 Kalıtımı bir örnekle anlat, ne zaman kullanmazsın? || Explain inheritance with an example. When don't you use it?
++ "Bir türüdür" ilişkisi || An "is a" relation
++ override ve super() || Overriding and super()
++ Yalnızca kod paylaşmak için değil || Not just for sharing code
+
+i 3 Mixin nedir, iyi bir mixin nasıl olur? || What is a mixin, and what makes a good one?
++ Küçük, tek bir yetenek || One small ability
++ Kendi durumu yok ya da az || Little or no state of its own
++ super() ile zincire uyar || Joins the chain with super()
+
+i 4 Dört seviye derinliğinde bir kalıtım ağacını nasıl sadeleştirirsin? || How do you simplify an inheritance tree four levels deep?
++ Gerçekten değişen davranışı bulur || Finds the behaviour that really varies
++ Strateji nesnesi ya da fonksiyona taşır || Moves it to a strategy object or function
++ Protocol ile dar arayüz || Narrow interfaces with Protocol
+
+@topic py-dataclasses | Dataclass'lar | Dataclasses
+doc: library/dataclasses.html
+match: @dataclass, field(default_factory, dataclasses, __post_init__, frozen=True, slots=True, kw_only=True, asdict(
+
+q 1 @dataclass ne sağlar? || What does @dataclass give you?
+- Nesneleri veritabanına kaydeder || It saves objects to a database
+- Sınıftan nesne üretilmesini engeller || It stops objects being made from the class
+* __init__ gibi tekrar eden kodu yazar || It writes repeated code such as __init__
+why: __repr__ ve __eq__ de alanlardan üretilir. || __repr__ and __eq__ are made from the fields too.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| @dataclass
+| class Point:
+|     x: int
+|     y: int
+|
+| print(Point(1, 2) == Point(1, 2))
+* True || True
+- False || False
+- TypeError || TypeError
+why: Dataclass alanları karşılaştırır. Sıradan bir sınıf aynı nesne mi diye bakardı. || A dataclass compares the fields. A plain class would ask whether it's the same object.
+
+q 1 Dataclass'ta alan nasıl tanımlanır? || How do you define a field in a dataclass?
+- name = str || name = str
+* name: str || name: str
+- field name || field name
+why: Tip belirtilmeyen satır alan sayılmaz. || A line without a type isn't a field.
+
+q 2 Bu sınıf tanımlanınca ne olur? || What happens when this class is defined?
+| @dataclass
+| class Cart:
+|     items: list = []
+- Liste bütün nesnelerce paylaşılır || The list is shared by all objects
+- Her nesne kendi listesini alır || Each object gets its own list
+* ValueError oluşur || A ValueError is raised
+why: Dataclass paylaşılan liste tuzağını engeller. field(default_factory=list) yaz. || Dataclasses block the shared list trap. Write field(default_factory=list).
+
+q 2 frozen=True ne yapar? || What does frozen=True do?
+* Oluşturulduktan sonra alanlara atamayı engeller || It blocks assigning to fields once made
+- Nesneyi bellekte kalıcı olarak saklar || It keeps the object in memory for good
+- Alt sınıf oluşturulmasını engeller || It blocks subclasses
+why: Değer nesneleri (para, adres) için uygundur. Değişmiş kopya için replace(money, amount=5) kullan. || It suits value objects (money, an address). For a changed copy use replace(money, amount=5).
+
+q 3 frozen=True olan nesnedeki liste alanı değiştirilebilir mi? || Can a list field of a frozen=True object be changed?
+- Hayır, bütün içerik donar || No, everything inside is frozen
+* Evet, append çalışır || Yes, append works
+- Yalnızca __post_init__ içinde || Only in __post_init__
+why: Yalnızca alana yeniden atama engellenir. Tam değişmezlik için tuple ya da frozendict kullan. || Only assigning to the field is blocked. For full immutability use a tuple or frozendict.
+
+q 3 Dataclass alan tiplerini çalışırken denetler mi? || Does a dataclass check field types at run time?
+- Evet, uymayan tip TypeError verir || Yes, a wrong type gives a TypeError
+- Yalnızca frozen=True ise || Only with frozen=True
+* Hayır, x: int alanına "a" konabilir || No, "a" can go in the field x: int
+why: Denetim __post_init__ içinde yazılır. Dış veriyi doğrulamak için Pydantic daha uygundur. || Write checks in __post_init__. For validating outside data Pydantic is a better fit.
+
+q 4 Dataclass ile Pydantic modelini aynı serviste nasıl paylaştırırsın? || How do you share work between dataclasses and Pydantic models in a service?
+- Her yerde Pydantic, çünkü daha hızlı oluşur || Pydantic everywhere, as it's faster to create
+* Sınırda Pydantic, iç modelde dataclass || Pydantic at the edge, dataclasses inside
+- İsteklerde dataclass, hesapta Pydantic || Dataclasses for requests, Pydantic for sums
+why: Dış veri bir kez sınırda doğrulanır. İçerideki iş modeli bir web kütüphanesine bağlı kalmaz. || Outside data is validated once, at the edge. The business model inside then doesn't depend on a web library.
+
+i 2 Dataclass'ı sıradan sınıf ve dict ile karşılaştır. || Compare dataclasses with plain classes and dicts.
++ Daha az tekrar || Less repetition
++ dict'e göre belli alanlar ve tipler || Known fields and types, unlike a dict
++ Eşitlik ve okunur çıktı || Equality and readable output
+
+i 3 frozen, slots ve kw_only seçeneklerini ne zaman kullanırsın? || When do you use frozen, slots and kw_only?
++ frozen: değer nesnesi, hash || frozen: value objects, hashing
++ slots: bellek ve yazım hatası || slots: memory and typos
++ kw_only: çok alanlı sınıflar || kw_only: classes with many fields
+
+i 4 Para (tutar ve birim) için bir değer nesnesi tasarla. || Design a value object for money (amount and currency).
++ frozen, Decimal ya da kuruş || frozen, Decimal or minor units
++ Farklı birimleri toplamaz || Doesn't add different currencies
++ Yuvarlama kuralı tek yerde || The rounding rule in one place
+
+@topic py-dunder | Dunder metotlar | Dunder methods
+doc: reference/datamodel.html
+match: def __repr__, def __eq__, def __hash__, def __len__, def __getitem__, def __iter__, def __call__, def __add__, def __lt__, def __contains__
+
+q 1 len(cart) çağrısı sınıfındaki hangi metodu kullanır? || Which method of your class does len(cart) use?
+- cart.length() || cart.length()
+* cart.__len__() || cart.__len__()
+- cart.size() || cart.size()
+why: İki alt çizgili bu metotlar nesneni Python'un kendi söz dizimine bağlar. || These double-underscore methods connect your objects to Python's own syntax.
+
+q 1 print(order) çıktısını okunur yapmak için ne yazılır? || What do you write to make print(order) readable?
+* __str__ ya da __repr__ || __str__ or __repr__
+- __print__ || __print__
+- __text__ || __text__
+why: __str__ yoksa __repr__ kullanılır. || If there's no __str__, __repr__ is used.
+
+q 1 a == b hangi metodu çağırır? || Which method does a == b call?
+- __is__ || __is__
+- __same__ || __same__
+* __eq__ || __eq__
+why: Yazmazsan varsayılanı "aynı nesne mi" diye bakar. || If you don't write it, the default asks "is it the same object".
+
+q 2 __repr__ ile __str__ arasındaki amaç farkı nedir? || How do __repr__ and __str__ differ in purpose?
+- repr Windows'ta, str Linux'ta kullanılır || repr is used on Windows, str on Linux
+* repr geliştirici, str kullanıcı içindir || repr is for developers, str for users
+- repr kısa, str her zaman uzun olur || repr is short, str is always long
+why: Log ve hata ayıklayıcı repr gösterir: Order(id=5, total=120) gibi yaz. || Logs and debuggers show repr, so write something like Order(id=5, total=120).
+
+q 2 if cart: yazınca, __bool__ yoksa hangisine bakılır? || With if cart:, what is looked at when there's no __bool__?
+- __init__ || __init__
+- __call__ || __call__
+* __len__ || __len__
+why: Uzunluğu 0 olan nesne False sayılır. İkisi de yoksa nesne hep True'dur. || An object of length 0 counts as False. With neither, an object is always True.
+
+q 3 __eq__ içinde karşındaki farklı bir tipse ne döndürmelisin? || What should __eq__ return when the other side is of another type?
+* NotImplemented || NotImplemented
+- NotImplementedError fırlatmalısın || You should raise NotImplementedError
+- None || None
+why: Python böylece karşı tarafın __eq__ metodunu dener, o da bilmiyorsa sonuç False olur. || Python then tries the other side's __eq__, and if that doesn't know either, the result is False.
+
+q 3 Order nesnelerinin sorted ile sıralanması için hangisi yeterlidir? || Which is enough for sorted to order Order objects?
+- __gt__ ile birlikte __eq__ ve __ne__ || __gt__ together with __eq__ and __ne__
+* __lt__ yazmak ya da key= vermek || Writing __lt__, or passing key=
+- Sınıfı list'ten türetmek || Deriving the class from list
+why: sorted(orders, key=lambda o: o.date) çoğu zaman daha açıktır, çünkü "doğal" tek bir sıra nadirdir. || sorted(orders, key=lambda o: o.date) is often clearer, as one "natural" order is rare.
+
+q 4 a + b için a'nın __add__ metodu NotImplemented döndürdü. Sırada ne var? || For a + b, a's __add__ returned NotImplemented. What comes next?
+- Hemen TypeError || A TypeError at once
+- a.__radd__(b) || a.__radd__(b)
+* b.__radd__(a) || b.__radd__(a)
+why: Böylece 5 + Money(3) gibi, soldaki tipin seni tanımadığı işlemler çalışır. sum() da 0 ile başladığı için buna ihtiyaç duyar. || That makes 5 + Money(3) work, where the left type doesn't know yours. sum() needs it too, as it starts from 0.
+
+i 2 Hangi dunder metotları sık yazarsın? || Which dunder methods do you write often?
++ __init__, __repr__, __eq__ || __init__, __repr__, __eq__
++ Dataclass çoğunu üretir || Dataclasses make most of them
++ len, in, for desteği || Support for len, in and for
+
+i 3 __eq__ ve __hash__ arasındaki sözleşmeyi anlat. || Explain the contract between __eq__ and __hash__.
++ Eşitlerin hash'i eşittir || Equal objects have equal hashes
++ Hash değişmeyen alanlardan || The hash comes from fields that don't change
++ __eq__ yazınca hash kapanır || Writing __eq__ turns hashing off
+
+i 4 Operatör overload'u ne zaman kötü bir fikirdir? || When is operator overloading a bad idea?
++ Anlamı tahmin edilemiyorsa || When its meaning can't be guessed
++ Yan etkisi varsa || When it has side effects
++ SQLAlchemy ve pathlib'i örnek verir || Mentions SQLAlchemy and pathlib as examples
+
+@topic py-properties | Property ve classmethod | Properties and class methods
+doc: library/functions.html
+doc: library/functools.html
+match: @property, @classmethod, @staticmethod, .setter, @cached_property, cls(
+
+q 1 @property ne sağlar? || What does @property give you?
+- Metodu yalnızca bir kez çağrılabilir yapar || A method that can be called only once
+- Alanı veritabanına bağlar || A field tied to the database
+* Metodun alan gibi okunmasını || A method read like a field
+why: order.total() yerine order.total yazılır, değer arkada hesaplanır. || You write order.total and not order.total(), and the value is worked out behind it.
+
+q 1 Python'da her alan için getter ve setter yazmak gerekir mi? || Do you need a getter and setter for every field in Python?
+* Hayır, düz alanla başlanır || No, start with a plain field
+- Evet, yoksa alan okunamaz || Yes, or the field can't be read
+- Yalnızca sayısal alanlarda || Only for number fields
+why: Sonradan kural gerekirse alanı property'ye çevirirsin, kullanan kod değişmez. || If you need a rule later, turn the field into a property and callers don't change.
+
+q 1 @classmethod'un ilk parametresi nedir? || What is the first parameter of a @classmethod?
+- Nesne (self) || The object (self)
+* Sınıfın kendisi (cls) || The class itself (cls)
+- Üst sınıf (super) || The parent (super)
+why: User.from_json(...) gibi, nesne üretmenin ikinci yolu için kullanılır. || It's used for a second way of making objects, such as User.from_json(...).
+
+q 2 from_dict metodunda User(...) yerine cls(...) yazmanın nedeni nedir? || Why write cls(...) and not User(...) in a from_dict method?
+- cls daha az bellek kullanır || cls uses less memory
+- User adı metot içinde bilinmez || The name User isn't known in a method
+* Alt sınıfta alt sınıfın nesnesini üretir || In a subclass it makes the subclass's object
+why: Admin.from_dict(...) böylece User değil Admin döndürür. || Admin.from_dict(...) then returns an Admin, not a User.
+
+q 2 Yalnızca getter'ı olan property'ye atama yapılırsa ne olur? || What happens when you assign to a property that only has a getter?
+* AttributeError oluşur || An AttributeError is raised
+- Değer sessizce yok sayılır || The value is quietly ignored
+- property silinip düz alan olur || The property becomes a plain field
+why: Yazılabilir yapmak için @total.setter eklenir ve denetim orada yapılır. || Add @total.setter to make it writable, and check the value there.
+
+q 3 @cached_property ile @property farkı nedir? || How does @cached_property differ from @property?
+- Değeri bütün nesneler arasında paylaşır || It shares the value between all objects
+* İlk hesabı nesnede saklar || It keeps the first result in the object
+- Değeri belli aralıklarla yeniler || It refreshes the value at intervals
+why: Dayandığı alanlar değişirse eski değer kalır. Silmek için: del obj.report. || If the fields it depends on change, the old value stays. To clear it: del obj.report.
+
+q 3 Bir property içinde veritabanı sorgusu çalıştırmak neden sakıncalıdır? || Why is running a database query in a property a bad idea?
+- property içinde bağlantı açılamaz || A connection can't be opened in a property
+- Sorgu sonucu her zaman metin olur || The result is always text
+* Ucuz görünen erişim gizlice pahalı olur || Access that looks cheap is secretly costly
+why: Okuyan kişi döngüde user.orders yazmaktan çekinmez. Pahalı işi metot yap: user.load_orders(). || Readers won't hesitate to write user.orders in a loop. Make costly work a method: user.load_orders().
+
+q 4 @staticmethod ne zaman modül fonksiyonundan iyidir? || When is @staticmethod better than a function in the module?
+- Her zaman, çünkü daha hızlı çağrılır || Always, as it's called faster
+* Sınıfa anlamca bağlıysa ya da alt sınıf değiştirecekse || When it belongs to the class, or a subclass will override it
+- Fonksiyonun self'e ihtiyacı varsa || When the function needs self
+why: self de cls de almaz. Çoğu durumda modülde düz bir fonksiyon daha sadedir. || It takes neither self nor cls. In most cases a plain function in the module is simpler.
+
+i 2 Üç dekoratörü (property, classmethod, staticmethod) örnekle anlat. || Explain the three decorators (property, classmethod, staticmethod) with examples.
++ Hesaplanan alan || A computed field
++ Alternatif kurucu || An alternative constructor
++ self ya da cls gerekmeyen yardımcı || A helper without self or cls
+
+i 3 Düz bir alanı property'ye çevirmenin riskleri neler? || What are the risks of turning a plain field into a property?
++ Performans beklentisi değişir || Expectations of speed change
++ Atama hata verebilir || Assigning may raise errors
++ Serileştirme ve __dict__ || Serialising and __dict__
+
+i 4 Sınıfın birden çok kurucu yoluna ihtiyacı var. Nasıl tasarlarsın? || A class needs several ways to be made. How do you design it?
++ Sade __init__, adlı classmethod'lar || A plain __init__ and named classmethods
++ I/O'yu __init__ dışında tutar || Keeps I/O out of __init__
++ Çok karmaşıksa ayrı bir factory || A separate factory if it gets complex
+
+@topic py-abc-protocol | ABC ve Protocol | ABCs and Protocols
+doc: library/abc.html
+doc: library/typing.html
+match: @abstractmethod, (ABC):, Protocol, (Protocol):, abc.ABC, @runtime_checkable
+
+q 1 Abstract sınıf (ABC) ne için kullanılır? || What is an abstract class (ABC) for?
+* Alt sınıfların yazması gereken metotları belirtmek || Naming methods that subclasses must write
+- Nesneleri otomatik olarak diske kaydetmek || Saving objects to disk by itself
+- Sınıfın adını dışarıdan gizlemek || Hiding the class's name from outside
+why: "Her ödeme yöntemi pay metodunu içermeli" kuralını koyar. || It sets the rule "every payment method must have pay".
+
+q 1 Abstract metodu yazılmamış bir sınıftan nesne üretilirse ne olur? || What happens when you make an object of a class whose abstract method isn't written?
+- Metot None döndürür || The method returns None
+* TypeError oluşur || A TypeError is raised
+- Üst sınıfın metodu silinir || The parent's method is removed
+why: Hata metot çağrılınca değil, nesne üretilirken çıkar. || The error comes when the object is made, not when the method is called.
+
+q 1 "Duck typing" ne demektir? || What does "duck typing" mean?
+- Tipi değişkenin adından anlamak || Telling the type from the variable's name
+- Her değişkene tip yazmak || Writing a type for each variable
+* Tipe değil, yapabildiğine bakmak || Looking at what it can do, not its type
+why: read() metodu olan her nesne dosya gibi kullanılabilir. || Any object with a read() method can be used like a file.
+
+q 2 Protocol ile ABC arasındaki temel fark nedir? || What is the main difference between a Protocol and an ABC?
+- Protocol yalnızca tek metot içerebilir || A Protocol can only have one method
+* Protocol'de kalıtım gerekmez, yapı yeterlidir || A Protocol needs no inheritance, the shape is enough
+- ABC yalnızca standart kütüphanede kullanılır || ABCs are only used in the standard library
+why: Metotları uyan her sınıf, haberi olmasa da Protocol'e uyar. C#'taki interface ise açıkça belirtilir. || Any class with fitting methods satisfies the Protocol without knowing it. A C# interface has to be named explicitly.
+
+q 2 Başkasının kütüphanesindeki bir sınıfı kendi arayüzüne uydurman gerek, kodunu değiştiremiyorsun. Hangisi kolay? || You need someone else's class to fit your interface and can't change its code. Which is easy?
+* Protocol tanımlamak || Defining a Protocol
+- ABC tanımlayıp ondan türetmek || Defining an ABC and deriving from it
+- Kütüphaneyi kopyalamak || Copying the library
+why: Yapısı uyuyorsa tip denetleyici kabul eder, sınıfın bir şey yapması gerekmez. || If its shape fits, the type checker accepts it, and the class needn't do anything.
+
+q 3 @runtime_checkable bir Protocol'de isinstance neyi denetler? || What does isinstance check with a @runtime_checkable Protocol?
+- Metotların tiplerini ve parametrelerini || The methods' types and parameters
+- Sınıfın Protocol'den türediğini || That the class derives from the Protocol
+* Yalnızca metotların var olduğunu || Only that the methods are there
+why: İmza denetlenmez. Asıl denetim mypy gibi araçlardadır. || Signatures aren't checked. The real check is done by tools such as mypy.
+
+q 3 Arayüzü nerede tanımlamak daha esnektir? || Where is it more flexible to define the interface?
+* Onu kullanan tarafta, gerektiği kadar dar || On the using side, as narrow as needed
+- Uygulayan sınıfın yanında, bütün metotlarıyla || Beside the implementing class, with all its methods
+- Bütün projenin ortak tek bir dosyasında || In a single file for the whole project
+why: Yalnızca send(message) gereken kod, 12 metotlu bir mail istemcisine bağlanmaz. || Code that only needs send(message) isn't tied to a mail client with 12 methods.
+
+q 4 Tek uygulaması olan her sınıf için bir Protocol yazmak nasıl değerlendirilir? || How do you see writing a Protocol for each class with a single implementation?
+- Zorunludur, yoksa kod test edilemez || It's required, or the code can't be tested
+* Çoğunlukla erken soyutlamadır || It's mostly premature abstraction
+- Performansı artırdığı için faydalıdır || It's useful, as it improves speed
+why: Python'da testte nesneyi değiştirmek için arayüz şart değildir. Dış sistem sınırlarında ve ikinci uygulama çıkınca değer katar. || Python doesn't need an interface to swap an object in tests. It adds value at the edges to outside systems, and when a second implementation appears.
+
+i 2 ABC ne sağlar, bir örnek ver. || What does an ABC give you? Give an example.
++ Ortak sözleşme || A shared contract
++ Eksik metot erken yakalanır || Missing methods are caught early
++ Ortak kod da taşıyabilir || It can carry shared code too
+
+i 3 ABC ile Protocol arasında nasıl seçim yaparsın? || How do you choose between an ABC and a Protocol?
++ Ortak kod ve çalışma anı denetimi: ABC || Shared code and run-time checks: ABC
++ Dış sınıflar ve dar sözleşme: Protocol || Outside classes and narrow contracts: Protocol
++ Nominal ve yapısal tipleme || Nominal and structural typing
+
+i 4 C#'tan gelen bir ekibe Python'da arayüz kullanımını nasıl anlatırsın? || How would you explain interfaces in Python to a team coming from C#?
++ Her sınıfa interface gerekmez || Not every class needs one
++ Sınırlarda Protocol || Protocols at the edges
++ DI container yerine fonksiyon ve Depends || Functions and Depends in place of a DI container
+
+@topic py-enums-immutable | Enum ve değişmez veri | Enums and immutable data
+doc: library/enum.html
+doc: library/stdtypes.html
+match: (Enum):, (StrEnum):, (IntEnum):, auto(), frozendict(, NamedTuple, Final, sentinel(, @unique
+
+q 1 Enum ne için kullanılır? || What is an Enum for?
+- Sayıları sıraya koymak || Putting numbers in order
+* Belirli seçeneklere ad vermek || Giving names to a fixed set of choices
+- Dosyaları numaralandırmak || Numbering files
+why: status == 3 yerine Status.PAID yazmak anlamı gösterir. || Writing Status.PAID, not status == 3, shows the meaning.
+
+q 1 Status("paid") ne yapar? || What does Status("paid") do?
+| class Status(Enum):
+|     PAID = "paid"
+- Yeni bir seçenek ekler || It adds a new choice
+- "paid" metnini döndürür || It returns the text "paid"
+* Status.PAID üyesini bulur || It finds the member Status.PAID
+why: Bilinmeyen bir değer ValueError verir. || An unknown value gives a ValueError.
+
+q 1 Status.PAID.value neyi verir? || What does Status.PAID.value give?
+* Üyenin değerini: "paid" || The member's value: "paid"
+- Üyenin adını: "PAID" || The member's name: "PAID"
+- Üyenin sırasını: 0 || The member's position: 0
+why: Ad için .name kullanılır. || For the name use .name.
+
+q 2 Status(Enum) için Status.PAID == "paid" sonucu nedir? || For Status(Enum), what is Status.PAID == "paid"?
+- True || True
+* False || False
+- TypeError || TypeError
+why: Düz Enum üyesi yalnızca kendine eşittir. StrEnum üyesi aynı zamanda bir metindir ve True verir. || A plain Enum member only equals itself. A StrEnum member is text as well and gives True.
+
+q 2 JSON'a yazılacak metin değerli bir enum için hangisi uygundur? || Which suits an enum with text values that goes into JSON?
+- IntEnum || IntEnum
+- Flag || Flag
+* StrEnum || StrEnum
+why: Üyeleri str olduğu için json.dumps ve f-string değeri doğrudan yazar. auto() adın küçük harflisini verir. || Its members are str, so json.dumps and f-strings write the value directly. auto() gives the name in lower case.
+
+q 3 match ile enum'un her üyesi ele alınmalı. Yeni üye eklenince unutulanı ne gösterir? || Each member of an enum must be handled in a match. What shows a forgotten one when a member is added?
+- Python programı başlarken || Python, when the program starts
+* mypy, son dalda assert_never ile || mypy, with assert_never in the last branch
+- Enum sınıfındaki @unique || @unique on the enum class
+why: Bütün üyeler ele alındıysa son dala tip kalmaz. Eksik varsa denetleyici hata verir. || If all members are handled, no type is left for the last branch. If one is missing the checker reports it.
+
+q 3 Python 3.15'teki frozendict'in dict'ten farkı nedir? || How does frozendict in Python 3.15 differ from dict?
+* Değiştirilemez ve hash'i alınabilir || It can't be changed, and can be hashed
+- Anahtarlarını alfabetik sırada tutar || It keeps its keys in alphabetical order
+- Yalnızca metin anahtar kabul eder || It only takes text keys
+why: Değerleri de hashable ise anahtar olarak ya da lru_cache argümanı olarak kullanılabilir. || If its values are hashable too, it can be a key or an lru_cache argument.
+
+q 4 update(name=None) çağrısında "None yap" ile "verilmedi" ayrılmalı. Hangisi uygun? || In update(name=None), "set to None" and "not given" must be told apart. Which fits?
+- Varsayılanı boş metin yapmak || Making the default empty text
+- Verilmediyse exception fırlatmak || Raising an exception when it isn't given
+* Özel bir işaret nesnesini varsayılan yapmak || Making a special marker object the default
+why: Python 3.15'te MISSING = sentinel("MISSING") ile yapılır, öncesinde object() kullanılırdı. "is" ile karşılaştırılır. || In Python 3.15 that's MISSING = sentinel("MISSING"); before that people used object(). Compare it with "is".
+
+i 2 Metin sabitleri yerine Enum kullanmanın faydası nedir? || What do you gain from an Enum over text constants?
++ Yazım hatası erken yakalanır || Typos are caught early
++ Seçenekler tek yerde || The choices are in one place
++ Editör tamamlar || The editor completes them
+
+i 3 Enum değerlerini veritabanında ve API'de nasıl yönetirsin? || How do you handle enum values in the database and the API?
++ Sırayı değil metni saklar || Stores text, not the position
++ Yeni üyeye eski istemcinin tepkisi || How old clients react to a new member
++ Değer adının değişmesi migration ister || Renaming a value needs a migration
+
+i 4 Değişmez veriyi tercih etmenin artı ve eksileri neler? || What are the pros and cons of preferring immutable data?
++ Paylaşması güvenli, hatayı bulmak kolay || Safe to share, easier to find bugs
++ Kopyalama maliyeti || The cost of copying
++ Sıcak döngülerde yerinde değişiklik || Changes in place in hot loops
+
+@topic py-descriptors-metaclasses | Descriptor ve metaclass | Descriptors and metaclasses
+doc: howto/descriptor.html
+doc: reference/datamodel.html
+match: def __get__, def __set__, __set_name__, __init_subclass__, metaclass=, __new__, __getattr__, __prepare__
+
+q 1 Python'da sınıfın kendisi nedir? || What is a class itself in Python?
+- Yalnızca derleyicinin gördüğü bir kalıp || A template only the compiler sees
+* Çalışırken oluşan bir nesne || An object made at run time
+- Bir metin dosyası || A text file
+why: Değişkene konabilir, fonksiyona verilebilir. Sınıfların tipi type'tır. || It can go in a variable or be passed to a function. The type of a class is type.
+
+q 1 Metaclass neyi belirler? || What does a metaclass decide?
+* Sınıfların nasıl oluşturulduğunu || How classes are made
+- Nesnelerin ne zaman silindiğini || When objects are deleted
+- Dosyaların hangi sırayla yüklendiğini || The order files are loaded in
+why: Nesneyi sınıf üretir, sınıfı da metaclass. Günlük kodda nadiren gerekir. || A class makes objects, and a metaclass makes classes. Everyday code rarely needs one.
+
+q 1 Var olmayan bir alana erişince son çare olarak hangi metot çağrılır? || Which method is called as a last resort when a field isn't found?
+- __missing__ || __missing__
+- __find__ || __find__
+* __getattr__ || __getattr__
+why: Yalnızca normal arama başarısız olunca çalışır. __getattribute__ ise her erişimde çalışır. || It only runs when the normal lookup fails. __getattribute__ runs on every access.
+
+q 2 @property arka planda neyle çalışır? || What does @property work with behind the scenes?
+- Metaclass || A metaclass
+* Descriptor protokolü || The descriptor protocol
+- Global bir sözlük || A global dict
+why: __get__ ve __set__ tanımlayan bir nesne sınıfa konunca alana erişimi o yönetir. || An object with __get__ and __set__, placed in a class, takes charge of access to the field.
+
+q 2 Her alt sınıf tanımlandığında kendiliğinden kaydolsun istiyorsun. En sade yol hangisi? || You want each subclass to register itself when defined. What is the simplest way?
+- Metaclass yazmak || Writing a metaclass
+- Her dosyanın sonunda elle kaydetmek || Registering by hand at the end of each file
+* __init_subclass__ kullanmak || Using __init_subclass__
+why: Üst sınıfta yazılır ve her alt sınıf için bir kez çalışır. || It's written in the parent and runs once for each subclass.
+
+q 3 Aynı doğrulamayı (pozitif sayı) 20 alanda kullanacaksın. Descriptor ne sağlar? || You'll use one check (a positive number) on 20 fields. What does a descriptor gain you?
+* Kural bir kez yazılır, alanlara konur || The rule is written once and put on fields
+- Denetim yalnızca program açılırken yapılır || The check is only done at start-up
+- Alanlar veritabanında saklanır || The fields are stored in a database
+why: price = Positive() gibi yazılır. __set_name__ alanın adını kendiliğinden öğrenir. || You write price = Positive(), and __set_name__ learns the field's name by itself.
+
+q 3 obj.x aranırken hangisi önce gelir? || Which comes first when obj.x is looked up?
+- Nesnenin __dict__'i || The object's __dict__
+* Sınıftaki data descriptor (__set__'i olan) || A data descriptor in the class (one with __set__)
+- __getattr__ || __getattr__
+why: Sıra: data descriptor, nesnenin __dict__'i, diğer descriptor ve sınıf alanları, en son __getattr__. cached_property __set__'i olmadığı için çalışır. || The order: data descriptor, the object's __dict__, other descriptors and class fields, then __getattr__. cached_property works because it has no __set__.
+
+q 4 Ekipten biri metaclass öneriyor. İlk sorun ne olur? || A teammate suggests a metaclass. What do you ask first?
+- Metaclass'ın kaç satır olacağını || How many lines it will take
+- Hangi Python sürümünde yazılacağını || Which Python version it's written in
+* Decorator ya da __init_subclass__ yetmez mi || Whether a decorator or __init_subclass__ would do
+why: Metaclass okuyanı şaşırtır ve farklı metaclass'lı iki sınıftan türetmek çakışma verir. Gerçek yeri ORM gibi framework'lerdir. || A metaclass surprises readers, and deriving from two classes with different ones clashes. Its true place is frameworks such as ORMs.
+
+i 2 Python'da "her şey nesnedir" sözünü açıkla. || Explain "everything in Python is an object".
++ Fonksiyon ve sınıf da değişkene konur || Functions and classes go in variables too
++ type(5), type(int) || type(5), type(int)
++ Bunun sağladığı esneklik || The flexibility it gives
+
+i 3 Bir ORM'de User.name ifadesi sınıfta sorgu parçası, nesnede değer verir. Nasıl? || In an ORM, User.name gives part of a query on the class and a value on an object. How?
++ __get__ içinde obj None ise sınıftan erişim || In __get__, obj is None for access on the class
++ Descriptor iki davranışı ayırır || The descriptor tells the two apart
++ __set_name__ || __set_name__
+
+i 4 "Sihirli" bir iç framework'ü bakımı kolay hale nasıl getirirsin? || How do you make a "magic" in-house framework easier to maintain?
++ Açık kaydı örtük keşfe tercih eder || Prefers explicit registration to hidden discovery
++ Hataları tanım anında ve anlaşılır verir || Reports errors clearly, at definition time
++ Tip denetleyici ve editör desteğini korur || Keeps support for type checkers and editors
