@@ -1,0 +1,10 @@
+# Build results
+bin/
+obj/
+
+# Your own settings and keys
+.env
+*.user
+.vs/
+.idea/
+TestResults/

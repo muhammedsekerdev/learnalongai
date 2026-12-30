@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --line: light-dark(#ddd, #444); --dim: light-dark(#595959, #aaa); --main: light-dark(#7a4d00, #ffcb6b); }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, sans-serif; background: light-dark(#fff, #1f1e22); color: light-dark(#1d1d1f, #eee); }
+main { max-width: 720px; margin: 0 auto; padding: 40px 20px; }
+main.narrow { max-width: 460px; }
+h1 { font-size: 28px; line-height: 1.2; }
+.code { font: 600 30px ui-monospace, monospace; letter-spacing: 3px; color: var(--main); margin: 12px 0; }
+.small, .dim { color: var(--dim); font-size: 14px; }
+button, select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+button.main { border-color: var(--main); color: var(--main); font-weight: 600; }
+table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+th { font-size: 14px; color: var(--dim); font-weight: 500; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+td img { width: 28px; height: 28px; border-radius: 50%; vertical-align: middle; margin-right: 10px; }
+a { color: inherit; }

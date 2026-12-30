@@ -1,0 +1,6 @@
+**
+!packs/
+!server/Directory.Build.props
+!server/src/
+**/bin/
+**/obj/

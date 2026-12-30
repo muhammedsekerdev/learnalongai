@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code Dojo ranking</title>
+  <link rel="stylesheet" href="dojo.css">
+  <script src="ranking.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <h1>Code Dojo</h1>
+    <p id="about">Developers who learn while an AI agent writes code. The server asks the questions and checks the answers.</p>
+    <label><span id="track-label">Roadmap</span> <select id="track"></select></label>
+    <table>
+      <thead><tr><th id="place" class="number">#</th><th id="name">Developer</th><th id="score" class="number">Score</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="note" class="dim" aria-live="polite"></p>
+  </main>
+</body>
+</html>

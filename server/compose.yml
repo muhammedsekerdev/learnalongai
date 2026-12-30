@@ -1,0 +1,47 @@
+# The whole server: the ranking, its database, and Caddy for HTTPS.
+# Copy .env.example to .env, fill it in, then: docker compose up -d --build
+name: code-dojo
+
+services:
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dojo
+      POSTGRES_DB: dojo
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "dojo"]
+      interval: 5s
+      retries: 12
+
+  api:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Dojo: Host=database;Database=dojo;Username=dojo;Password=${DATABASE_PASSWORD}
+      GitHub__ClientId: ${GITHUB_CLIENT_ID:?}
+      GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET:?}
+      PublicUrl: https://${SITE:?}
+      # Only Caddy reaches this port: what it says of the caller's address is true.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    command: caddy reverse-proxy --from ${SITE} --to api:8080
+    ports: ["80:80", "443:443"]
+    volumes:
+      - caddy:/data
+
+volumes:
+  database:
+  caddy:

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dojo.Api/Dojo.Api.csproj" />
+    <Project Path="src/Dojo.Application/Dojo.Application.csproj" />
+    <Project Path="src/Dojo.Domain/Dojo.Domain.csproj" />
+    <Project Path="src/Dojo.Infrastructure/Dojo.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Dojo.Tests/Dojo.Tests.csproj" />
+  </Folder>
+</Solution>
