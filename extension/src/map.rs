@@ -7,6 +7,7 @@ use dojo_engine::progress::{GREEN, TopicProgress};
 use crate::{
     bindings::kuana::extension::types::{ItemMap, MapGroup, MapItem, MapMeter, Tone},
     cards::{in_days, in_points, number},
+    ninja,
     store::{self, App},
 };
 
@@ -44,7 +45,7 @@ fn roadmaps(app: &App, shown: &str) -> MapGroup {
             let done: u32 = topics.iter().map(|id| u32::from(app.kept.progress.of(id).step.min(GREEN))).sum();
             let total = (topics.len() as u32 * u32::from(GREEN)).max(1);
             let here = chosen.track == shown;
-            let rank = app.rank_title(&chosen.rank);
+            let rank = app.rank_of(chosen);
             Some(MapItem {
                 id: format!("track:{}", chosen.track),
                 label: app.title_of(chosen)?,
@@ -104,8 +105,7 @@ pub fn of(app: &App) -> Option<ItemMap> {
         })
         .collect();
     if let Some(exam) = index.ranks.iter().find(|r| r.exam.is_some()) {
-        let detail = app.t("Senior'dan sonra sınavla · puan ×1,5", "By exam, after Senior · points ×1.5");
-        meters.push(MapMeter { id: exam.id.clone(), label: exam.title.get(turkish).to_string(), detail: Some(detail), done: 0, total: 1, tone: Tone::Muted, selected: false, command: None });
+        meters.push(ninja::meter(app, chosen, &exam.id, exam.title.get(turkish)));
     }
 
     let mut groups = vec![roadmaps(app, &chosen.track)];

@@ -5,6 +5,7 @@
 //! - `store`: what's kept in the extension's folder (progress, packs, cards);
 //! - `cards`: the question, its answer, and the changes to read;
 //! - `map`: the roadmap drawn as a skill tree;
+//! - `ninja`: the Ninja exam on a card and on the map;
 //! - `ranking`: the optional ranking: joining, its questions, its view;
 //! - this file: what happens when.
 //!
@@ -20,6 +21,7 @@ mod bindings {
 
 mod cards;
 mod map;
+mod ninja;
 mod ranking;
 mod store;
 
@@ -70,6 +72,7 @@ fn ask(app: &mut App, session: &str, pick: Option<(String, String, Why)>, code: 
     let state = app.session(session);
     state.asked = true;
     state.reading_open = false;
+    state.exam = None;
     state.ranked = None;
     state.card = Some(CardState { topic, question, why, order: store::shuffled(options), picked: None, moved: None, code });
     app.save_sessions()?;
@@ -86,9 +89,16 @@ fn next(app: &App, about: &[(String, f32)]) -> Option<(String, String, Why)> {
     picked(choose::next(&app.on(), about, &app.kept.progress, store::today()))
 }
 
-/// A ranking question waits for its answer on the card: nothing takes its place.
-fn ranked_waits(app: &mut App, session: &str) -> bool {
-    app.session(session).ranked.as_ref().is_some_and(ranking::Asked::waiting)
+/// The exam or a ranking question waits for its answer on the card: nothing
+/// takes its place.
+fn waits(app: &mut App, session: &str) -> bool {
+    let state = app.session(session);
+    state.exam.as_ref().is_some_and(ninja::Shown::waiting) || state.ranked.as_ref().is_some_and(ranking::Asked::waiting)
+}
+
+/// The session a question asked for goes under.
+fn last_session(app: &App) -> Result<String, String> {
+    app.sessions.last.clone().ok_or_else(|| app.t("Önce bir ajan sohbeti aç ve bir şey yaz: sorular onun altında çıkar", "Open an agent session and send a prompt first: questions show under it"))
 }
 
 fn started(app: &mut App, session: &str, prompt: &str) -> Result<(), String> {
@@ -98,11 +108,18 @@ fn started(app: &mut App, session: &str, prompt: &str) -> Result<(), String> {
     state.asked = false;
     state.reading = None;
     state.reading_open = false;
-    if !ranked_waits(app, session) {
-        app.session(session).ranked = None;
+    let mut over = false;
+    if !waits(app, session) {
+        let state = app.session(session);
+        over = state.exam.is_some();
+        (state.exam, state.ranked) = (None, None);
     }
     app.save_sessions()?;
-    if !app.setting("questions") || ranked_waits(app, session) {
+    if over {
+        // How an exam ended: seen by now, and there may be nothing to ask next.
+        show(app, session)?;
+    }
+    if !app.setting("questions") || waits(app, session) {
         return Ok(());
     }
     if app.kept.tracks.is_empty() {
@@ -122,7 +139,7 @@ fn extension_of(path: &str) -> &str {
 }
 
 fn edited(app: &mut App, session: &str, path: &str, old: &str, new: &str) -> Result<(), String> {
-    if !app.setting("questions") || app.kept.tracks.is_empty() || app.session(session).asked || ranked_waits(app, session) {
+    if !app.setting("questions") || app.kept.tracks.is_empty() || app.session(session).asked || waits(app, session) {
         return Ok(());
     }
     let pieces = changes::pieces(old, new);
@@ -150,7 +167,7 @@ fn code_about(topic: &Topic, path: &str, pieces: &[changes::Piece]) -> Option<Co
 /// next question from the basics up. One still waiting for its answer stays.
 fn ask_anything(app: &mut App, session: &str) -> Result<(), String> {
     let state = app.session(session);
-    let waiting = state.card.as_ref().is_some_and(|c| c.picked.is_none()) || state.ranked.is_some();
+    let waiting = state.card.as_ref().is_some_and(|c| c.picked.is_none()) || state.exam.is_some() || state.ranked.is_some();
     if state.asked || waiting || !app.setting("questions") || app.kept.tracks.is_empty() {
         return Ok(());
     }
@@ -198,6 +215,9 @@ fn finished(app: &mut App, session: &str, data: &Value) -> Result<(), String> {
 }
 
 fn answered(app: &mut App, session: &str, choice: &str) -> Result<(), String> {
+    if choice.starts_with(ninja::CLICK) {
+        return ninja::answered(app, session, choice);
+    }
     if choice.starts_with("rank") {
         return ranking::answered(app, session, choice);
     }
@@ -362,6 +382,7 @@ fn change_track(app: &mut App, chosen: &Chosen) -> Result<(), String> {
     if !track.languages.is_empty() {
         items.push(item("language", &app.t("Dili değiştir", "Change the language"), None));
     }
+    items.push(item("ninja", &app.t("Ninja sınavı", "Ninja exam"), Some(ninja::detail(app, chosen))));
     if app.kept.tracks.len() > 1 {
         items.push(item("drop-track", &app.t("Bırak", "Stop it"), Some(app.t("ilerlemen kalır", "your progress stays"))));
     }
@@ -474,6 +495,7 @@ fn command(app: &mut App, name: &str, target: Option<&str>) -> Result<(), String
         "drop-track" => return drop_track(app, target),
         "language" => return choose_language(app, target),
         "rank" => return choose_rank(app, target),
+        "ninja" => return ninja::command(app, target),
         "update" => {
             app.download_index()?;
             if !app.kept.tracks.is_empty() {
@@ -485,7 +507,7 @@ fn command(app: &mut App, name: &str, target: Option<&str>) -> Result<(), String
             if app.kept.tracks.is_empty() {
                 choose_track(app, None)?;
             }
-            let session = app.sessions.last.clone().ok_or_else(|| app.t("Önce bir ajan sohbeti aç ve bir şey yaz: sorular onun altında çıkar", "Open an agent session and send a prompt first: questions show under it"))?;
+            let session = last_session(app)?;
             let pick = match under.first() {
                 Some(id) => app.topic(id).and_then(|t| picked(choose::from_topic(t, &app.kept.progress, store::today()))),
                 None => next(app, &[]),

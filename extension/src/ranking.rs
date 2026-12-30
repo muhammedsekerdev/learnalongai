@@ -283,7 +283,7 @@ pub fn command(app: &mut App, name: &str) -> Result<(), String> {
         }
         "rank-track" => choose_track(app),
         "rank-ask" => {
-            let session = app.sessions.last.clone().ok_or_else(|| app.t("Önce bir ajan sohbeti aç ve bir şey yaz: sorular onun altında çıkar", "Open an agent session and send a prompt first: questions show under it"))?;
+            let session = crate::last_session(app)?;
             ask(app, &session)
         }
         "rank-sign-out" => {
@@ -338,7 +338,9 @@ fn ask(app: &mut App, session: &str) -> Result<(), String> {
     match send_mine(app, "POST", "/questions/next", Some(body))? {
         (200, body) => {
             let asked = read(app, &body)?;
-            app.session(session).ranked = Some(asked);
+            let state = app.session(session);
+            // Asked for: an exam showing goes on when the user goes back to it.
+            (state.exam, state.ranked) = (None, Some(asked));
             app.save_sessions()?;
             crate::show(app, session)
         }

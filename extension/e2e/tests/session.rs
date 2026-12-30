@@ -668,6 +668,114 @@ fn the_developer_score_goes_up_and_down() {
 }
 
 #[test]
+fn the_ninja_exam() {
+    let dir = folder("ninja");
+    let mut dojo = Dojo::with_track(&dir, "dotnet", "junior");
+    dojo.command("map", None).unwrap();
+    let meter = |dojo: &Dojo| {
+        let meter = dojo.store.data().map.clone().unwrap().meters.pop().unwrap();
+        (meter.detail.unwrap(), meter.done, meter.total)
+    };
+    assert_eq!(meter(&dojo), ("By exam, after Senior · points ×1.5".into(), 0, 1));
+    dojo.command("ninja", Some("ninja")).unwrap();
+    assert_eq!(dojo.store.data().notes.last().unwrap(), "76 more topics have to be green");
+    let score = |dojo: &mut Dojo| dojo.rows(None).into_iter().find(|r| r.id == "score").and_then(|r| r.detail).unwrap();
+
+    // Everything up to Senior is green.
+    drop(dojo);
+    let file = dir.join("progress.json");
+    let change = |f: &dyn Fn(&mut Value)| {
+        let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        f(&mut kept);
+        std::fs::write(&file, kept.to_string()).unwrap();
+    };
+    let index: Value = serde_json::from_slice(&std::fs::read(format!("{PACKS}/index.json")).unwrap()).unwrap();
+    let track = index["tracks"].as_array().unwrap().iter().find(|t| t["id"] == "dotnet").unwrap();
+    let topics = ["junior", "middle", "senior"].iter().flat_map(|r| track[r].as_array().unwrap());
+    let green: serde_json::Map<String, Value> = topics.map(|t| (t.as_str().unwrap().to_string(), json!({ "step": 8, "last": 1 }))).collect();
+    change(&|kept| kept["progress"]["topics"] = green.clone().into());
+    let mut dojo = Dojo::start(&dir);
+    assert_eq!(score(&mut dojo), "9,152 points");
+    dojo.command("map", None).unwrap();
+    assert_eq!(meter(&dojo).0, "Take the exam · 40 questions");
+    assert!(dojo.command("ninja", Some("ninja")).unwrap_err().starts_with("Open an agent session"), "a card needs one");
+    dojo.prompt("Hello");
+    dojo.command("ninja", Some("ninja")).unwrap();
+
+    // Answers what the card asks; the pack knows which is right.
+    let pack = |name: &str| -> Value { serde_json::from_slice(&std::fs::read(format!("{PACKS}/{name}.json")).unwrap()).unwrap() };
+    let packs = ["dotnet", "git", "design"].map(pack);
+    let answer = |dojo: &mut Dojo, right: bool| {
+        let card = dojo.card().unwrap();
+        assert!(card.note.is_none() && card.choices.iter().all(|c| c.tone == Tone::Normal), "it doesn't say what's right");
+        let id = card.choices[0].id.split(':').nth(1).unwrap().to_string();
+        let mut all = packs.iter().flat_map(|p| p["branches"].as_array().unwrap()).flat_map(|b| b["topics"].as_array().unwrap()).flat_map(|t| t["questions"].as_array().unwrap());
+        let question = all.find(|q| q["id"] == id.as_str()).unwrap();
+        assert_eq!((question["level"].as_u64(), question["kind"].as_str()), (Some(4), Some("choice")));
+        let of = question["options"].as_array().unwrap().len() as u64;
+        let click = format!("exam:{id}:{}", (question["answer"].as_u64().unwrap() + u64::from(!right)) % of);
+        dojo.click(&click);
+        (card.title, click)
+    };
+    assert_eq!(dojo.card().unwrap().detail.as_deref(), Some("Ninja exam 1/40 · .NET Developer"));
+    let (_, click) = answer(&mut dojo, false);
+    dojo.tell("card-answered", None, json!({ "session": "s", "choice": click }));
+    assert_eq!(dojo.card().unwrap().detail.as_deref(), Some("Ninja exam 2/40 · .NET Developer"), "a second click isn't the next answer");
+    assert_eq!(meter(&dojo), ("Question 2/40 · go on".into(), 1, 40));
+
+    // Neither the agent's work nor a restart loses it.
+    dojo.prompt("Hello again");
+    dojo.tell("agent-edited", Some("C:/shop/OrderService.cs"), edit());
+    dojo.tell("agent-finished", None, end());
+    assert_eq!(dojo.card().unwrap().detail.as_deref(), Some("Ninja exam 2/40 · .NET Developer"));
+    dojo.click("exam:later");
+    assert!(dojo.card().is_none_or(|c| !c.detail.unwrap().starts_with("Ninja")));
+    drop(dojo);
+    let mut dojo = Dojo::start(&dir);
+    dojo.command("map", None).unwrap();
+    dojo.command("ninja", Some("track:dotnet")).unwrap();
+    assert_eq!(dojo.card().unwrap().detail.as_deref(), Some("Ninja exam 2/40 · .NET Developer"));
+
+    // 33 of 40: failed, with what to read up on, and a week to do it.
+    let mut asked = Vec::new();
+    for n in 1..40 {
+        asked.push(answer(&mut dojo, n > 6).0);
+    }
+    let card = dojo.card().unwrap();
+    assert_eq!(card.title, "Not this time");
+    assert!(card.text.starts_with("**33 of 40 right.** It takes 34 to pass. You can take it again in 7 days.") && card.text.matches("\n- ").count() == 7, "{}", card.text);
+    assert_eq!(meter(&dojo).0, "33/40 · again in 7 days");
+    assert_eq!(score(&mut dojo), "9,152 points");
+    asked.sort();
+    asked.dedup();
+    assert!(asked.len() > 35, "from all over");
+    dojo.click("exam:later");
+    dojo.command("ninja", None).unwrap();
+    assert_eq!(dojo.store.data().notes.last().unwrap(), "You can take the exam again in 7 days");
+
+    // A week later, 34 are enough. Only this roadmap's points go up.
+    drop(dojo);
+    change(&|kept| {
+        let day = kept["exams"]["ended"][0]["day"].as_i64().unwrap();
+        kept["exams"]["ended"][0]["day"] = (day - 7).into();
+        kept["progress"]["topics"]["php-types"] = json!({ "step": 8, "last": 1 });
+    });
+    let mut dojo = Dojo::start(&dir);
+    dojo.command("map", None).unwrap();
+    dojo.command("ninja", None).unwrap();
+    for n in 0..40 {
+        answer(&mut dojo, n >= 6);
+    }
+    assert_eq!(dojo.card().unwrap().title, "You are a Ninja!");
+    assert_eq!(dojo.store.data().notes.last().unwrap(), ".NET Developer: you are a Ninja!");
+    assert_eq!(meter(&dojo), ("Passed · 34/40 · points ×1.5".into(), 1, 1));
+    assert_eq!(score(&mut dojo), "13,792 points", "13,728 and PHP's 64");
+    assert!(dojo.rows(None).iter().any(|r| r.label == ".NET Developer · Ninja"));
+    dojo.prompt("Thanks");
+    assert!(dojo.card().is_none_or(|c| c.title != "You are a Ninja!"), "it goes with the next prompt");
+}
+
+#[test]
 fn an_architect_and_a_sql_specialist() {
     let dir = folder("architect");
     let mut dojo = Dojo::with_track(&dir, "software-architect", "senior");

@@ -14,6 +14,7 @@ use std::{
 
 use dojo_engine::{
     changes::{Piece, Sign},
+    exam::{self, Exams, Road},
     packs::{Branch, Index, Pack, Question, Topic, Track},
     progress::{Moved, Progress, Why, points},
 };
@@ -22,6 +23,7 @@ use serde_json::Value;
 
 use crate::{
     bindings::kuana::extension::host,
+    ninja,
     ranking::{self, Asked, Ranking},
 };
 
@@ -49,6 +51,8 @@ pub struct Kept {
     /// Topics the user turned off; their progress stays.
     pub off: BTreeSet<String>,
     pub progress: Progress,
+    /// The Ninja exams, of roadmaps that are on or not.
+    pub exams: Exams,
 }
 
 /// A roadmap the user studies.
@@ -76,6 +80,8 @@ pub struct SessionState {
     pub asked: bool,
     pub card: Option<CardState>,
     pub reading: Option<Reading>,
+    /// The Ninja exam, over everything else.
+    pub exam: Option<ninja::Shown>,
     /// A ranking question, over whatever else the card has.
     pub ranked: Option<Asked>,
     /// The changes are on the card, not a question.
@@ -278,7 +284,30 @@ impl App {
 
     /// The developer score.
     pub fn score(&self) -> u32 {
-        self.kept.progress.score(|topic| self.times(topic))
+        exam::score(&self.kept.progress, |topic| self.times(topic), &self.ninja_topics())
+    }
+
+    /// The topics of the roadmaps whose exams are passed.
+    fn ninja_topics(&self) -> HashSet<&str> {
+        self.index.iter().flat_map(|i| self.kept.exams.ninjas().flat_map(|r| i.topics(&r.track, r.language.as_deref(), "senior"))).collect()
+    }
+
+    /// The points an answer moved the score by, up or down: half as many
+    /// again on a Ninja's roadmap (one that got new topics since).
+    pub fn gained(&self, topic: &str, moved: Moved) -> i64 {
+        let gained = i64::from(self.points(topic, moved.to)) - i64::from(self.points(topic, moved.from));
+        if self.ninja_topics().contains(topic) { gained * 3 / 2 } else { gained }
+    }
+
+    /// What a roadmap's exam goes by.
+    pub fn road(&self, chosen: &Chosen) -> Road {
+        Road { track: chosen.track.clone(), language: self.language_of(chosen).map(str::to_string) }
+    }
+
+    /// The rank the user is after there, or Ninja once they are.
+    pub fn rank_of(&self, chosen: &Chosen) -> String {
+        let ninja = self.index.iter().flat_map(|i| &i.ranks).find(|r| r.exam.is_some()).filter(|_| self.kept.exams.passed(&self.road(chosen)));
+        self.rank_title(ninja.map_or(&chosen.rank, |r| &r.id))
     }
 
     pub fn rank_title(&self, rank: &str) -> String {
@@ -288,6 +317,11 @@ impl App {
     /// The topics one roadmap asks for up to its rank.
     pub fn topics_of(&self, chosen: &Chosen) -> Vec<&str> {
         self.index.as_ref().map(|i| i.topics(&chosen.track, self.language_of(chosen), &chosen.rank)).unwrap_or_default()
+    }
+
+    /// All of a roadmap's topics, whichever rank the user is after.
+    pub fn all_topics_of(&self, chosen: &Chosen) -> Vec<&str> {
+        self.index.as_ref().map(|i| i.topics(&chosen.track, self.language_of(chosen), "senior")).unwrap_or_default()
     }
 
     /// The packs the roadmaps are made of, each once, with their checksums.
@@ -306,10 +340,14 @@ impl App {
     /// list of roadmaps when it doesn't know a chosen one. Without a
     /// connection, what there is goes on working.
     pub fn complete(&mut self) {
-        let unknown = self.kept.tracks.iter().any(|c| self.track_of(c).is_none());
-        if unknown || self.packs.len() < self.needs().len() {
+        if !self.whole() {
             self.download_index().and_then(|()| self.download_packs()).ok();
         }
+    }
+
+    /// Whether the roadmaps are known and all their packs are here.
+    pub fn whole(&self) -> bool {
+        self.kept.tracks.iter().all(|c| self.track_of(c).is_some()) && self.packs.len() >= self.needs().len()
     }
 
     fn download(&self, file: &str) -> Result<Vec<u8>, String> {

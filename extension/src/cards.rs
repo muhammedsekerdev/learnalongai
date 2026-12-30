@@ -2,13 +2,13 @@
 
 use dojo_engine::{
     changes::Sign,
-    packs::{Branch, Topic},
+    packs::{Branch, Question, Topic},
     progress::{GREEN, Moved, REPEATS, TopicProgress, Why},
 };
 
 use crate::{
     bindings::kuana::extension::types::{Card, CardChoice, CardLine, LineChange, Tone, TreeItem},
-    ranking,
+    ninja, ranking,
     store::{self, App, CardState, Reading},
 };
 
@@ -57,6 +57,9 @@ pub fn of(app: &App, session: &str) -> Option<Card> {
     if app.kept.tracks.is_empty() {
         return Some(welcome(app));
     }
+    if let Some(shown) = &state.exam {
+        return ninja::card(app, shown);
+    }
     if let Some(asked) = &state.ranked {
         return Some(ranking::card(app, asked));
     }
@@ -83,6 +86,18 @@ fn welcome(app: &App) -> Card {
     }
 }
 
+/// A question as a card shows it: its text, since when it's so, its code.
+pub fn asked(q: &Question, turkish: bool) -> String {
+    let mut text = plain(q.text.get(turkish));
+    if let Some(since) = &q.since {
+        text.push_str(&format!(" _({}+)_", plain(since)));
+    }
+    if let Some(code) = &q.code {
+        text.push_str(&format!("\n\n```\n{code}\n```"));
+    }
+    text
+}
+
 fn question(app: &App, card: &CardState, reading: Option<&Reading>) -> Option<Card> {
     let turkish = app.turkish();
     let topic = app.topic(&card.topic)?;
@@ -101,13 +116,7 @@ fn question(app: &App, card: &CardState, reading: Option<&Reading>) -> Option<Ca
         [one] if app.kept.tracks.len() > 1 => format!("{why} · {one}"),
         _ => why,
     };
-    let mut text = plain(q.text.get(turkish));
-    if let Some(since) = &q.since {
-        text.push_str(&format!(" _({}+)_", plain(since)));
-    }
-    if let Some(code) = &q.code {
-        text.push_str(&format!("\n\n```\n{code}\n```"));
-    }
+    let text = asked(q, turkish);
 
     let choices: Vec<CardChoice> = card
         .order
@@ -178,12 +187,12 @@ pub fn in_points(app: &App, n: u32) -> String {
 
 /// "+4 points · ", or nothing when the answer changed none.
 fn gained(app: &App, topic: &str, moved: Option<Moved>) -> String {
-    let Some(Moved { from, to }) = moved else { return String::new() };
-    let (before, after) = (app.points(topic, from), app.points(topic, to));
-    match after.cmp(&before) {
-        std::cmp::Ordering::Greater => format!("**+{}** · ", in_points(app, after - before)),
-        std::cmp::Ordering::Less => format!("**−{}** · ", in_points(app, before - after)),
-        std::cmp::Ordering::Equal => String::new(),
+    let gained = moved.map_or(0, |moved| app.gained(topic, moved));
+    let points = in_points(app, gained.unsigned_abs() as u32);
+    match gained {
+        1.. => format!("**+{points}** · "),
+        0 => String::new(),
+        _ => format!("**−{points}** · "),
     }
 }
 
@@ -307,7 +316,7 @@ pub fn tree(app: &App, parent: Option<&str>) -> Vec<TreeItem> {
         let known = topics.iter().filter(|id| app.kept.progress.of(id).green()).count();
         let detail = format!("{known}/{}", topics.len());
         let (icon, tone) = if known == topics.len() { ("circle-check", Tone::Success) } else { ("pin", Tone::Normal) };
-        let head = row(format!("track:{}", chosen.track), format!("{title} · {}", app.rank_title(&chosen.rank)), detail, icon, tone, "track");
+        let head = row(format!("track:{}", chosen.track), format!("{title} · {}", app.rank_of(chosen)), detail, icon, tone, "track");
         items.push(TreeItem { command: Some("choose-track".into()), ..head });
         if !track.languages.is_empty() && app.language_of(chosen).is_none() {
             let language = row(format!("language:{}", chosen.track), app.t("Dilini seç", "Choose your language"), app.t("tıkla", "click"), "code-xml", Tone::Warning, "language");

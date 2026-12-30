@@ -2,7 +2,9 @@
 
 use dojo_engine::{
     matching,
-    packs::{Index, Pack},
+    exam::{self, Exams, Road},
+    packs::{Index, Pack, Topic},
+    progress::{GREEN, Progress, TopicProgress},
 };
 
 fn packs() -> (Index, Vec<Pack>) {
@@ -53,6 +55,27 @@ fn every_roadmap_topic_is_in_its_packs() {
         }
     }
     assert!(Pack::read(b"{}", &index.packs[0].sha256).is_err(), "not the pack the index names");
+}
+
+#[test]
+fn every_roadmap_has_a_whole_exam() {
+    let (index, packs) = packs();
+    let chosen = index.tracks.iter().flat_map(|t| t.languages.iter().map(|l| Some(l.as_str())).chain([None]).map(move |l| (t, l)));
+    for (track, language) in chosen {
+        let ids = index.topics(&track.id, language, "senior");
+        let topics: Vec<&Topic> = packs.iter().flat_map(|p| &p.branches).flat_map(|b| &b.topics).filter(|t| ids.contains(&t.id.as_str())).collect();
+        let progress = Progress { topics: ids.iter().map(|id| (id.to_string(), TopicProgress { step: GREEN, ..Default::default() })).collect() };
+        let road = Road { track: track.id.clone(), language: language.map(str::to_string) };
+        let mut exams = Exams::default();
+        exams.begin(&road, &topics, &progress, 0).unwrap();
+        assert_eq!(exams.now(&road).map(|(_, _, at, of)| (at, of)), Some((1, exam::QUESTIONS)), "{road:?}");
+        // Passed, the whole roadmap is worth half as much again: .NET 9,152 and 13,728.
+        let (plain, ninja) = (progress.score(|t| index.times(t)), exam::score(&progress, |t| index.times(t), &ids.iter().copied().collect()));
+        assert_eq!(ninja, plain * 3 / 2);
+        if track.id == "dotnet" {
+            assert_eq!((plain, ninja), (9152, 13728));
+        }
+    }
 }
 
 #[test]

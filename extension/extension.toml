@@ -43,6 +43,9 @@ icon = "code-xml"
 [kuana.commands.rank]
 title = "Choose Rank…"
 
+[kuana.commands.ninja]
+title = "Take the Ninja Exam"
+
 [kuana.commands.map]
 title = "Skill Map"
 icon = "folder-tree"
