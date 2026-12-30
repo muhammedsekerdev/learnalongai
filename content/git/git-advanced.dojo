@@ -1,0 +1,207 @@
+@topic git-internals | Git'in içi: blob, tree ve commit | Inside Git: blobs, trees and commits
+doc: book/en/v2/Git-Internals-Git-Objects
+doc: docs/git-cat-file
+match: git cat-file, git hash-object, git rev-parse, git ls-tree, .git/objects, reftable, packfile
+
+q 1 Git'in her şeyi sakladığı klasör hangisidir? || Which folder does Git keep everything in?
+- src || src
+* .git || .git
+- node_modules || node_modules
+why: Bu klasörü silersen geçmiş gider, dosyalar kalır. || If you delete it, the history is gone and the files stay.
+
+q 1 Commit hash'i nereden gelir? || Where does a commit's hash come from?
+* Commit'in içeriğinden hesaplanır || It's worked out from the commit's content
+- GitHub sırayla numara verir || GitHub hands out numbers in order
+- Bilgisayarın saatinden rastgele üretilir || It's made at random from the clock
+why: Parmak izi gibidir: içerik biraz değişse bile bambaşka olur. || It's like a fingerprint: a small change makes it wholly different.
+
+q 1 Git'te HEAD nedir? || What is HEAD in Git?
+- Repodaki ilk commit || The first commit in the repo
+- Sunucudaki en büyük dosya || The largest file on the server
+* Şu an bulunduğun yerin işareti || The mark of where you are now
+why: Genellikle bir branch'i gösterir: .git/HEAD içinde ref: refs/heads/main yazar. || It mostly points to a branch: .git/HEAD says ref: refs/heads/main.
+
+q 2 Blob ne tutar, ne tutmaz? || What does a blob hold, and what not?
+- Dosya adını tutar, içeriği tutmaz || It holds the file's name, not its content
+* İçeriği tutar, dosya adını tutmaz || It holds the content, not the file's name
+- Commit mesajını tutar, tarihi tutmaz || It holds the commit message, not the date
+why: Adlar tree nesnesindedir. Bu yüzden aynı içerikli iki dosya tek blob olur. || Names are in the tree object. So two files with the same content are one blob.
+
+q 2 Bir commit nesnesi neleri gösterir? || What does a commit object point to?
+- Yalnızca değişen satırlara || Only to the changed lines
+- Yazarın bütün repolarına || To all of the author's repos
+* Bir tree'ye ve ebeveyn commit'lere || To a tree and its parent commits
+why: Tree projenin tam halidir. git cat-file -p HEAD ile bak. || The tree is the whole project at that point. See it with git cat-file -p HEAD.
+
+q 3 Git her commit'te bütün projeyi kaydediyorsa repo neden hızla büyümez? || If Git records the whole project on each commit, why doesn't the repo grow fast?
+* Değişmeyen dosyada eski blob kullanılır || Unchanged files reuse the old blob
+- Git bir aydan eski commit'leri siler || Git deletes commits older than a month
+- Git yalnızca dosya adlarını kaydeder || Git only records file names
+why: Paketlerken benzer blob'lar arasındaki fark da saklanır. || When packing, it also stores similar blobs as differences.
+
+q 3 Bir branch dosya olarak nasıl görünür? || What does a branch look like as a file?
+- Bütün projenin sıkıştırılmış bir kopyası || A compressed copy of the whole project
+* İçinde bir commit hash'i olan küçük metin || A small text holding one commit hash
+- Branch'teki commit mesajlarının listesi || A list of the branch's commit messages
+why: refs/heads altındadır. git pack-refs sonrası ya da reftable'da ayrı dosya olmaz. || It's under refs/heads. After git pack-refs, or with reftable, there's no file of its own.
+
+q 4 Yeni bir repoda SHA-256 kullanmayı düşünüyorsun. Önce neyi denetlersin? || You think of using SHA-256 in a new repo. What do you check first?
+- Bilgisayarın ekran kartını ve belleğini || The computer's graphics card and memory
+- Ekipteki herkesin aynı editörü kullanmasını || That the whole team uses the same editor
+* Sunucunun ve araçların bunu desteklemesini || That the server and tools support it
+why: SHA-1 ve SHA-256 repoları birlikte çalışmaz. Git 3.0'da yeni repoların varsayılanı SHA-256 olacak. || SHA-1 and SHA-256 repos don't work together. In Git 3.0 SHA-256 becomes the default for new repos.
+
+i 2 Git'teki nesne türlerini anlat. || Describe the kinds of objects in Git.
++ Blob: içerik || Blob: content
++ Tree: klasör || Tree: a folder
++ Commit ve tag || Commit and tag
+
+i 3 git commit çalışınca içeride neler oluşur? || What is made inside when git commit runs?
++ Index'ten tree || A tree from the index
++ Ebeveyni gösteren commit || A commit pointing to its parent
++ Branch işaretinin ilerlemesi || The branch mark moving on
+
+i 4 Git'in içerik adresli yapısı neler kazandırır? || What does Git gain from addressing by content?
++ Bozulmayı fark etme || Noticing damage
++ Aynı içeriği bir kez saklama || Storing equal content once
++ Dağıtık çalışma || Working distributed
++ Geçmişin değiştiğini görme || Seeing that history was changed
+
+@topic git-large | Büyük repolar: LFS ve partial clone | Large repos: LFS and partial clone
+doc: docs/partial-clone
+doc: docs/git-sparse-checkout
+doc: https://git-lfs.com/
+match: git lfs, filter=lfs, --filter=blob:none, sparse-checkout, --depth, git maintenance, git gc, core.fsmonitor, --shallow-since
+
+q 1 Repo neden çok büyür? || Why does a repo get very large?
+- Commit mesajları uzun yazıldığı için || Because commit messages are long
+- Çok sayıda branch açıldığı için || Because there are many branches
+* Büyük ikili dosyalar geçmişte kaldığı için || Because large binary files stay in the history
+why: Video ya da zip her değiştiğinde neredeyse baştan saklanır. || A video or zip is stored almost anew each time it changes.
+
+q 1 Git LFS ne yapar? || What does Git LFS do?
+* Büyük dosya yerine repoda küçük bir işaret tutar || It keeps a small pointer in the repo, not the large file
+- Büyük dosyaları otomatik olarak küçültüp bozar || It shrinks large files by lowering their quality
+- Büyük dosyası olan commit'leri reddeder || It refuses commits with large files
+why: Dosyanın kendisi ayrı bir depodadır. Vestiyer fişi gibidir. || The file itself is in a separate store. It's like a cloakroom ticket.
+
+q 1 100 MB'lık dosyayı silip commit ettin. Repo küçülür mü? || You deleted a 100 MB file and committed. Does the repo shrink?
+- Evet, hemen 100 MB küçülür || Yes, by 100 MB at once
+* Hayır, eski commit'lerde durur || No, it's still in old commits
+- Evet, ama yalnızca sunucuda || Yes, but only on the server
+why: Küçültmek için geçmişi yeniden yazmak gerekir. || To shrink it you have to rewrite the history.
+
+q 2 git clone --depth 1 ne indirir? || What does git clone --depth 1 download?
+- Yalnızca repodaki ilk klasörü || Only the first folder in the repo
+- Bütün geçmişi, ama dosyasız || The whole history, but no files
+* Yalnızca son commit'in halini || Only the state of the last commit
+why: CI'da tek build için uygundur. log, blame ve bisect geçmişi göremez. || It suits a single build in CI. log, blame and bisect can't see the history.
+
+q 2 git clone --filter=blob:none ne yapar? || What does git clone --filter=blob:none do?
+* Commit'leri alır, eski dosya içeriğini gerekince indirir || It takes the commits and fetches old file contents when needed
+- Bütün dosyaları alır ama commit geçmişini hiç almaz || It takes all files but none of the commit history
+- Boş dosyaları atlayıp yalnızca dolu dosyaları indirir || It skips empty files and downloads only full ones
+why: Buna partial clone denir. Geliştirici için --depth 1'den daha kullanışlıdır, geçmiş görünür. || This is a partial clone. For a developer it beats --depth 1, as the history is there.
+
+q 3 Repoda 200 servis var, sen ikisiyle çalışıyorsun. Diskte yalnızca onları nasıl tutarsın? || The repo has 200 services and you work on two. How do you keep just those on disk?
+- git rm -r ile ötekileri siler, commit etmem || Delete the others with git rm -r and not commit
+* git sparse-checkout set servis-a servis-b || git sparse-checkout set service-a service-b
+- git clone --depth 2 servis-a servis-b || git clone --depth 2 service-a service-b
+why: Ötekiler repoda kalır, klasörünü doldurmaz. Partial clone ile birlikte indirme de azalır. Belgede hâlâ deneysel diye geçer. || The rest stay in the repo and don't fill your folder. With a partial clone you also download less. The docs still call it experimental.
+
+q 3 LFS'e geçince eski büyük dosyalara ne olur? || What happens to old large files when you move to LFS?
+- git lfs track onları geçmişten de siler || git lfs track deletes them from the history too
+- LFS sunucusu onları bir gecede taşır || The LFS server moves them overnight
+* git lfs migrate ile taşınana dek geçmişte kalır || They stay in the history until git lfs migrate moves them
+why: track yalnızca bundan sonrakileri etkiler. migrate geçmişi yeniden yazar, herkes yeniden clone eder. || track only affects files from now on. migrate rewrites the history, so everyone clones again.
+
+q 4 git status büyük bir repoda 8 saniye sürüyor. Hangi sıra doğrudur? || git status takes 8 seconds in a large repo. Which order is right?
+- Repoyu hemen parçalara bölmek, sonra ölçmek || Split the repo at once, then measure
+* Ölçmek, fsmonitor ve maintenance açmak, gerekirse sparse || Measure, turn on fsmonitor and maintenance, then sparse if needed
+- Herkese daha hızlı bir bilgisayar alıp geçmişi silmek || Buy everyone a faster computer and delete the history
+why: GIT_TRACE2_PERF=1 zamanın nerede geçtiğini gösterir. git maintenance start bakımı arka planda yapar. || GIT_TRACE2_PERF=1 shows where the time goes. git maintenance start does the upkeep in the background.
+
+i 2 Büyük dosyaları neden doğrudan Git'e koymazsın? || Why don't you put large files straight into Git?
++ Her sürüm saklanır || Every version is stored
++ Clone yavaşlar || Clones get slow
++ LFS ya da nesne deposu || LFS or object storage
+
+i 3 Shallow, partial ve sparse farkını anlat. || Explain how shallow, partial and sparse differ.
++ Shallow: az commit || Shallow: fewer commits
++ Partial: içerik sonra || Partial: contents later
++ Sparse: diskte az dosya || Sparse: fewer files on disk
+
+i 4 5 GB'lık bir repoyu nasıl iyileştirirsin? || How do you improve a 5 GB repo?
++ Büyük nesneleri bulma || Finding the large objects
++ LFS ya da geçmişi yeniden yazma || LFS or rewriting the history
++ Partial clone ve CI cache || Partial clones and a CI cache
++ Yeni büyük dosyayı engelleme || Blocking new large files
+
+@topic git-monorepo | Monorepo ve submodule | Monorepos and submodules
+doc: docs/gitsubmodules
+doc: https://monorepo.tools/
+match: git submodule, .gitmodules, git subtree, monorepo, submodule.recurse, --recurse-submodules, [submodule
+
+q 1 Monorepo nedir? || What is a monorepo?
+* Birçok projenin tek repoda durması || Many projects living in one repo
+- Tek kişinin kullanabildiği repo || A repo only one person can use
+- İçinde tek dosya bulunan repo || A repo that holds a single file
+why: Her projenin kendi reposu olması ise polyrepo'dur. || A repo for each project is called a polyrepo.
+
+q 1 Submodule nedir? || What is a submodule?
+- Repodaki en küçük klasör || The smallest folder in a repo
+* Reponun içinde başka bir repoya bağlantı || A link to another repo inside your repo
+- Silinen modüllerin listesi || A list of deleted modules
+why: Adresi .gitmodules dosyasında yazar. || Its address is in the .gitmodules file.
+
+q 1 Submodule'lü repoyu clone ettin, klasör boş. Ne eksik? || You cloned a repo with a submodule and its folder is empty. What is missing?
+- Bilgisayarda yeterli disk alanı || Enough disk space on the computer
+- main branch'ine push yetkisi || Permission to push to main
+* git submodule update --init || git submodule update --init
+why: Baştan git clone --recurse-submodules da kullanabilirsin. || You can also use git clone --recurse-submodules from the start.
+
+q 2 Ana repo submodule için neyi kaydeder? || What does the main repo record for a submodule?
+- Submodule'ün bütün dosyalarını || All of the submodule's files
+- Her zaman son sürüm bilgisini || Always the latest version
+* Belirli bir commit'in hash'ini || The hash of one commit
+why: Submodule ilerleyince ana repoda da yeni bir commit gerekir. || When the submodule moves on, the main repo needs a new commit too.
+
+q 2 Monorepo'nun en açık kazancı hangisidir? || What is the clearest gain of a monorepo?
+* Ortak kodu ve kullananları tek PR'da değiştirmek || Changing shared code and its users in one PR
+- Test yazma ihtiyacının tamamen kalkması || No longer needing to write any tests
+- Reponun her zaman daha küçük kalması || The repo always staying smaller
+why: Ayrı repolarda sürüm çıkarıp her projeyi tek tek güncellersin. || With separate repos you release a version and update each project one by one.
+
+q 3 Monorepo'da her PR bütün projeleri derliyor ve 40 dakika sürüyor. Çözüm nedir? || In a monorepo each PR builds every project and takes 40 minutes. What is the fix?
+- PR'larda testleri kapatıp yalnızca gece çalıştırmak || Turning tests off for PRs and running them at night
+* Yalnızca değişenden etkilenenleri derlemek ve cache || Building only what the change affects, plus a cache
+- Her geliştiriciye kendi monorepo'sunu vermek || Giving each developer a monorepo of their own
+why: Nx, Turborepo ve Bazel gibi araçlar bağımlılık ağacından bunu çıkarır. || Tools such as Nx, Turborepo and Bazel work it out from the dependency graph.
+
+q 3 Submodule içinde commit atıp yalnızca ana repoyu push ettin. Ne olur? || You committed inside a submodule but only pushed the main repo. What happens?
+- Git iki repoyu da kendiliğinden push eder || Git pushes both repos by itself
+- Submodule ana repoya kopyalanır || The submodule is copied into the main repo
+* Başkaları o commit'i bulamaz, güncelleme hata verir || Others can't find that commit, and updating fails
+why: Önce submodule'ü push et. git push --recurse-submodules=check bunu denetler. || Push the submodule first. git push --recurse-submodules=check checks for this.
+
+q 4 Üç ekip ortak bir kütüphane kullanıyor ve ayrı hızda yayın yapıyor. Nasıl paylaşırsın? || Three teams share a library and release at different speeds. How do you share it?
+* Sürümlü bir paket olarak yayınlarım || Publish it as a versioned package
+- Kodu üç repoya elle kopyalarım || Copy the code into three repos by hand
+- Her ekibe ayrı bir submodule fork'u veririm || Give each team its own submodule fork
+why: Her ekip hazır olunca günceller. Hep birlikte değişiyorsa monorepo daha uygundur. || Each team updates when it's ready. If it all changes together, a monorepo suits better.
+
+i 2 Submodule ile paket kullanmanın farkı nedir? || How does a submodule differ from using a package?
++ Submodule: kaynak kod ve commit || Submodule: source code and a commit
++ Paket: sürüm numarası || Package: a version number
++ Submodule'de ek adımlar || Extra steps with submodules
+
+i 3 Monorepo ile polyrepo'yu karşılaştır. || Compare a monorepo with a polyrepo.
++ Ortak değişiklik kolaylığı || Ease of shared changes
++ CI ve yetki || CI and permissions
++ Araç ihtiyacı || The need for tools
+
+i 4 20 ayrı repoyu monorepo'ya taşımayı nasıl değerlendirirsin? || How do you weigh moving 20 repos into a monorepo?
++ Asıl acıyı belirleme || Finding the real pain
++ Geçmişi koruyarak taşıma || Moving with the history kept
++ CI'ı etkilenen projeye göre kurma || CI by affected project
++ Küçük bir grupla deneme || Trying with a small group

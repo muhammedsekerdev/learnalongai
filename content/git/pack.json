@@ -1,0 +1,15 @@
+{
+  "id": "git",
+  "version": "0.1.0",
+  "title": { "tr": "Git", "en": "Git" },
+  "target": "Git 2.98",
+  "checked": "2026-12-30",
+  "docs": "https://git-scm.com/",
+  "files": ["", "gitignore", "gitattributes", "gitmodules", "git-blame-ignore-revs", "yml", "yaml", "sh", "ps1"],
+  "branches": [
+    { "id": "git-basics", "tr": "Git temelleri", "en": "Git basics", "needs": [] },
+    { "id": "git-history", "tr": "Git geçmişi", "en": "Git history", "needs": ["git-basics"] },
+    { "id": "git-team", "tr": "Git ile ekip çalışması", "en": "Teamwork with Git", "needs": ["git-basics"] },
+    { "id": "git-advanced", "tr": "Git'in içi ve büyük repolar", "en": "Git internals and large repos", "needs": ["git-history"] }
+  ]
+}

@@ -1,0 +1,479 @@
+@topic git-messages | İyi commit mesajı | Good commit messages
+doc: book/en/v2/Distributed-Git-Contributing-to-a-Project
+doc: https://www.conventionalcommits.org/en/v1.0.0/
+match: conventional commits, commitlint, commit message, commit mesajı, commit.template, Co-authored-by
+
+q 1 Hangi commit mesajı daha iyidir? || Which commit message is better?
+- "düzeltme" || "fix"
+* "Sepette negatif adedi engelle" || "Reject negative quantities in the cart"
+- "son hali, bu sefer gerçekten" || "final version, really this time"
+why: Altı ay sonra okuyan kişi ne değiştiğini hemen anlamalı. || Someone reading it six months later should see at once what changed.
+
+q 1 Commit mesajının ilk satırı nasıl olmalı? || What should the first line of a commit message be like?
+* Kısa bir özet || A short summary
+- Değişen dosyaların listesi || A list of the changed files
+- Yazarın adı ve tarih || The author's name and the date
+why: git log --oneline yalnızca bu satırı gösterir. Yaklaşık 50 karakter iyi bir hedeftir. || git log --oneline shows only this line. About 50 characters is a good aim.
+
+q 1 Özet ile açıklama arasına ne konur? || What goes between the summary and the description?
+- Bir dizi tire işareti || A row of dashes
+- Commit'in tarihi || The commit's date
+* Boş bir satır || An empty line
+why: Git özeti bu boş satıra kadar okur. || Git reads the summary up to this empty line.
+
+q 2 Mesajın gövdesine en çok ne yazılmalı? || What belongs most in the body of the message?
+- Değişen her satırın tek tek anlatımı || An account of every changed line
+* Değişikliğin neden yapıldığı || Why the change was made
+- Kullanılan editörün adı ve sürümü || The editor's name and version
+why: Neyin değiştiğini diff zaten gösterir, nedenini göstermez. || The diff already shows what changed, but not why.
+
+q 2 Conventional Commits'te yeni bir özellik nasıl başlar? || How does a new feature start in Conventional Commits?
+* feat: || feat:
+- docs: || docs:
+- chore: || chore:
+why: fix: hata düzeltmesidir. Araçlar bunlardan sürüm numarası ve değişiklik listesi çıkarabilir. || fix: is a bug fix. Tools can work out the version number and the change list from these.
+
+q 3 Conventional Commits'te geriye uyumsuz değişiklik nasıl belirtilir? || How do you mark a breaking change in Conventional Commits?
+- Mesajın tamamı büyük harfle yazılır || The whole message goes in capital letters
+- Commit iki kez art arda atılır || The commit is made twice in a row
+* feat!: ya da BREAKING CHANGE: satırıyla || With feat!: or a line BREAKING CHANGE:
+why: Semver'de bu, ana sürümün artması demektir. || In semver that means the major version goes up.
+
+q 3 Bir commit hem biçimlendirme hem hata düzeltmesi içeriyor. Sorun nedir? || A commit holds both reformatting and a bug fix. What is the problem?
+- Git böyle bir commit'i kabul etmez || Git won't accept such a commit
+* Asıl değişiklik gürültüde kaybolur || The real change is lost in the noise
+- Commit mesajı otomatik olarak silinir || The commit's message is deleted by itself
+why: İkisini ayrı commit yap. İnceleyen düzeltmeyi hemen görür, geri almak da kolay olur. || Make them two commits. The reviewer sees the fix at once, and undoing it is easy.
+
+q 4 Ekip squash merge kullanıyor. Hangi mesaj en önemlidir? || The team uses squash merge. Which message matters most?
+* PR başlığı ve açıklaması || The PR's title and description
+- Branch'teki ilk ara commit'in mesajı || The message of the branch's first commit
+- Repo ilk açılırken yazılan mesaj || The message written when the repo was made
+why: main'e giren tek commit'in mesajı oradan gelir. Kuralı commit'lere değil PR başlığına uygula. || The single commit on main gets its message there. Apply the rule to the PR title, not to each commit.
+
+i 2 İyi bir commit mesajı neler içerir? || What does a good commit message hold?
++ Kısa özet || A short summary
++ Neden || The reason
++ İlgili iş numarası || The number of the related issue
+
+i 3 Conventional Commits'in yararı ve maliyeti nedir? || What are the gains and costs of Conventional Commits?
++ Otomatik sürüm ve değişiklik listesi || Automatic versions and change lists
++ Aranabilir geçmiş || A searchable history
++ Kuralı denetleme yükü || The effort of enforcing it
+
+i 4 Commit geçmişini gerçekten kullanan bir ekip nasıl olur? || What does a team that truly uses its commit history look like?
++ Hata ararken blame ve bisect || blame and bisect when hunting bugs
++ Neden yapıldığını yazma || Writing down the why
++ Kuralı araçla denetleme || Checking the rule with a tool
+
+@topic git-log-blame | Geçmişte arama: log ve blame | Searching history: log and blame
+doc: docs/git-log
+doc: docs/git-blame
+match: git log, git blame, git show, git shortlog, git log -S, .git-blame-ignore-revs, blame.ignoreRevsFile, git grep
+
+q 1 Commit geçmişini hangi komut gösterir? || Which command shows the commit history?
+- git status || git status
+- git fetch || git fetch
+* git log || git log
+why: Kısa görünüm için git log --oneline --graph kullan. || For a short view use git log --oneline --graph.
+
+q 1 git blame dosya ne gösterir? || What does git blame file show?
+* Her satırı en son hangi commit'in değiştirdiğini || Which commit last changed each line
+- Dosyada kaç hata olduğunu ve yerlerini || How many bugs the file has, and where
+- Dosyayı şu anda kimlerin açık tuttuğunu || Who has the file open right now
+why: Suçlu aramak için değil, satırın nedenini bulmak için kullan. || Use it to find a line's reason, not somebody to blame.
+
+q 1 git show a1b2c3d ne yapar? || What does git show a1b2c3d do?
+- O commit'e geri döner || It goes back to that commit
+* O commit'in mesajını ve diff'ini gösterir || It shows that commit's message and diff
+- O commit'i sunucuda herkese açar || It opens that commit to all on the server
+why: a1b2c3d commit hash'inin kısa halidir. || a1b2c3d is the short form of the commit's hash.
+
+q 2 Yalnızca bir dosyanın geçmişini nasıl görürsün? || How do you see the history of just one file?
+- git log --author=dosya || git log --author=file
+- git status -- dosya || git status -- file
+* git log -p -- dosya || git log -p -- file
+why: -p her commit'in farkını da yazar. Dosyanın adı değiştiyse --follow ekle. || -p also prints each commit's diff. If the file was renamed, add --follow.
+
+q 2 main'de olup senin branch'inde olmayan commit'leri nasıl görürsün? || How do you see commits that are on main but not on your branch?
+* git log HEAD..main || git log HEAD..main
+- git log main..HEAD || git log main..HEAD
+- git log --all main || git log --all main
+why: A..B, B'de olup A'da olmayanlar demektir. || A..B means those in B but not in A.
+
+q 3 legacyTax sözcüğü koddan ne zaman silindi? Nasıl bulursun? || When was the word legacyTax removed from the code? How do you find out?
+- git blame legacyTax || git blame legacyTax
+* git log -S legacyTax || git log -S legacyTax
+- git diff legacyTax || git diff legacyTax
+why: -S o sözcüğün sayısını değiştiren commit'leri bulur. blame silinen satırı gösteremez. || -S finds commits that changed how often the word occurs. blame can't show a deleted line.
+
+q 3 Biçimlendirme commit'i yüzünden blame hep aynı kişiyi gösteriyor. Çözüm nedir? || A reformatting commit makes blame always show the same person. What is the fix?
+- O commit'i geçmişten silip force push etmek || Deleting that commit and force pushing
+- git blame yerine git status kullanmak || Using git status in place of git blame
+* Hash'i .git-blame-ignore-revs dosyasına yazmak || Writing its hash in .git-blame-ignore-revs
+why: Git 2.98 kökteki bu dosyayı kendisi okur. Eski sürümde blame.ignoreRevsFile ayarla. || Git 2.98 reads this file in the root by itself. In older versions set blame.ignoreRevsFile.
+
+q 4 Garip görünen bir if satırını silmek istiyorsun. Önce ne yaparsın? || You want to delete an odd-looking if line. What do you do first?
+* blame ile commit'ini, oradan PR'ını okurum || Find its commit with blame, then read the PR
+- Silerim, testler geçerse sorun yoktur || Delete it; if the tests pass, all is fine
+- Yorum satırına çevirip orada bırakırım || Turn it into a comment and leave it there
+why: Satır eski bir hatanın düzeltmesi olabilir. Nedeni geçmişte duruyorsa kararı bilerek verirsin. || The line may fix an old bug. If the reason is in the history, you decide knowing it.
+
+i 2 Bir satırın neden yazıldığını nasıl bulursun? || How do you find out why a line was written?
++ git blame || git blame
++ git show ile commit || The commit with git show
++ İlgili PR ya da iş || The related PR or issue
+
+i 3 Silinmiş bir fonksiyonu geçmişte nasıl bulursun? || How do you find a deleted function in the history?
++ git log -S || git log -S
++ git show commit^:dosya || git show commit^:file
++ git restore --source ile geri alma || Getting it back with git restore --source
+
+i 4 Hangi alışkanlıklar geçmişi aranabilir tutar? || Which habits keep a history searchable?
++ Tek amaçlı commit || Commits with one aim
++ Biçimlendirmeyi ayırma || Keeping reformatting apart
++ Mesajda neden ve iş numarası || The reason and issue number in the message
+
+@topic git-rebase | Rebase | Rebase
+doc: docs/git-rebase
+doc: book/en/v2/Git-Tools-Rewriting-History
+match: git rebase, rebase -i, --autosquash, --fixup, rebase --onto, rebase.updateRefs, --update-refs, rebase --continue
+
+q 1 Rebase ne yapar? || What does a rebase do?
+- Branch'indeki bütün commit'leri kalıcı olarak siler || It deletes all your branch's commits for good
+- Sunucudaki repoyu bilgisayarına kopyalar || It copies the server's repo to your computer
+* Commit'lerini başka bir commit'in üstüne yeniden dizer || It lays your commits again on top of another commit
+why: Sanki işe bugünkü main'den başlamışsın gibi olur. || It's as if you had started from today's main.
+
+q 1 Rebase'den sonra commit hash'leri ne olur? || What happens to commit hashes after a rebase?
+* Değişir, çünkü yeni commit'ler oluşur || They change, as new commits are made
+- Aynı kalır, çünkü yalnızca sıra değişir || They stay, as only the order changes
+- Silinir ve yerlerine tarih yazılır || They're deleted and dates take their place
+why: Commit'in ebeveyni de hash'e girer. Ebeveyn değişince hash değişir. || A commit's parent is part of its hash. When the parent changes, so does the hash.
+
+q 1 Rebase yarıda conflict verdi, vazgeçmek istiyorsun. Ne yazarsın? || A rebase hit a conflict halfway and you want to give up. What do you type?
+- git rebase --delete || git rebase --delete
+* git rebase --abort || git rebase --abort
+- git rebase --force || git rebase --force
+why: Branch rebase'den önceki haline döner. Çözdüysen git rebase --continue ile sürdür. || The branch goes back to how it was. If you've solved it, go on with git rebase --continue.
+
+q 2 Rebase için altın kural nedir? || What is the golden rule of rebase?
+- Yalnızca cuma günleri yap || Only do it on Fridays
+- Her commit'ten sonra yap || Do it after each commit
+* Başkasının kullandığı commit'lere yapma || Don't do it to commits others use
+why: Onların kopyasında eski commit'ler kalır, aynı iş iki kez görünür. || Their copies keep the old commits, so the same work shows up twice.
+
+q 2 git rebase -i main ile ne yapabilirsin? || What can you do with git rebase -i main?
+* Commit'leri birleştirip sıralayabilirsin || Join and reorder your commits
+- Başka birinin branch'ini kilitleyebilirsin || Lock someone else's branch
+- Silinen repoyu geri getirebilirsin || Bring back a deleted repo
+why: Listede pick, squash, fixup, reword, edit ve drop yazarsın. || In the list you write pick, squash, fixup, reword, edit or drop.
+
+q 3 Eski bir commit'ine küçük bir düzeltme eklemek istiyorsun. En temiz yol hangisi? || You want to add a small fix to an older commit of yours. What is the cleanest way?
+- "düzeltme 2" adlı yeni bir commit atmak || Making a new commit called "fix 2"
+* git commit --fixup, sonra rebase --autosquash || git commit --fixup, then rebase --autosquash
+- git reset --hard ile baştan başlamak || Starting over with git reset --hard
+why: Düzeltme kendi commit'inin içine girer. PR açılmadan önce yap. || The fix goes into the commit it belongs to. Do it before the PR is reviewed.
+
+q 3 Rebase'de aynı conflict art arda her commit'te çıkıyor. Ne yardımcı olur? || In a rebase the same conflict comes up at commit after commit. What helps?
+- git gc ile repoyu küçültmek || Making the repo smaller with git gc
+- Commit mesajlarını kısaltmak || Making the commit messages shorter
+* git rerere'yi açmak || Turning on git rerere
+why: rerere.enabled true ise Git bir çözümü hatırlar ve yeniden uygular. Önce squash etmek de olur. || With rerere.enabled true Git remembers a solution and applies it again. Squashing first also works.
+
+q 4 B branch'i, A branch'inin üstüne kurulu. A, squash merge ile main'e girdi. B'yi nasıl taşırsın? || Branch B is built on branch A. A went into main by a squash merge. How do you move B?
+- git merge A, sonra git push --force || git merge A, then git push --force
+* git rebase --onto main A B || git rebase --onto main A B
+- git rebase A main, sonra git switch B || git rebase A main, then git switch B
+why: Yalnızca A'dan sonraki commit'ler main'e taşınır. Düz rebase A'nın eski commit'lerini de yeniden uygular. || Only the commits after A move onto main. A plain rebase would apply A's old commits again too.
+
+i 2 Merge ile rebase farkını anlat. || Explain how merge and rebase differ.
++ Merge geçmişi olduğu gibi tutar || Merge keeps the history as it was
++ Rebase düz bir çizgi yapar || Rebase makes a straight line
++ Rebase'de hash değişir || Hashes change with rebase
+
+i 3 PR açmadan önce commit'lerini nasıl toparlarsın? || How do you tidy your commits before opening a PR?
++ git rebase -i || git rebase -i
++ squash, reword ve sıra || squash, reword and order
++ Sonra test || Tests afterwards
+
+i 4 Ekipte "hep rebase" ya da "hep merge" tartışmasını nasıl çözersin? || How do you settle "always rebase" against "always merge" in a team?
++ main'in nasıl okunacağı || How main should read
++ Geri alma ve bisect ihtiyacı || The need to undo and bisect
++ Tek kural ve araçla uygulama || One rule, applied by a tool
+
+@topic git-stash-worktree | Stash ve worktree | Stash and worktrees
+doc: docs/git-stash
+doc: docs/git-worktree
+match: git stash, git worktree, git stash pop, git worktree add, stash push, worktree
+
+q 1 git stash ne işe yarar? || What is git stash for?
+* Yarım işi geçici olarak kenara koyar || It puts unfinished work aside for a while
+- Bitmiş işi hemen sunucuya yollar || It sends finished work to the server at once
+- Eski commit'leri sıkıştırıp arşivler || It compresses and archives old commits
+why: Masandaki kağıtları acil bir iş için çekmeceye koymak gibidir. || Like putting the papers on your desk in a drawer for an urgent job.
+
+q 1 Kenara koyduğun değişiklikleri nasıl geri alırsın? || How do you get back the changes you put aside?
+- git stash drop || git stash drop
+- git stash clear || git stash clear
+* git stash pop || git stash pop
+why: drop ve clear kaydı siler. apply ise geri getirir ama kaydı listede tutar. || drop and clear delete the entry. apply brings it back but keeps it in the list.
+
+q 1 git worktree ne sağlar? || What does git worktree give you?
+- Aynı anda iki kişinin yazmasını || Two people typing at once
+* Aynı repo için ikinci bir çalışma klasörü || A second working folder for the same repo
+- Silinen dosyalar için bir çöp kutusu || A bin for deleted files
+why: Bir klasörde özellik, ötekinde acil düzeltme durur. || One folder holds the feature, the other an urgent fix.
+
+q 2 git stash yeni oluşturduğun, hiç eklenmemiş dosyayı neden almadı? || Why didn't git stash take the new file you never added?
+- Dosyanın adı çok uzundu || The file's name was too long
+* İzlenmeyen dosyalar için -u gerekir || Untracked files need -u
+- Stash yalnızca silinen dosyaları alır || Stash only takes deleted files
+why: git stash -u izlenmeyenleri de koyar. .gitignore'dakiler için -a gerekir. || git stash -u puts away untracked ones too. Those in .gitignore need -a.
+
+q 2 git worktree add ../acil main komutu ne hata verebilir? || What error can git worktree add ../urgent main give?
+- main adlı branch'in çok fazla commit'i var || The branch main has too many commits
+- İkinci klasör için ayrı bir lisans gerekir || A second folder needs its own licence
+* main zaten başka bir worktree'de açık || main is already open in another worktree
+why: Bir branch aynı anda tek worktree'de açılır. -b acil ile yeni branch aç. || A branch can be open in one worktree at a time. Open a new one with -b urgent.
+
+q 3 İki yapay zekâ ajanı aynı repoda aynı anda çalışacak. En uygunu hangisi? || Two AI agents will work in the same repo at once. What suits best?
+* Her birine ayrı worktree ve branch || A separate worktree and branch for each
+- İkisine de aynı klasör ve aynı branch || The same folder and branch for both
+- Aynı klasör, ama ikisi arasında git stash || The same folder, with git stash between them
+why: Birbirlerinin dosyalarını ezmezler. Bağımlılıkları her klasörde ayrı kurmak gerekir. || They don't overwrite each other's files. Dependencies must be installed in each folder.
+
+q 3 git stash pop conflict verdi. Stash kaydına ne olur? || git stash pop gave a conflict. What happens to the stash entry?
+- Silinir ve bir daha geri getirilemez || It's deleted and can't be brought back
+* Listede kalır, sen drop edene kadar || It stays in the list until you drop it
+- Otomatik olarak bir commit'e dönüşür || It turns into a commit by itself
+why: Conflict'i çöz, sonra git stash drop ile sil. || Solve the conflict, then delete it with git stash drop.
+
+q 4 Bir arkadaşının listesinde 30 eski stash var. Hangi risk ve öneri doğrudur? || A colleague has 30 old stashes. Which risk and advice are right?
+- Repo yavaşlar; stash sayısını 10 ile sınırla || The repo slows down; limit stashes to 10
+- Herkes görebilir; stash'leri şifrele || Everyone can see them; encrypt the stashes
+* Yalnızca o bilgisayarda durur; işi branch'e commit et || They're only on that computer; commit to a branch
+why: Stash push edilmez, neyin ne olduğu da unutulur. Bir günden uzun iş için branch aç. || Stashes aren't pushed, and you forget what is what. For work longer than a day open a branch.
+
+i 2 Yarım işin varken acil bir düzeltme geldi. Ne yaparsın? || An urgent fix comes in while your work is unfinished. What do you do?
++ Stash ya da worktree || A stash or a worktree
++ main'den yeni branch || A new branch from main
++ Sonra işe geri dönme || Going back to the work after
+
+i 3 Stash, WIP commit ve worktree'yi karşılaştır. || Compare a stash, a WIP commit and a worktree.
++ Süre: dakika ya da gün || Time: minutes or days
++ Yedek ve push || Backup and push
++ Aynı anda iki iş || Two jobs at once
+
+i 4 Birden çok ajanın paralel çalıştığı bir repoyu nasıl düzenlersin? || How do you set up a repo where several agents work in parallel?
++ Ajan başına worktree || A worktree per agent
++ Ayrık görev ve dosyalar || Separate tasks and files
++ Port ve veritabanı ayrımı || Separate ports and databases
++ PR ile birleştirme || Joining through PRs
+
+@topic git-cherry-pick | Cherry-pick ve hotfix | Cherry-pick and hotfixes
+doc: docs/git-cherry-pick
+doc: docs/git-cherry
+match: git cherry-pick, cherry-pick, hotfix/, git cherry, backport
+
+q 1 git cherry-pick ne yapar? || What does git cherry-pick do?
+- Bir branch'teki en eski commit'i siler || It deletes a branch's oldest commit
+* Seçtiğin commit'i bulunduğun branch'e uygular || It applies a commit you choose to your branch
+- En iyi commit'i kendisi bulup seçer || It finds and picks the best commit itself
+why: Sepetten yalnızca istediğin kirazı almak gibidir. || Like taking just the cherry you want from the basket.
+
+q 1 Cherry-pick'ten sonra asıl commit ne olur? || What happens to the original commit after a cherry-pick?
+- Yeni yerine taşınır ve silinir || It moves to the new place and is deleted
+- Mesajı boşaltılır || Its message is emptied
+* Kendi branch'inde olduğu gibi kalır || It stays as it was on its branch
+why: Öteki branch'te aynı değişikliği taşıyan, farklı hash'li yeni bir commit oluşur. || The other branch gets a new commit with the same change and another hash.
+
+q 1 Hotfix nedir? || What is a hotfix?
+* Canlıdaki soruna hızlı ve küçük düzeltme || A small, quick fix for a problem in production
+- Yaz aylarında yapılan planlı bakım || Planned maintenance in the summer
+- Yeni bir özelliğin ilk denemesi || The first try of a new feature
+why: Yalnızca sorunu düzeltir, başka değişiklik taşımaz. || It only fixes the problem and carries no other change.
+
+q 2 Düzeltmeyi main'e yaptın, canlıdaki release/2.4 branch'inde de gerekiyor. Ne yaparsın? || You fixed it on main, and release/2.4 in production needs it too. What do you do?
+- main'in tamamını release/2.4'e merge ederim || Merge all of main into release/2.4
+- Aynı kodu iki kez elle yazarım || Write the same code twice by hand
+* O commit'i release/2.4'e cherry-pick ederim || Cherry-pick that commit to release/2.4
+why: main'deki yarım özellikler canlıya gitmez. || The unfinished features on main don't reach production.
+
+q 2 git cherry-pick -x ne ekler? || What does git cherry-pick -x add?
+* Mesaja asıl commit'in hash'ini || The original commit's hash to the message
+- Commit'e fazladan test dosyası || Extra test files to the commit
+- Yazarın e-posta adresini || The author's email address
+why: Böylece düzeltmenin nereden geldiği bulunur. || So you can find where the fix came from.
+
+q 3 Conflict çıktı, cherry-pick'ten vazgeçiyorsun. Hangi komut? || There's a conflict and you give up on the cherry-pick. Which command?
+- git cherry-pick --skip-all || git cherry-pick --skip-all
+* git cherry-pick --abort || git cherry-pick --abort
+- git cherry-pick --delete || git cherry-pick --delete
+why: Branch önceki haline döner. Çözdüysen --continue ile sürdür. || The branch goes back to how it was. If you've solved it, go on with --continue.
+
+q 3 Düzeltmeyi yalnızca release branch'ine yapıp main'i unutursan ne olur? || What happens if you fix only the release branch and forget main?
+- Git düzeltmeyi main'e kendisi taşır || Git takes the fix to main by itself
+- release branch'i kendiliğinden silinir || The release branch is deleted by itself
+* Hata bir sonraki sürümde geri gelir || The bug comes back in the next version
+why: Bu yüzden önce main'i düzeltip oradan taşımak daha güvenlidir. || So it's safer to fix main first and carry it from there.
+
+q 4 Ekip her hafta onlarca commit'i cherry-pick ile taşıyor. Bu neyin işareti? || A team moves dozens of commits by cherry-pick each week. What is that a sign of?
+* Branch stratejisi işe uymuyor, dallar çok ayrılmış || The branch strategy doesn't fit; lines are too far apart
+- Ekip Git'i çok iyi kullanıyor, böyle sürmeli || The team is great at Git and should carry on
+- Repo çok büyümüş, ikiye bölünmesi gerekiyor || The repo is too big and must be split in two
+why: Aynı değişikliğin kopyaları izlenemez olur. Desteklenen sürüm sayısını azalt ya da main'den sık yayınla. || Copies of the same change get hard to track. Support fewer versions, or release from main often.
+
+i 2 Cherry-pick'i ne zaman kullanırsın? || When do you use cherry-pick?
++ Tek düzeltmeyi taşıma || Carrying one fix
++ Yanlış branch'e atılan commit || A commit made on the wrong branch
++ Bütün branch için merge || Merge for a whole branch
+
+i 3 Canlıda hata var, main'de yarım işler var. Hotfix'i nasıl çıkarırsın? || Production has a bug and main has unfinished work. How do you ship a hotfix?
++ Canlıdaki tag'den branch || A branch from the live tag
++ Küçük düzeltme ve test || A small fix and a test
++ main'e de alma || Getting it into main too
+
+i 4 Birden çok sürümü destekleyen bir üründe düzeltmeleri nasıl yönetirsin? || How do you manage fixes in a product that supports several versions?
++ Önce main || main first
++ Otomatik backport || Automatic backports
++ Hangi sürüme ne girdiğinin kaydı || A record of what went where
++ Destek süresini sınırlama || Limiting how long versions are supported
+
+@topic git-reflog | Kaybolanı kurtarma: reflog | Rescuing lost work: reflog
+doc: docs/git-reflog
+doc: book/en/v2/Git-Internals-Maintenance-and-Data-Recovery
+match: git reflog, reflog, HEAD@{, git fsck, --lost-found, gc.reflogExpire, ORIG_HEAD
+
+q 1 git reflog neyi gösterir? || What does git reflog show?
+- Sunucuya bağlanan herkesin listesini || A list of all who connect to the server
+- Dosyalardaki yazım hatalarını || Spelling mistakes in the files
+* HEAD'in daha önce nerelerde olduğunu || Where HEAD has been before
+why: Uçaktaki kara kutu gibi: son hareketlerin kaydıdır. || Like a plane's black box: a record of your latest moves.
+
+q 1 Yanlışlıkla sildiğin branch'teki commit'ler hemen yok olur mu? || Do the commits on a branch you deleted by mistake vanish at once?
+* Hayır, bir süre daha repoda durur || No, they stay in the repo for a while
+- Evet, aynı anda diskten silinir || Yes, they're wiped from the disk at once
+- Evet, ama yalnızca Windows'ta || Yes, but only on Windows
+why: Hash'i bulursan git branch kurtarma <hash> ile geri alırsın. || If you find the hash, get them back with git branch rescue <hash>.
+
+q 1 Reflog nerede tutulur? || Where is the reflog kept?
+- GitHub'daki repo ayarlarında || In the repo's settings on GitHub
+* Yalnızca senin bilgisayarında || Only on your computer
+- Her commit'in mesajında || In each commit's message
+why: Push edilmez. Yeni clone'da eski hareketlerin görünmez. || It isn't pushed. A new clone doesn't show your old moves.
+
+q 2 git reset --hard HEAD~3 ile üç commit'i kaldırdın ve pişmansın. Ne yaparsın? || You removed three commits with git reset --hard HEAD~3 and regret it. What do you do?
+- Üç commit'i yeniden elle yazarım || Write the three commits again by hand
+- git clean -fd ile temizlerim || Clean up with git clean -fd
+* git reset --hard HEAD@{1} || git reset --hard HEAD@{1}
+why: HEAD@{1}, HEAD'in bir önceki yeridir. Önce git reflog ile doğrula. || HEAD@{1} is where HEAD was before. Check with git reflog first.
+
+q 2 Hangisi reflog ile kurtarılamaz? || Which of these can't be rescued with the reflog?
+* Hiç add ya da commit edilmemiş değişiklik || A change that was never added or committed
+- Rebase'den önceki eski commit'ler || The old commits from before a rebase
+- Dün amend ile değiştirdiğin commit || The commit you changed with amend yesterday
+why: Git yalnızca kendisine verilenleri tutar. Editörünün yerel geçmişi yardımcı olabilir. || Git only keeps what it was given. Your editor's local history may help.
+
+q 3 git add ettin ama commit etmeden reset --hard yaptın. Dosya nasıl aranır? || You ran git add, then reset --hard without committing. How do you look for the file?
+- git log --all --staged || git log --all --staged
+* git fsck --lost-found || git fsck --lost-found
+- git stash list || git stash list
+why: git add içeriği blob olarak kaydeder. fsck sahipsiz blob'ları .git/lost-found içine yazar, dosya adı olmaz. || git add stores the content as a blob. fsck writes ownerless blobs to .git/lost-found, without file names.
+
+q 3 Sahipsiz commit'ler reflog'da varsayılan olarak ne kadar tutulur? || By default, how long does the reflog keep commits no branch reaches?
+- Yalnızca bir saat || Only one hour
+- Sonsuza kadar || For ever
+* Yaklaşık 30 gün || About 30 days
+why: Branch'ten ulaşılabilenler 90 gündür. Sonra git gc temizleyebilir. || For those a branch reaches it's 90 days. After that git gc may clean them.
+
+q 4 Biri main'e force push yaptı, beş kişinin commit'leri sunucudan silindi. İlk adım ne? || Someone force pushed main, and five people's commits are gone from the server. What is the first step?
+* Herkesten fetch yapmamasını isteyip eski hash'i bulmak || Ask everyone not to fetch, and find the old hash
+- Herkesten repoyu silip yeniden clone etmesini istemek || Ask everyone to delete the repo and clone again
+- Kaybolan işi beş kişiye yeniden yazdırmak || Have the five people write the lost work again
+why: Birinin origin/main'i ya da reflog'u eski hali gösterir. O hash'i yeni branch olarak push et, sonra main'i koru. || Someone's origin/main or reflog still has the old state. Push that hash as a new branch, then protect main.
+
+i 2 Yanlış reset'ten nasıl dönersin? || How do you come back from a wrong reset?
++ git reflog || git reflog
++ Doğru hash'i bulma || Finding the right hash
++ Branch açma ya da reset || A branch or a reset
+
+i 3 Git'te neler gerçekten kaybolur? || What is truly lost in Git?
++ Hiç eklenmemiş değişiklik || Changes never added
++ Süresi dolup gc ile temizlenen || What expired and gc cleaned
++ Silinen klasör, push yoksa || A deleted folder with nothing pushed
+
+i 4 Ekipte veri kaybına karşı hangi önlemleri alırsın? || What do you do in a team against losing work?
++ Korunan branch'ler || Protected branches
++ Her gün push || Pushing each day
++ Reponun ayrı yedeği || A separate backup of the repo
++ Kurtarmayı deneme || Practising a rescue
+
+@topic git-bisect | Hatalı commit'i bulma: bisect | Finding the bad commit: bisect
+doc: docs/git-bisect
+doc: book/en/v2/Git-Tools-Debugging-with-Git
+match: git bisect, bisect run, git bisect start, bisect good, bisect bad
+
+q 1 git bisect ne işe yarar? || What is git bisect for?
+- Bir dosyayı ikiye böler || It splits a file in two
+* Hatayı başlatan commit'i bulur || It finds the commit that started a bug
+- İki branch'i birleştirir || It joins two branches
+why: Sözlükte sözcük ararken ortadan açmak gibi, her adımda aralığı yarıya indirir. || Like opening a dictionary in the middle: each step halves the range.
+
+q 1 Bisect'e başlarken Git'e ne söylersin? || What do you tell Git when you start a bisect?
+* Bozuk ve sağlam birer commit || One bad and one good commit
+- Hatanın geçtiği dosyanın adı || The name of the file with the bug
+- Hatayı yapan kişinin adı || The name of who made the bug
+why: git bisect start, git bisect bad, git bisect good v1.2 yazarsın. || You type git bisect start, git bisect bad, git bisect good v1.2.
+
+q 1 Bisect bitince eski branch'ine nasıl dönersin? || How do you return to your branch after a bisect?
+- git bisect finish || git bisect finish
+- git bisect clean || git bisect clean
+* git bisect reset || git bisect reset
+why: Unutursan detached HEAD'de kalırsın. || If you forget, you stay on a detached HEAD.
+
+q 2 Arada 1000 commit var. Bisect yaklaşık kaç deneme ister? || There are 1000 commits in between. About how many tries does bisect need?
+- 500 || 500
+* 10 || 10
+- 100 || 100
+why: Her denemede yarısı elenir: 2 üzeri 10, 1024 eder. || Each try drops half of them: 2 to the 10th is 1024.
+
+q 2 Bisect'in ortasında gelen commit derlenmiyor. Ne yaparsın? || A commit in the middle of a bisect doesn't build. What do you do?
+- git bisect bad derim || Say git bisect bad
+- Baştan başlarım || Start again from the top
+* git bisect skip derim || Say git bisect skip
+why: Derlenmeyen commit hata hakkında bir şey söylemez. Yanlış cevap seni yanlış commit'e götürür. || A commit that doesn't build says nothing about the bug. A wrong answer leads you to the wrong commit.
+
+q 3 git bisect run ./test.sh nasıl karar verir? || How does git bisect run ./test.sh decide?
+* Çıkış kodu 0 sağlam, 1–124 bozuk demektir || Exit code 0 means good, 1–124 means bad
+- Betiğin yazdığı son satıra bakar || It looks at the last line the script prints
+- Betiğin çalışma süresini karşılaştırır || It compares how long the script takes
+why: 125 "bu commit'i atla" demektir. Böylece arama kendi başına yürür. || 125 means "skip this commit". The search then runs by itself.
+
+q 3 Bisect için test betiğini repoya commit etmek neden sorun çıkarır? || Why is it a problem to commit the test script for a bisect to the repo?
+- Git bisect sırasında betikleri şifreler || Git encrypts scripts during a bisect
+* Eski commit'lere geçince betik yok olur || The script is gone when you move to old commits
+- Commit edilen betik çalıştırılamaz || A script that is committed can't be run
+why: Betiği reponun dışında tut ya da izlenmeyen dosya olarak bırak. || Keep it outside the repo or leave it untracked.
+
+q 4 Bisect 60 dosyalık dev bir commit'i gösterdi. Bundan ne öğrenirsin? || Bisect points at a huge commit of 60 files. What do you learn from that?
+- Bisect yalnızca küçük repolarda çalışır || Bisect only works in small repos
+- Sonuç yanlıştır, elle aramak gerekir || The result is wrong, so search by hand
+* Bisect ancak commit'ler kadar ayrıntılıdır || Bisect is only as fine as your commits
+why: Küçük ve her biri derlenen commit'ler, aramayı birkaç satıra indirir. || Small commits that each build take the search down to a few lines.
+
+i 2 Dün çalışan özellik bugün bozuk. Nasıl ararsın? || A feature that worked yesterday is broken today. How do you search?
++ Sağlam ve bozuk commit || A good and a bad commit
++ git bisect || git bisect
++ Bulunan commit'i okuma || Reading the commit it finds
+
+i 3 Aramayı nasıl otomatikleştirirsin? || How do you automate the search?
++ Hatayı gösteren küçük test || A small test that shows the bug
++ git bisect run || git bisect run
++ Derlenmeyen için 125 || 125 for what doesn't build
+
+i 4 Bisect'in işe yaraması için geçmiş nasıl olmalı? || What must a history be like for bisect to work?
++ Her commit derlenir || Each commit builds
++ Tek amaçlı commit || Commits with one aim
++ Kararsız test yok || No flaky tests
++ main'de her commit CI'dan geçmiş || Each commit on main has passed CI

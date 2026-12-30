@@ -1,0 +1,411 @@
+@topic git-tags | Tag, sürüm numarası ve release | Tags, version numbers and releases
+doc: docs/git-tag
+doc: https://semver.org/
+match: git tag, git describe, semver, --follow-tags, gh release, semantic-release, refs/tags/
+
+q 1 Tag ne işe yarar? || What is a tag for?
+- Commit'e gizli bir not ekler || It adds a hidden note to a commit
+* Bir commit'e kalıcı bir ad verir || It gives a commit a lasting name
+- Branch'i silinmeye karşı korur || It guards a branch against deletion
+why: Örneğin v2.1.0. Branch ilerler, tag yerinde kalır. || For example v2.1.0. A branch moves on, a tag stays put.
+
+q 1 Semver'de 2.4.1 içindeki 2 neyi anlatır? || In semver, what does the 2 in 2.4.1 stand for?
+* Ana sürüm: uyumsuz değişiklik || The major version: breaking changes
+- Yama: küçük hata düzeltmesi || The patch: a small bug fix
+- Yılın kaçıncı sürümü olduğu || Which release of the year it is
+why: Sıra major.minor.patch'tir: uyumsuzluk, yeni özellik, düzeltme. || The order is major.minor.patch: breaking, feature, fix.
+
+q 1 Hata düzelttin, başka değişiklik yok. 2.4.1'den sonra hangi sürüm gelir? || You fixed a bug and changed nothing else. Which version comes after 2.4.1?
+- 3.0.0 || 3.0.0
+- 2.5.0 || 2.5.0
+* 2.4.2 || 2.4.2
+why: Geriye uyumlu yeni özellik olsaydı 2.5.0 olurdu. || With a new feature that breaks nothing it would be 2.5.0.
+
+q 2 git push tag'leri de yollar mı? || Does git push send tags too?
+- Evet, bütün tag'leri her zaman yollar || Yes, it always sends all tags
+* Hayır, git push origin v2.1.0 gerekir || No, you need git push origin v2.1.0
+- Hayır, tag'ler hiç paylaşılamaz || No, tags can never be shared
+why: --follow-tags, yolladığın commit'lerdeki açıklamalı tag'leri de ekler. || --follow-tags adds the annotated tags on the commits you push.
+
+q 2 Açıklamalı tag (git tag -a) ile düz tag farkı nedir? || How do an annotated tag (git tag -a) and a plain tag differ?
+- Düz tag yalnızca branch'e konur, commit'e konmaz || A plain tag goes only on branches, not commits
+- Açıklamalı tag bir hafta sonra silinir || An annotated tag is deleted after a week
+* Açıklamalı olan yazar, tarih ve mesaj tutar || The annotated one holds author, date and message
+why: Release için açıklamalı tag kullan; imzalanabilir de. || Use annotated tags for releases; they can be signed too.
+
+q 3 v1.3.0 yayınlandı ama hatalı. En doğru yol hangisi? || v1.3.0 is out but has a bug. What is the right way?
+* v1.3.1 çıkarmak || Releasing v1.3.1
+- v1.3.0 tag'ini başka commit'e taşımak || Moving the tag v1.3.0 to another commit
+- Tag'i silip hiç olmamış gibi yapmak || Deleting the tag as if it never was
+why: Onu indirenlerde eski tag kalır, aynı ad iki ayrı kodu gösterir. || Those who fetched it keep the old tag, so one name means two different codes.
+
+q 3 git describe çıktısı v2.1.0-14-g9f3c2ab ne demektir? || What does the git describe output v2.1.0-14-g9f3c2ab mean?
+- 14 dosyası değişmiş v2.1.0 sürümü || Version v2.1.0 with 14 changed files
+* v2.1.0'dan 14 commit sonrası, 9f3c2ab || 14 commits after v2.1.0, at 9f3c2ab
+- v2.1.0'ın 14 kez indirildiği || That v2.1.0 was downloaded 14 times
+why: g harfi git demektir. Build'e hangi koddan çıktığını yazmak için kullanışlıdır. || The g stands for git. It's handy for writing into a build which code it came from.
+
+q 4 Canlıda hangi kodun çalıştığını her zaman bilmek için ne kurarsın? || What do you set up to always know which code runs in production?
+- Ekip sohbetinde her deploy'u elle yazma kuralı || A rule to write each deploy in the team chat by hand
+- Sunucuda git pull çalıştırıp git log'a bakma || Running git pull on the server and reading git log
+* Tag'den tek build, içine commit hash'i yazılmış || One build from the tag, with the commit hash inside
+why: Aynı paket test ve canlıya gider. Uygulama hash'i bir uç noktada ya da logda gösterir. || The same package goes to test and production. The app shows the hash on an endpoint or in its log.
+
+i 2 Semver'i bir örnekle açıkla. || Explain semver with an example.
++ major: uyumsuz || major: breaking
++ minor: yeni özellik || minor: a new feature
++ patch: düzeltme || patch: a fix
+
+i 3 Bir release'i adım adım nasıl çıkarırsın? || How do you make a release step by step?
++ Yeşil CI || Green CI
++ Tag ve sürüm notu || A tag and release notes
++ Tag'den otomatik build || An automatic build from the tag
+
+i 4 Sürekli yayınlanan bir web serviste semver gerekli mi? || Does a web service released all the time need semver?
++ Kütüphane ve API'de değerli || Valuable for libraries and APIs
++ Serviste commit hash'i yetebilir || For a service the commit hash may do
++ API sürümü ayrı konu || The API version is a separate matter
+
+@topic git-strategies | Branch stratejileri | Branching strategies
+doc: https://trunkbaseddevelopment.com/
+doc: https://docs.github.com/en/get-started/using-github/github-flow
+match: trunk-based, gitflow, git flow, github flow, develop branch, branching strategy, branch stratejisi
+
+q 1 GitHub Flow'da iş nasıl ilerler? || How does work go in GitHub Flow?
+* main'den branch, PR, sonra main'e merge || A branch from main, a PR, then a merge to main
+- Herkes kendi reposunda çalışır, yılda bir birleşir || Everyone uses their own repo and joins once a year
+- Kod önce canlıya, sonra main'e konur || Code goes to production first and then to main
+why: Tek kalıcı branch main'dir ve her an yayınlanabilir durumda tutulur. || main is the only lasting branch and is kept ready to release.
+
+q 1 Trunk-based development ne demektir? || What is trunk-based development?
+- Her özellik için aylarca süren bir branch || A branch that lasts months for each feature
+- Branch'lerin yalnızca yönetici tarafından açılması || Only the manager opening branches
+* Herkesin küçük değişiklikleri sık sık main'e katması || Everyone adding small changes to main often
+why: Branch açılsa bile en çok bir iki gün yaşar. || Even if there is a branch, it lives a day or two at most.
+
+q 1 Git Flow'daki develop branch'i ne tutar? || What does the develop branch hold in Git Flow?
+- Yalnızca canlıda çalışan kodu || Only the code running in production
+* Bir sonraki sürüm için biriken işleri || The work gathered for the next release
+- Silinen branch'lerin yedeğini || Backups of deleted branches
+why: main yayınlanmış kodu tutar; ayrıca feature, release ve hotfix branch'leri vardır. || main holds released code; there are also feature, release and hotfix branches.
+
+q 2 Günde birkaç kez yayınlanan bir web uygulamasına hangisi uyar? || What suits a web app released several times a day?
+- Git Flow, ayrı release ve develop branch'leriyle || Git Flow, with separate release and develop branches
+* Trunk-based ya da GitHub Flow || Trunk-based or GitHub Flow
+- Her müşteri için kalıcı bir branch || A lasting branch for each customer
+why: Git Flow'un ek branch'leri sık yayında yalnızca iş çıkarır. || With frequent releases Git Flow's extra branches are just more work.
+
+q 2 Yarım bir özelliği main'e nasıl güvenle katarsın? || How do you safely add an unfinished feature to main?
+* Feature flag arkasında, kapalı olarak || Behind a feature flag, turned off
+- Kodun tamamını yorum satırı yaparak || With all its code commented out
+- Testleri geçici olarak kapatarak || With the tests turned off for a while
+why: Kod canlıya gider ama kullanıcı görmez. İş bitince flag'i sil. || The code reaches production but users don't see it. Delete the flag when the work is done.
+
+q 3 Aynı anda 3 eski sürümü destekleyen bir masaüstü ürünü var. Ne gerekir? || A desktop product supports 3 old versions at once. What is needed?
+- Yalnızca main, eski sürümler için kod tutulmaz || Only main, with no code kept for old versions
+- Her geliştirici için ayrı bir main branch'i || A separate main branch for each developer
+* Desteklenen her sürüm için bir release branch'i || A release branch for each supported version
+why: Düzeltme önce main'e, sonra gereken release branch'lerine taşınır. || A fix goes to main first, then to the release branches that need it.
+
+q 3 dev, test ve prod adlı üç kalıcı ortam branch'inin sorunu nedir? || What is wrong with three lasting environment branches: dev, test and prod?
+- Git en çok iki kalıcı branch'e izin verir || Git allows two lasting branches at most
+* Test edilen kod ile canlıya çıkan kod farklılaşır || Tested code and released code drift apart
+- Ortam branch'lerinde commit mesajı yazılamaz || You can't write commit messages on them
+why: Merge'ler farklı sırayla olur. Tek build'i ortamdan ortama taşı, farkı ayarda tut. || Merges happen in different orders. Move one build across the environments and keep the differences in settings.
+
+q 4 Ekip trunk-based'e geçmek istiyor ama test yok, CI 50 dakika sürüyor. Önce ne yaparsın? || A team wants to go trunk-based, but there are no tests and CI takes 50 minutes. What comes first?
+* Temel testler ve hızlı CI, sonra küçük PR'lar || Basic tests and fast CI, then small PRs
+- Bütün branch'leri bugün silip herkesi main'e almak || Deleting all branches today and moving all to main
+- Geçişi bırakıp branch sayısını iki katına çıkarmak || Dropping the plan and doubling the branches
+why: Sık birleştirme hızlı ve güvenilir geri bildirim ister. Yoksa main sürekli bozuk kalır. || Merging often needs fast feedback you can trust. Without it main is always broken.
+
+i 2 Bildiğin bir branch akışını anlat. || Describe a branch flow you know.
++ Branch'in nereden açıldığı || Where the branch starts
++ PR ve test || A PR and tests
++ Yayın anı || When it is released
+
+i 3 Git Flow ile trunk-based'i karşılaştır. || Compare Git Flow with trunk-based.
++ Yayın sıklığı || How often you release
++ Conflict ve bekleme || Conflicts and waiting
++ Birden çok sürüm desteği || Supporting several versions
+
+i 4 Bir ekip için branch stratejisini nasıl seçersin? || How do you choose a branching strategy for a team?
++ Yayın sıklığı ve sürüm sayısı || Release frequency and number of versions
++ Test ve CI olgunluğu || How mature tests and CI are
++ Ekip büyüklüğü || The team's size
++ En basitinden başlama || Starting with the simplest
+
+@topic git-protection | Branch koruması ve CI | Branch protection and CI
+doc: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+doc: https://docs.github.com/en/actions/get-started/understand-github-actions
+match: pull_request:, actions/checkout, merge_group, runs-on:, fetch-depth, required checks, branch protection, .gitlab-ci.yml, .github/workflows
+
+q 1 Branch koruması ne sağlar? || What does branch protection do?
+- main branch'ini herkese gizler || It hides main from everyone
+- main'deki kodu şifreler || It encrypts the code on main
+* main'e kuralsız değişiklik girmesini engeller || It stops changes that break the rules from entering main
+why: Örneğin PR, onay ve yeşil test şart koşulur. || For example it asks for a PR, an approval and green tests.
+
+q 1 CI ne yapar? || What does CI do?
+* Her değişiklikte kodu derleyip test eder || It builds and tests the code on every change
+- Kodu yalnızca yılda bir kez yedekler || It backs up the code just once a year
+- Geliştiricilerin bilgisayarlarını günceller || It updates the developers' computers
+why: "Bende çalışıyor" yerine temiz bir makinede dener. || It tries on a clean machine, not "it works on mine".
+
+q 1 PR'daki kırmızı işaret ne demektir? || What does a red mark on a PR mean?
+- PR çok uzun süredir bekliyor || The PR has waited too long
+* Bir denetim ya da test başarısız || A check or a test has failed
+- PR'ı yazanın yetkisi alınmış || The author has lost their permission
+why: Ayrıntısına tıklayıp logun ilk hatasını oku. || Click its details and read the first error in the log.
+
+q 2 PR yeşildi, main'e girince test bozuldu. Hangi ayar bunu önler? || The PR was green, but the tests broke once it was on main. Which setting prevents this?
+- PR açıklamasının zorunlu olması || Requiring a PR description
+- PR'ların yalnızca sabah açılması || Opening PRs only in the morning
+* Merge queue ya da güncel branch şartı || A merge queue or requiring an up-to-date branch
+why: Test eski main ile yapılmıştı. Kuyruk, birleşmiş hali dener. || The tests had run against an old main. The queue tries the merged result.
+
+q 2 CI'da git describe tag bulamıyor. Neden olabilir? || git describe finds no tag in CI. Why might that be?
+* CI yalnızca son commit'i indirmiştir || CI has downloaded only the last commit
+- CI makinelerinde Git hiç kurulu değildir || CI machines have no Git at all
+- Tag'ler yalnızca Windows'ta okunur || Tags can only be read on Windows
+why: actions/checkout varsayılan olarak tek commit alır. fetch-depth: 0 bütün geçmişi getirir. || actions/checkout takes one commit by default. fetch-depth: 0 brings the whole history.
+
+q 3 CODEOWNERS dosyası ne işe yarar? || What does a CODEOWNERS file do?
+- Kodun lisansını ve telif sahibini yazar || It states the code's licence and copyright holder
+* Hangi dosyayı kimin onaylayacağını belirler || It says who must approve which files
+- Repoyu kimin silebileceğini listeler || It lists who may delete the repo
+why: Örneğin ödeme klasörü değişince ödeme ekibinden onay istenir. Kural branch korumasında açılmalıdır. || For example a change in the payment folder needs that team's approval. You must turn the rule on in branch protection.
+
+q 3 Dışarıdan gelen bir PR'ın CI'da çalışması neden risklidir? || Why is it risky to run CI on a PR from outside?
+- PR'ın sahibi CI ücretini ödemek zorunda kalır || The PR's author has to pay the CI bill
+- Testler dışarıdan gelen kodda hiç çalışmaz || Tests never run on code from outside
+* PR'daki kod CI'daki secret'ları okuyabilir || The PR's code could read the secrets in CI
+why: GitHub'da fork PR'larına secret verilmez; pull_request_target bunu bozar, dikkatli kullan. || GitHub gives fork PRs no secrets; pull_request_target breaks that, so use it with care.
+
+q 4 Herkes yönetici ve acele edince korumayı atlıyor. En iyi düzenleme nedir? || Everyone is an admin and skips the protection when in a hurry. What is the best setup?
+- Korumayı tamamen kaldırmak, zaten kullanılmıyor || Dropping the protection, as nobody uses it
+* Kuralı yöneticiye de uygulamak, acil yol tanımlamak || Applying it to admins too, with an emergency path
+- Atlayan kişilerin adını duvara asmak || Putting the names of those who skip it on the wall
+why: Acil yol kayıt altında ve sonradan incelenir olmalı. Yavaş CI da kaçışın nedeni olabilir, onu hızlandır. || The emergency path must be logged and reviewed later. Slow CI may be why people skip it, so speed it up.
+
+i 2 main branch'ini nasıl korursun? || How do you protect main?
++ PR şartı || Requiring a PR
++ Yeşil test ve onay || Green tests and approval
++ Force push yasağı || No force pushes
+
+i 3 Bir PR'da CI hangi adımları çalıştırmalı? || Which steps should CI run on a PR?
++ Derleme ve test || Build and tests
++ Biçim ve statik analiz || Format and static analysis
++ Güvenlik taraması || A security scan
+
+i 4 30 dakikalık CI'ı nasıl hızlandırırsın? || How do you speed up a CI run of 30 minutes?
++ Önce ölçme || Measuring first
++ Cache ve paralel iş || Caching and parallel jobs
++ Yalnızca değişeni test || Testing only what changed
++ Kararsız testleri ayıklama || Clearing out flaky tests
+
+@topic git-hooks | Git hook'ları | Git hooks
+doc: docs/githooks
+doc: book/en/v2/Customizing-Git-Git-Hooks
+match: pre-commit, pre-push, commit-msg, core.hooksPath, husky, lefthook, --no-verify, .git/hooks
+
+q 1 Git hook nedir? || What is a Git hook?
+- Repoyu buluta bağlayan bir kablo || A cable that ties the repo to the cloud
+* Git olaylarında kendiliğinden çalışan betik || A script that runs by itself on Git events
+- Silinen dosyaları geri getiren komut || A command that brings back deleted files
+why: Kapı açılınca çalan zil gibi: commit atılınca devreye girer. || Like a bell that rings when the door opens: it runs when you commit.
+
+q 1 pre-commit hook'u ne zaman çalışır? || When does the pre-commit hook run?
+* Commit oluşmadan hemen önce || Just before the commit is made
+- Commit sunucuya vardıktan sonra || After the commit reaches the server
+- Her sabah bilgisayar açılınca || Each morning when the computer starts
+why: Betik 0'dan farklı bir kodla biterse commit yapılmaz. || If the script ends with a code other than 0, the commit isn't made.
+
+q 1 Hook'lar varsayılan olarak hangi klasördedir? || Which folder are hooks in by default?
+- src/hooks || src/hooks
+- .github/hooks || .github/hooks
+* .git/hooks || .git/hooks
+why: İçinde .sample ile biten örnekler bulunur. || It has samples whose names end in .sample.
+
+q 2 Kendi hook'un arkadaşında neden çalışmıyor? || Why doesn't your hook run for a colleague?
+* .git klasörü commit edilmez || The .git folder isn't committed
+- Hook'lar yalnızca bir kişiye satılır || Hooks are sold to one person only
+- Arkadaşının branch adı farklıdır || Your colleague's branch has another name
+why: Hook'ları repoda bir klasöre koy ve herkes core.hooksPath'i ona ayarlasın. Husky gibi araçlar bunu yapar. || Keep hooks in a folder of the repo and have everyone point core.hooksPath at it. Tools such as Husky do that.
+
+q 2 Commit mesajının biçimini hangi hook denetler? || Which hook checks the format of a commit message?
+- pre-push || pre-push
+* commit-msg || commit-msg
+- post-merge || post-merge
+why: Mesajın bulunduğu dosyanın yolunu parametre olarak alır. || It gets the path of the file with the message as a parameter.
+
+q 3 pre-commit hook'u 90 saniye sürüyor. Ne olur ve ne yaparsın? || The pre-commit hook takes 90 seconds. What happens, and what do you do?
+- Git 60 saniyede keser; süreyi uzatırım || Git cuts it at 60 seconds; I raise the limit
+- Commit'ler daha güvenli olur; böyle bırakırım || Commits get safer; I leave it so
+* Herkes --no-verify kullanır; yalnızca hızlı denetim kalsın || All use --no-verify; keep only fast checks
+why: Biçim denetimini yalnızca staged dosyalarda çalıştır, uzun testleri CI'a bırak. || Run the format check only on staged files and leave long tests to CI.
+
+q 3 Hook'lar güvenlik kuralı için neden yetmez? || Why aren't hooks enough for a security rule?
+- Hook'lar yalnızca Linux'ta çalışır || Hooks only run on Linux
+* Yerelde atlanabilir ya da hiç kurulmaz || They can be skipped or never installed
+- Hook'lar yalnızca İngilizce mesaj okur || Hooks only read English messages
+why: Gerçek kapı sunucudadır: CI ve branch koruması. Hook yalnızca erken uyarıdır. || The real gate is on the server: CI and branch protection. A hook is only an early warning.
+
+q 4 Repoyu clone eden herkeste hook'ların otomatik çalışması neden istenmez? || Why shouldn't hooks run by themselves for everyone who clones a repo?
+* Yabancı bir repo bilgisayarında kod çalıştırabilirdi || A stranger's repo could run code on your computer
+- Clone işlemi saatlerce sürerdi || Cloning would take hours
+- Repoda dosya sayısı sınırı aşılırdı || The repo would go over its file limit
+why: Git bu yüzden hook'ları clone ile getirmez. Paket yöneticisinin kurulum betikleri için de aynı risk geçerlidir. || That's why Git doesn't bring hooks with a clone. A package manager's install scripts carry the same risk.
+
+i 2 Hangi denetimi pre-commit'e, hangisini CI'a koyarsın? || Which checks go in pre-commit and which in CI?
++ pre-commit: hızlı, staged dosyalar || pre-commit: fast, staged files
++ CI: bütün testler || CI: all the tests
++ CI atlanamaz || CI can't be skipped
+
+i 3 Hook'ları ekiple nasıl paylaşırsın? || How do you share hooks with a team?
++ Repoda klasör || A folder in the repo
++ core.hooksPath ya da araç || core.hooksPath or a tool
++ Kurulum adımında açma || Turning them on during setup
+
+i 4 Hook, CI ve sunucu kurallarını nasıl paylaştırırsın? || How do you divide the work among hooks, CI and server rules?
++ Hook: hızlı geri bildirim || Hooks: fast feedback
++ CI: zorunlu denetim || CI: required checks
++ Sunucu: force push ve secret engeli || The server: blocking force pushes and secrets
+
+@topic git-secrets | Sızan şifre ve geçmişi temizleme | Leaked secrets and cleaning history
+doc: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
+doc: https://github.com/newren/git-filter-repo
+match: git filter-repo, git filter-branch, gitleaks, trufflehog, --replace-text, push protection, secret scanning
+
+q 1 API anahtarını commit edip push ettin. İlk yapılacak iş nedir? || You committed and pushed an API key. What is the first thing to do?
+- Dosyayı silip yeni bir commit atmak || Delete the file and make a new commit
+* Anahtarı iptal edip yenisini almak || Revoke the key and get a new one
+- Repoyu bir süre private yapmak || Make the repo private for a while
+why: Kopyalanmış olabilir. Anahtarını kaybettiğinde kilidi değiştirmek gibidir. || It may have been copied already. Like changing the lock when you lose your key.
+
+q 1 Şifreyi sonraki commit'te silmek neden yetmez? || Why isn't it enough to delete the password in the next commit?
+- Git silinen satırları e-postayla yollar || Git emails the deleted lines
+- Silme işlemi ancak bir ay sonra yapılır || The deletion only happens a month later
+* Eski commit'te hâlâ okunabilir || It can still be read in the old commit
+why: git log -p ile herkes görebilir. || Anyone can see it with git log -p.
+
+q 1 Secret taraması yapan araç ne arar? || What does a secret scanner look for?
+* Anahtar ve parolaya benzeyen metinleri || Text that looks like keys and passwords
+- Kodda gizlenmiş oyunları || Games hidden in the code
+- Ekipteki gizli branch'leri || The team's hidden branches
+why: gitleaks gibi araçlar hem dosyalara hem geçmişe bakar. || Tools such as gitleaks look at both files and history.
+
+q 2 Şifreyi geçmişten çıkarmak için bugün hangi araç önerilir? || Which tool is recommended today to take a password out of the history?
+- git filter-branch || git filter-branch
+* git filter-repo || git filter-repo
+- git rebase --abort || git rebase --abort
+why: Git'in kendi belgesi filter-branch yerine onu önerir. Ayrı kurulur. || Git's own docs recommend it over filter-branch. It's installed separately.
+
+q 2 Push protection ne yapar? || What does push protection do?
+- Push'tan önce bütün testleri çalıştırır || It runs all tests before the push
+- Push'ları yalnızca mesai saatinde açar || It allows pushes only in working hours
+* İçinde secret olan push'u sunucuda durdurur || It stops a push with a secret at the server
+why: Secret geçmişe hiç girmez, temizlik gerekmez. || The secret never enters the history, so there's nothing to clean.
+
+q 3 Geçmişi filter-repo ile temizledin. Sonra ne gerekir? || You cleaned the history with filter-repo. What is needed next?
+* Force push ve herkesin yeniden clone etmesi || A force push, and everyone cloning again
+- Hiçbir şey, sunucu değişikliği kendisi alır || Nothing, the server takes the change by itself
+- Yalnızca main'e boş bir commit atmak || Just an empty commit on main
+why: Hash'ler değişir. Eski kopyadan merge eden biri şifreyi geri getirir. || The hashes change. Someone merging from an old copy brings the password back.
+
+q 3 Temizlikten ve force push'tan sonra şifre GitHub'da nerede kalabilir? || After cleaning and a force push, where can the password remain on GitHub?
+- Yalnızca senin tarayıcının geçmişinde || Only in your browser's history
+* Fork'larda ve eski PR'ların commit'lerinde || In forks and the commits of old PRs
+- Hiçbir yerde, force push hepsini siler || Nowhere, a force push deletes it all
+why: Bunlar için GitHub desteğine yazmak gerekebilir. Asıl çözüm yine anahtarı değiştirmektir. || You may have to write to GitHub support for those. The real fix is still to change the key.
+
+q 4 Sızan anahtar değiştirildi. Geçmişi yine de temizlemeli misin? || The leaked key has been changed. Should you still clean the history?
+- Evet, her zaman, ekip dursa bile hemen || Yes, always and at once, even if the team stops
+- Hayır, geçmiş hiçbir durumda değiştirilmez || No, a history is never changed in any case
+* Çoğu zaman gerekmez; kişisel veri varsa gerekir || Mostly not needed; with personal data it is
+why: Geçersiz anahtar işe yaramaz, yeniden yazmanın maliyeti ise yüksektir. Kişisel veri ise iptal edilemez. || A dead key is useless, and rewriting costs a lot. Personal data can't be revoked.
+
+i 2 Secret'ları kodda tutmazsan nerede tutarsın? || If not in the code, where do you keep secrets?
++ Yerelde .env, commit edilmez || .env locally, never committed
++ CI'ın secret alanı || The CI's secret store
++ Canlıda secret yöneticisi || A secret manager in production
+
+i 3 Bir sızıntıda adımların neler? || What are your steps in a leak?
++ İptal ve yenileme || Revoke and replace
++ Kullanım kayıtlarına bakma || Looking at usage logs
++ Geçmiş için karar || Deciding on the history
+
+i 4 Sızıntıyı baştan önleyen düzeni nasıl kurarsın? || How do you set things up so leaks don't happen?
++ Push protection ve tarama || Push protection and scanning
++ Kısa ömürlü anahtar, OIDC || Short-lived keys, OIDC
++ Dar yetki || Narrow permissions
++ Sızıntı planını deneme || Practising the leak plan
+
+@topic git-signing | İmzalı commit ve repo güvenliği | Signed commits and repo security
+doc: book/en/v2/Git-Tools-Signing-Your-Work
+doc: https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification
+match: commit.gpgsign, gpg.format, user.signingkey, git verify-commit, allowed_signers, --show-signature, git tag -s, ssh-keygen
+
+q 1 Commit'teki yazar adı kimliği kanıtlar mı? || Does the author name on a commit prove who wrote it?
+* Hayır, herkes istediği adı yazabilir || No, anyone can write any name
+- Evet, Git adı sunucuda doğrular || Yes, Git checks the name on the server
+- Evet, ad parolayla birlikte saklanır || Yes, the name is stored with a password
+why: Zarfın üstüne yazılan gönderen adı gibidir. git config user.name ile değişir. || Like the sender's name on an envelope. git config user.name changes it.
+
+q 1 İmzalı commit neyi gösterir? || What does a signed commit show?
+- Kodda hiç hata olmadığını || That the code has no bugs
+* Commit'i anahtarın sahibinin imzaladığını || That the key's owner signed the commit
+- Commit'in şifrelenip gizlendiğini || That the commit is encrypted and hidden
+why: İçerik değişirse imza tutmaz. || If the content changes, the signature no longer fits.
+
+q 1 GitHub'daki "Verified" etiketi ne demektir? || What does the "Verified" label mean on GitHub?
+- Kodu GitHub çalışanları okudu || GitHub's staff read the code
+- Bütün testler başarıyla geçti || All the tests passed
+* İmza, hesaptaki bir anahtarla doğrulandı || The signature was checked with a key of the account
+why: Kodun iyi olduğunu değil, kimden geldiğini söyler. || It says who it comes from, not that the code is good.
+
+q 2 Commit'leri imzalamak için GPG şart mı? || Do you need GPG to sign commits?
+- Evet, başka yöntem yoktur || Yes, there's no other way
+* Hayır, SSH anahtarı da olur || No, an SSH key works too
+- Hayır, parola yazmak yeter || No, typing a password is enough
+why: git config gpg.format ssh ve user.signingkey ayarlanır. commit.gpgsign true hepsini imzalar. || Set git config gpg.format ssh and user.signingkey. commit.gpgsign true signs them all.
+
+q 2 İmzalı commit'lerini rebase ettin. İmzalara ne olur? || You rebased your signed commits. What happens to the signatures?
+* Yeni commit'ler yeniden imzalanmalıdır || The new commits must be signed again
+- İmzalar aynen yeni commit'lere taşınır || The signatures move to the new commits as they are
+- Rebase imzalı commit'lerde hiç çalışmaz || Rebase never works on signed commits
+why: İmza commit'in içeriğine bağlıdır. commit.gpgsign açıksa Git kendisi yeniden imzalar. || A signature is tied to the commit's content. With commit.gpgsign on, Git signs them again itself.
+
+q 3 Repoya CI için uzun ömürlü ve geniş yetkili bir token kondu. Daha iyisi nedir? || A long-lived token with wide permissions was put in CI. What is better?
+- Aynı token'ı bütün repolarda kullanmak || Using the same token in every repo
+- Token'ı koda gizli bir adla yazmak || Writing the token in the code under a secret name
+* Kısa ömürlü, yalnızca gereken yetkili token || A short-lived token with only the needed permissions
+why: OIDC ile CI, saklanan bir anahtar olmadan bulutta kısa süreli yetki alır. || With OIDC, CI gets short-lived rights in the cloud with no stored key.
+
+q 3 Yabancı bir repoyu clone edip incelemek neden riskli olabilir? || Why can it be risky to clone and explore a stranger's repo?
+- Clone, bilgisayarındaki bütün Git repolarını siler || Cloning deletes all Git repos on your computer
+* Editör görevleri ve kurulum betikleri kod çalıştırabilir || Editor tasks and install scripts can run code
+- Yabancı repolar yalnızca bir kez açılabilir || A stranger's repo can only be opened once
+why: Editörün güven sorusuna düşünmeden evet deme. Şüpheliyse container'da aç. || Don't say yes to the editor's trust question without thinking. If in doubt, open it in a container.
+
+q 4 Yönetim bütün commit'lerin imzalanmasını istiyor. Doğru beklenti nedir? || Management wants every commit signed. What is the right expectation?
+* Kimlik sahteciliğini azaltır, çalınan hesabı ve kötü kodu durdurmaz || It cuts down faked identities, not stolen accounts or bad code
+- Bütün tedarik zinciri saldırılarını tek başına tamamen önler || It fully prevents every supply chain attack on its own
+- Code review ve test yapma ihtiyacını tamamen ortadan kaldırır || It removes all need for code review and tests
+why: İki adımlı giriş, inceleme ve dar yetki ile birlikte anlam kazanır. Anahtar kaybı için de plan gerekir. || It makes sense together with two-step login, reviews and narrow permissions. You also need a plan for lost keys.
+
+i 2 İmzalı commit ne işe yarar? || What is a signed commit good for?
++ Kimden geldiği || Who it comes from
++ İçeriğin değişmediği || That the content hasn't changed
++ Kod kalitesini göstermez || It doesn't show code quality
+
+i 3 GPG ile SSH imzasını karşılaştır. || Compare GPG with SSH signing.
++ SSH: zaten var olan anahtar || SSH: a key you already have
++ GPG: süre ve iptal desteği || GPG: expiry and revocation
++ Anahtarı platforma ekleme || Adding the key to the platform
+
+i 4 Bir reponun güvenliğini nasıl denetlersin? || How do you audit the security of a repo?
++ Yetkiler ve iki adımlı giriş || Permissions and two-step login
++ Korunan branch'ler || Protected branches
++ CI token'ları ve üçüncü taraf action'lar || CI tokens and third-party actions
++ Secret taraması || Secret scanning

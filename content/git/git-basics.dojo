@@ -1,0 +1,554 @@
+@topic git-commits | Commit ve staging | Commits and staging
+doc: docs/git-commit
+doc: book/en/v2/Git-Basics-Recording-Changes-to-the-Repository
+match: git add, git commit, git status, git diff, git init, staging area
+
+q 1 Commit nedir? || What is a commit?
+* Projenin o anki halinin kaydı || A record of the project at that moment
+- Dosyaların buluttaki yedeği || A backup of the files in the cloud
+- Kodun derlenmiş hali || The compiled form of the code
+why: Oyunda kayıt noktası gibi: istersen o ana dönebilirsin. || Like a save point in a game: you can go back to it.
+
+q 1 git add ne yapar? || What does git add do?
+- Değişikliği hemen sunucuya yollar || It sends the change to the server right away
+* Değişikliği sıradaki commit'e hazırlar || It readies the change for the next commit
+- Yeni bir branch oluşturur || It makes a new branch
+why: Hazırlık alanına staging area denir. Kargoya vermeden önce kutuyu doldurmak gibidir. || This place is called the staging area. It's like filling the box before you post it.
+
+q 1 Hangi dosyaların değiştiğini hangi komut gösterir? || Which command shows which files have changed?
+- git init || git init
+- git push || git push
+* git status || git status
+why: Staged, değişmiş ve izlenmeyen dosyaları ayrı ayrı listeler. || It lists staged, changed and untracked files apart.
+
+q 2 Dosyayı git add ile ekledin, sonra bir satır daha değiştirdin. git commit neyi kaydeder? || You ran git add on a file, then changed one more line. What does git commit record?
+- Dosyanın diskteki en son halini || The file's latest state on the disk
+* Dosyanın git add anındaki halini || The file as it was at git add
+- Hiçbir şeyi, hata verir || Nothing, it gives an error
+why: Son satır için yeniden git add gerekir. || The last line needs another git add.
+
+q 2 Staged değişiklikleri commit'ten önce nasıl görürsün? || How do you see the staged changes before committing?
+* git diff --staged || git diff --staged
+- git diff || git diff
+- git log || git log
+why: Düz git diff yalnızca henüz eklenmemiş değişiklikleri gösterir. || Plain git diff only shows changes you haven't added yet.
+
+q 3 Bir dosyada iki ayrı iş var. Yalnızca birini nasıl commit'lersin? || One file holds two separate pieces of work. How do you commit just one?
+- Dosyayı ikiye bölüp birini silersin || Split the file in two and delete one
+- git commit -a ile parça seçersin || Pick the part with git commit -a
+* git add -p ile parça parça eklersin || Add it piece by piece with git add -p
+why: Her parça için sorar: y ekler, n geçer, s daha küçük böler. || It asks about each piece: y adds, n skips, s splits it smaller.
+
+q 3 Son commit'in mesajını yanlış yazdın, henüz push etmedin. Ne yaparsın? || You got the last commit's message wrong and haven't pushed. What do you do?
+* git commit --amend || git commit --amend
+- git add --force || git add --force
+- Repoyu silip yeniden clone || Delete the repo and clone again
+why: amend eski commit'in yerine yenisini koyar, hash değişir. Push edilmiş ortak commit'te bunu yapma. || amend puts a new commit in the old one's place, so the hash changes. Don't do it to a shared commit you've pushed.
+
+q 4 Bir ajan 40 dosya değiştirdi ve hepsini tek commit yapmak istiyor. Ne istersin? || An agent changed 40 files and wants to make them one commit. What do you ask for?
+- Hepsini anlatan uzun mesajlı tek bir commit || One commit with a long message that covers it all
+* İşe göre ayrılmış, her biri çalışan commit'ler || Commits split by purpose, each one working
+- Her dosya için ayrı bir commit || A separate commit for each file
+why: Böylece biri sorun çıkarırsa yalnızca onu geri alırsın, inceleme de kolaylaşır. || Then you can undo just the one that causes trouble, and reviewing is easier.
+
+i 2 Bir değişiklik commit olana kadar hangi yerlerden geçer? || Which places does a change go through until it is committed?
++ Çalışma klasörü || The working folder
++ Staging area || The staging area
++ Yerel repo || The local repo
+
+i 3 Staging area neden var, ne işine yarar? || Why does the staging area exist, and how does it help you?
++ Commit'i seçerek hazırlama || Choosing what goes in a commit
++ git diff --staged ile son bakış || A last look with git diff --staged
++ git add -p ile parça ekleme || Adding pieces with git add -p
+
+i 4 Commit'lerin küçük ve çalışır olmasını ekipte nasıl sağlarsın? || How do you get a team to keep commits small and working?
++ Ortak kural ve örnek || A shared rule and examples
++ PR boyutuna dikkat || Watching the size of PRs
++ CI'da her değişikliği test || Testing every change in CI
++ Geri almanın kolaylığını gösterme || Showing how easy undoing becomes
+
+@topic git-ignore | .gitignore | .gitignore
+doc: docs/gitignore
+doc: docs/git-rm
+match: node_modules/, [Bb]in/, [Oo]bj/, .env.example, *.log, git rm --cached, .DS_Store, check-ignore, __pycache__/, .idea/, core.excludesFile
+
+q 1 .gitignore ne işe yarar? || What is .gitignore for?
+- Listelenen dosyaları diskten kalıcı olarak siler || It deletes the listed files from the disk for good
+* Git'in görmezden geleceği dosyaları yazarsın || You list the files Git should pass over
+- Dosyaları şifreler || It encrypts files
+why: Örneğin build çıktısı ve indirilen paketler. || For example build output and downloaded packages.
+
+q 1 Hangisi repoya girmemeli? || Which of these shouldn't go in the repo?
+- Projeyi anlatan README dosyası || The README that describes the project
+- Testler || The tests
+* Veritabanı şifresini tutan .env || The .env with the database password
+why: Repoyu gören herkes şifreyi de görür. Yerine değersiz bir .env.example koy. || Whoever sees the repo sees the password. Put in an .env.example without the values.
+
+q 1 .gitignore içindeki *.log ne demektir? || What does *.log mean in .gitignore?
+* Adı .log ile biten bütün dosyalar || All files whose name ends in .log
+- Yalnızca log adlı klasör || Only the folder named log
+- .log dışındaki bütün dosyalar || All files except .log ones
+why: Alt klasörlerdekiler de buna girer. || That includes those in subfolders.
+
+q 2 config.json'ı .gitignore'a ekledin ama Git hâlâ değişikliklerini gösteriyor. Neden? || You added config.json to .gitignore, but Git still shows its changes. Why?
+- .gitignore yalnızca klasörlere işler || .gitignore only works on folders
+- Bilgisayarı yeniden başlatmak gerekir || You need to restart the computer
+* Dosya zaten izleniyor || The file is already tracked
+why: git rm --cached config.json ile izlemeyi bırak. Dosya diskinde kalır. || Stop tracking it with git rm --cached config.json. The file stays on your disk.
+
+q 2 .gitignore içindeki build/ satırı neyi kapsar? || What does the line build/ in .gitignore cover?
+* build adlı klasörleri, içindekilerle birlikte || Folders named build, with all they hold
+- Adında build geçen bütün dosya ve klasörleri || All files and folders with build in their name
+- Yalnızca boş build klasörünü || Only an empty build folder
+why: Sondaki / yalnızca klasör demektir. Yalnızca kökteki için /build/ yaz. || The / at the end means folders only. For just the one at the root write /build/.
+
+q 3 Bu iki satırla logs/keep.txt izlenir mi? || With these two lines, is logs/keep.txt tracked?
+| logs/
+| !logs/keep.txt
+- Evet, ! her zaman kazanır || Yes, ! always wins
+* Hayır, üst klasör dışlanmış || No, its parent folder is left out
+- Evet, ama yalnızca Linux'ta || Yes, but only on Linux
+why: Git dışlanan klasörün içine bakmaz. logs/* yazarsan istisna çalışır. || Git doesn't look inside a folder that is left out. With logs/* the exception works.
+
+q 3 Bir dosya neden yok sayılıyor, nasıl bulursun? || How do you find out why a file is ignored?
+- git status --short || git status --short
+* git check-ignore -v dosya || git check-ignore -v file
+- git log -- .gitignore || git log -- .gitignore
+why: Hangi dosyanın hangi satırının buna yol açtığını yazar. || It prints which line of which file causes it.
+
+q 4 Kendi editörünün dosyalarını her projede yok saymak istiyorsun. En temizi hangisi? || You want your own editor's files ignored in every project. What is the cleanest way?
+- Her projenin .gitignore'una eklemek || Adding them to each project's .gitignore
+- Her commit'ten önce elle silmek || Deleting them by hand before each commit
+* core.excludesFile ile kişisel bir liste || A personal list with core.excludesFile
+why: Projenin .gitignore'u herkesi ilgilendirenler içindir. Tek repo için .git/info/exclude da var. || A project's .gitignore is for what concerns everyone. For a single repo there's also .git/info/exclude.
+
+i 2 Yeni bir projede .gitignore'a neler yazarsın? || What do you put in .gitignore for a new project?
++ Build çıktısı || Build output
++ İndirilen paketler || Downloaded packages
++ .env ve anahtarlar || .env and keys
++ Log ve geçici dosyalar || Logs and temporary files
+
+i 3 Yanlışlıkla izlenen bir dosyayı nasıl çıkarırsın? || How do you take out a file that is tracked by mistake?
++ .gitignore'a ekleme || Adding it to .gitignore
++ git rm --cached || git rm --cached
++ Geçmişte kaldığını bilme || Knowing it stays in the history
+
+i 4 Şifrelerin repoya girmesini ekipte nasıl önlersin? || How do you keep passwords out of the repo across a team?
++ .gitignore ve .env.example || .gitignore and .env.example
++ Push'ta gizli bilgi taraması || Scanning for secrets at push
++ Secret yöneticisi || A secret manager
++ Sızanı hemen değiştirme || Changing a leaked one at once
+
+@topic git-branches | Branch'ler ve switch | Branches and switch
+doc: docs/git-switch
+doc: docs/git-branch
+doc: book/en/v2/Git-Branching-Branches-in-a-Nutshell
+match: git switch, git branch, git checkout, git checkout -b, git switch -c, init.defaultBranch
+
+q 1 Branch ne işe yarar? || What is a branch for?
+- Programın daha hızlı çalışmasını sağlar || It makes the program run faster
+- Dosyaları sıkıştırıp yer kazandırır || It compresses files to save space
+* Ana kodu bozmadan ayrı çalışırsın || You work apart without breaking the main code
+why: Yazının bir kopyasında deneme yapmak gibi; beğenirsen asıl yazıya eklersin. || Like trying things on a copy of a text: if you like it, you add it to the real one.
+
+q 1 Yeni branch açıp ona geçen komut hangisidir? || Which command makes a new branch and moves to it?
+* git switch -c yeni || git switch -c new
+- git branch -d yeni || git branch -d new
+- git merge yeni || git merge new
+why: Eski yazımı git checkout -b yeni'dir, o da çalışır. || The older way is git checkout -b new, which works too.
+
+q 1 Hangi branch'te olduğunu nasıl görürsün? || How do you see which branch you are on?
+- git push || git push
+* git branch || git branch
+- git add || git add
+why: Bulunduğun branch'in başında * vardır. git status da ilk satırda yazar. || The one you're on has a * in front. git status says it on the first line too.
+
+q 2 Git'te branch aslında nedir? || What is a branch in Git, really?
+- Bütün proje dosyalarının ayrı bir kopyası || A separate copy of all the project's files
+- Sunucudaki ayrı bir klasör || A separate folder on the server
+* Bir commit'i gösteren hareketli bir işaret || A movable mark that points to a commit
+why: Bu yüzden branch açmak anında olur ve yer kaplamaz. || So making one is instant and takes no space.
+
+q 2 Kaydedilmemiş değişikliklerin varken git switch main çalıştırdın ve Git reddetti. Neden? || You ran git switch main with unsaved changes, and Git refused. Why?
+* Geçiş değişikliklerini ezecekti || The move would overwrite your changes
+- main branch'i silinmiş || The main branch is deleted
+- İnternet bağlantısı yok || There's no internet connection
+why: Önce commit et ya da git stash ile kenara koy. Çakışma yoksa Git değişiklikleri yanında taşır. || Commit first, or put them aside with git stash. If nothing clashes, Git carries the changes along.
+
+q 3 git branch -d eski "not fully merged" hatası verdi. Bu ne demek? || git branch -d old gave the error "not fully merged". What does it mean?
+- Branch şu an başka bir bilgisayarda açık duruyor || The branch is open on another computer right now
+* Birleşmemiş commit'ler var, silersen kaybolabilir || It has unmerged commits you could lose
+- Branch'in adı çok uzun || The branch's name is too long
+why: Eminsen -D ile silersin. Yanılırsan reflog'dan geri alabilirsin. || If you're sure, delete it with -D. If that was wrong, the reflog can bring it back.
+
+q 3 "detached HEAD" ne demektir? || What does "detached HEAD" mean?
+- Repo bozuldu, onu silip yeniden clone gerekir || The repo is broken, so delete it and clone again
+- Sunucuyla bağlantı koptu || The link to the server is lost
+* Bir branch'te değil, doğrudan bir commit'tesin || You're on a commit itself, not on a branch
+why: Burada attığın commit'leri tutmak için git switch -c yeni ile branch aç. || To keep commits you make here, open a branch with git switch -c new.
+
+q 4 Üç haftadır açık bir branch main'den çok uzaklaştı. En iyi ders nedir? || A branch open for three weeks is now far from main. What is the best lesson?
+* İşi küçük parçalara böl, sık birleştir || Split the work small and merge often
+- Branch kullanmayı tamamen bırak || Stop using branches altogether
+- Birleştirmeyi yıl sonuna bırak || Leave merging to the end of the year
+why: Yarım iş feature flag arkasında main'e girebilir. Bekleyen branch'te conflict büyür. || Unfinished work can go into main behind a feature flag. In a waiting branch conflicts grow.
+
+i 2 git switch ile git checkout farkı nedir? || How do git switch and git checkout differ?
++ switch yalnızca branch değiştirir || switch only changes branches
++ checkout dosya da geri alır || checkout also restores files
++ Dosya için git restore || git restore for files
+
+i 3 Branch'ler neden bu kadar ucuzdur? || Why are branches so cheap?
++ Commit'e işaret || A mark on a commit
++ Dosya kopyası yok || No copy of the files
++ HEAD bulunduğun branch'i gösterir || HEAD shows the branch you're on
+
+i 4 Uzun yaşayan branch'lerin maliyetini nasıl azaltırsın? || How do you cut the cost of long-lived branches?
++ Küçük PR'lar || Small PRs
++ Feature flag || Feature flags
++ main'i sık alma || Taking in main often
++ Eski branch'leri silme || Deleting old branches
+
+@topic git-merge | Merge ve fast-forward | Merging and fast-forward
+doc: docs/git-merge
+doc: book/en/v2/Git-Branching-Basic-Branching-and-Merging
+match: git merge, --no-ff, --ff-only, --squash, merge commit, git merge-base
+
+q 1 git merge ozellik ne yapar? || What does git merge feature do?
+- ozellik branch'ini siler || It deletes the branch feature
+* ozellik'teki commit'leri bulunduğun branch'e katar || It brings feature's commits into your branch
+- ozellik branch'ini ekip görsün diye sunucuya yollar || It sends the branch feature to the server for the team
+why: Önce hedef branch'e geç: git switch main, sonra git merge ozellik. || Go to the target first: git switch main, then git merge feature.
+
+q 1 Merge'den sonra ozellik branch'i ne olur? || What happens to the branch feature after the merge?
+- Kendiliğinden silinir || It's deleted by itself
+- main ile yer değiştirir || It swaps places with main
+* Olduğu gibi kalır || It stays as it is
+why: İşin bittiyse git branch -d ozellik ile silebilirsin. || If you're done, delete it with git branch -d feature.
+
+q 1 Birleştirmeyi yarıda bırakıp eski hale nasıl dönersin? || How do you stop a merge halfway and go back?
+* git merge --abort || git merge --abort
+- git merge --delete || git merge --delete
+- Klasörü silerek || By deleting the folder
+why: Conflict çıktı ve hazır değilsen iyi bir çıkıştır. || A good way out if there's a conflict and you aren't ready.
+
+q 2 Fast-forward merge nedir? || What is a fast-forward merge?
+- Conflict'leri atlayan hızlı birleştirme || A quick merge that skips conflicts
+* Branch işaretinin ileri alınması || Moving the branch mark forward
+- Dosyaların sıkıştırılması || Compressing the files
+why: main hiç ilerlemediyse yeni commit gerekmez, işaret son commit'e taşınır. || If main hasn't moved, no new commit is needed: the mark moves to the last commit.
+
+q 2 İki branch de ilerlediyse merge ne oluşturur? || What does a merge make when both branches have moved on?
+* İki ebeveynli bir merge commit || A merge commit with two parents
+- Yeni bir repo || A new repo
+- Hiçbir şey, Git reddeder || Nothing, Git refuses
+why: Git ortak ata ile iki ucu karşılaştırır. Buna üç yönlü birleştirme denir. || Git compares the common ancestor with both ends. This is called a three-way merge.
+
+q 3 Squash merge ne yapar? || What does a squash merge do?
+- Commit'leri tek tek ve sırayla main'e taşır || It moves the commits to main one by one, in order
+- Branch'teki eski commit'leri siler || It deletes the branch's old commits
+* Branch'in işini tek commit olarak ekler || It adds the branch's work as one commit
+why: Geçmiş sade kalır ama ara adımlar kaybolur. git branch -d bu branch'i birleşmemiş sayar. || The history stays plain, but the steps are lost. git branch -d takes the branch for unmerged.
+
+q 3 git merge --no-ff ne kazandırır? || What does git merge --no-ff give you?
+- Daha hızlı ve daha az yer tutan bir birleştirme || A merge that is faster and takes less space
+* Hangi commit'lerin birlikte geldiği görünür || You can see which commits came together
+- Conflict'ler kendiliğinden çözülür || Conflicts are solved by themselves
+why: Fast-forward mümkünken bile merge commit oluşur, özelliği tek seferde geri alabilirsin. || It makes a merge commit even when a fast-forward would do, so you can undo the feature in one go.
+
+q 4 İki branch conflict'siz birleşti ama uygulama bozuldu. Nasıl olabilir? || Two branches merged without a conflict, but the app broke. How can that be?
+- Olamaz, Git kodu merge'den önce derler || It can't, Git builds the code before a merge
+- Merge sırasında internet kesilmiş, kod yarım kalmıştır || The internet was cut during the merge, so half the code came
+* Biri fonksiyonu değiştirdi, öteki eskisini çağırdı || One changed a function, the other called the old one
+why: Git satırlara bakar, anlamı bilmez. Birleşmiş hali test etmek gerekir; merge queue bunu yapar. || Git looks at lines and doesn't know meaning. The merged result needs testing, which is what a merge queue does.
+
+i 2 Fast-forward ile merge commit farkı nedir? || How do a fast-forward and a merge commit differ?
++ İşaretin taşınması || Moving the mark
++ İki ebeveynli commit || A commit with two parents
++ Ne zaman hangisi || When you get which
+
+i 3 Merge, squash ve rebase ile birleştirmeyi karşılaştır. || Compare joining by merge, squash and rebase.
++ Geçmişin okunması || Reading the history
++ Geri alma kolaylığı || How easy it is to undo
++ Hash'lerin değişmesi || Hashes changing
+
+i 4 Conflict'siz ama bozuk birleştirmeleri nasıl yakalarsın? || How do you catch merges that are clean but broken?
++ Birleşmiş hali CI'da test || Testing the merged result in CI
++ Merge queue || A merge queue
++ Kısa ömürlü branch || Short-lived branches
+
+@topic git-conflicts | Conflict çözme | Solving conflicts
+doc: docs/git-merge
+doc: book/en/v2/Git-Tools-Advanced-Merging
+match: <<<<<<<, merge conflict, git mergetool, merge.conflictStyle, zdiff3, rerere, git merge --continue, --theirs, --ours
+
+q 1 Conflict ne zaman çıkar? || When does a conflict come up?
+* İki taraf aynı satırları farklı değiştirince || When both sides change the same lines differently
+- İki kişi aynı anda farklı dosyaları değiştirince || When two people change different files at once
+- Commit mesajı çok uzun olunca || When a commit message is too long
+why: Git hangisinin doğru olduğunu bilemez, sana sorar. || Git can't know which is right, so it asks you.
+
+q 1 Dosyadaki <<<<<<< ve >>>>>>> işaretleri nedir? || What are the marks <<<<<<< and >>>>>>> in a file?
+- Git'in bozuk bulduğu kod parçası || A piece of code Git finds broken
+- Yorum satırları || Comment lines
+* Çakışan iki halin sınırları || The edges of the two clashing versions
+why: ======= işaretinin üstü senin branch'in, altı gelen taraftır (merge'de). || In a merge, above ======= is your branch, below it the incoming side.
+
+q 1 Conflict'li dosyayı düzelttin. Sırada ne var? || You've fixed the conflicted file. What comes next?
+- Repoyu yeniden clone etmek || Cloning the repo again
+* git add ve git merge --continue || git add and git merge --continue
+- Dosyayı silmek || Deleting the file
+why: git add o dosyayı çözüldü diye işaretler. git commit de olur. || git add marks the file as solved. git commit works too.
+
+q 2 Conflict'i çözmenin doğru yolu hangisidir? || What is the right way to solve a conflict?
+- Her zaman kendi yazdığın satırları tutmak || Always keep the lines you wrote yourself
+* İki tarafın amacını anlayıp birleştirmek || Understand both aims and combine them
+- Her zaman gelen satırları tutmak || Always keep the incoming lines
+why: Ötekini körü körüne silmek arkadaşının düzeltmesini yok eder. || Deleting the other side blindly wipes out a colleague's fix.
+
+q 2 İşaretler dosyada unutulup commit edildi. Ne olur? || The marks were forgotten in the file and committed. What happens?
+- Git onları push'ta siler || Git removes them at push
+- Git o commit'i reddedip hata verir || Git refuses the commit with an error
+* Git izin verir, kod bozulur || Git allows it, and the code breaks
+why: git diff --check kalan işaretleri gösterir. Bunu bir hook'a koyabilirsin. || git diff --check shows leftover marks. You can put it in a hook.
+
+q 3 merge.conflictStyle zdiff3 ne ekler? || What does merge.conflictStyle zdiff3 add?
+* Ortak atadaki hali de gösterir || It also shows the common ancestor's version
+- Conflict'leri kendisi çözer || It solves conflicts by itself
+- Çakışan satırları renklendirir || It colours the clashing lines
+why: Asıl hali görünce iki tarafın neyi değiştirdiğini anlarsın. || Seeing the original tells you what each side changed.
+
+q 3 Rebase sırasında --ours hangi taraftır? || Which side is --ours during a rebase?
+- Kendi branch'in, tıpkı merge'de olduğu gibi || Your own branch, just as in a merge
+* Üstüne taşındığın branch, örneğin main || The branch you move onto, such as main
+- Sunucudaki son hal || The latest state on the server
+why: Rebase senin commit'lerini main'in üstüne yeniden uygular, bu yüzden taraflar yer değiştirir. || A rebase applies your commits again on top of main, so the sides swap.
+
+q 4 Aynı iki dosyada her hafta conflict çıkıyor. Kök neden büyük olasılıkla nedir? || The same two files conflict every week. What is the likely root cause?
+- Git'in sürümü eskidir || The Git version is old
+- Ekip gün içinde çok sık commit ve push yapıyordur || The team commits and pushes too often in a day
+* Dosyalar çok iş yapıyor, herkes oraya dokunuyor || The files do too much, so everyone touches them
+why: Dosyayı sorumluluklara böl, uzun branch'leri kısalt. Üretilen dosyaları elle birleştirme, yeniden üret. || Split the file by responsibility and shorten the branches. Don't merge generated files by hand, generate them again.
+
+i 2 Bir conflict'i baştan sona nasıl çözersin? || How do you solve a conflict from start to finish?
++ git status ile dosyaları bulma || Finding the files with git status
++ İki tarafı anlama || Understanding both sides
++ Test ve git add || Tests and git add
+
+i 3 Lock dosyasında conflict çıktı. Ne yaparsın? || There's a conflict in a lock file. What do you do?
++ Elle birleştirmeme || Not merging it by hand
++ Bir tarafı alma || Taking one side
++ Paket yöneticisiyle yeniden üretme || Generating it again with the package manager
+
+i 4 Ekipte conflict sayısını nasıl düşürürsün? || How do you bring down the number of conflicts in a team?
++ Küçük ve kısa branch'ler || Small, short branches
++ Dosya sorumluluklarını ayırma || Separating what files do
++ Ortak biçimlendirici || A shared formatter
++ Büyük taşımaları haber verme || Announcing big moves
+
+@topic git-remotes | Remote: fetch, pull ve push | Remotes: fetch, pull and push
+doc: docs/git-pull
+doc: docs/git-push
+doc: book/en/v2/Git-Basics-Working-with-Remotes
+match: git push, git pull, git fetch, git clone, git remote, origin/main, pull.rebase, --set-upstream, --force-with-lease
+
+q 1 git clone ne yapar? || What does git clone do?
+- Yalnızca dosyaların son halini indirir || It downloads only the latest state of the files
+* Repoyu bütün geçmişiyle indirir || It downloads the repo with all its history
+- Sunucuda yeni bir repo açar || It opens a new repo on the server
+why: Bu yüzden internetsiz de commit atıp geçmişe bakabilirsin. || So you can commit and look at the history offline.
+
+q 1 git push ne yapar? || What does git push do?
+* Yerel commit'lerini sunucuya yollar || It sends your local commits to the server
+- Sunucudaki commit'leri indirir || It downloads the server's commits
+- Değişiklikleri commit eder || It commits your changes
+why: Commit yalnızca kendi bilgisayarındadır; push edince ekip görür. || A commit is only on your computer until you push, then the team sees it.
+
+q 1 origin nedir? || What is origin?
+- Ana branch'in adı || The main branch's name
+- İlk commit'in adı || The first commit's name
+* Clone ettiğin adresin kısa adı || The short name of the address you cloned
+why: git remote -v ile adresini görürsün. || git remote -v shows its address.
+
+q 2 git fetch ile git pull farkı nedir? || How do git fetch and git pull differ?
+- fetch hızlı, pull yavaş olanıdır || fetch is the fast one, pull the slow one
+* fetch indirir, pull indirip birleştirir || fetch downloads, pull downloads and joins
+- fetch dosya, pull klasör içindir || fetch is for files, pull for folders
+why: Önce bakmak istersen git fetch, sonra git log ..origin/main. || To look first, run git fetch and then git log ..origin/main.
+
+q 2 git push "non-fast-forward" diye reddedildi. Ne yaparsın? || git push was rejected as "non-fast-forward". What do you do?
+- git push --force ile kendi halimi kabul ettiririm || Make it take my version with git push --force
+- Repoyu silip baştan açarım || Delete the repo and start again
+* Önce git pull ile yeni commit'leri alırım || First take in the new commits with git pull
+why: Sunucuda sende olmayan commit var. --force onları siler. || The server has commits you don't. --force would wipe them out.
+
+q 3 Yerel ve sunucu ayrı ilerledi, düz git pull hata verdi. Git ne istiyor? || Your branch and the server's have diverged, and plain git pull failed. What does Git want?
+* Merge mü rebase mi, seçmeni || You to choose: merge or rebase
+- Yeni bir parola || A new password
+- Branch'in silinmesini || The branch to be deleted
+why: Tek seferlik --rebase ya da --no-rebase yaz, kalıcısı için pull.rebase ayarla. || Write --rebase or --no-rebase once, or set pull.rebase for good.
+
+q 3 origin/main tam olarak neyi gösterir? || What exactly does origin/main show?
+- Sunucunun şu anki halini || The server's state right now
+* Son fetch'teki halini || Its state at the last fetch
+- Senin main branch'ini || Your own main branch
+why: Sunucuya her bakışta sorulmaz. Güncellemek için git fetch çalıştır. || It doesn't ask the server each time you look. Run git fetch to update it.
+
+q 4 Rebase ettiğin kendi branch'ini push etmen gerekiyor. En güvenlisi hangisi? || You need to push your own branch after a rebase. What is the safest?
+- git push --force, çünkü branch senin || git push --force, as the branch is yours
+- Branch'i silip yeni adla açmak || Deleting it and opening one with a new name
+* git push --force-with-lease || git push --force-with-lease
+why: Sunucuda son gördüğünden başka commit varsa durur. Yeni fetch ettiysen --force-if-includes da ekle. || It stops if the server has commits you haven't seen. If you've just fetched, add --force-if-includes too.
+
+i 2 Sabah işe başlarken repoyu nasıl güncellersin? || How do you bring your repo up to date in the morning?
++ git fetch || git fetch
++ Gelenlere bakma || Looking at what came
++ Merge ya da rebase || Merge or rebase
+
+i 3 pull.rebase true yapmanın artısı ve eksisi nedir? || What are the pros and cons of pull.rebase true?
++ Düz geçmiş || A straight history
++ Yerel hash'ler değişir || Local hashes change
++ Conflict commit commit çözülür || Conflicts are solved commit by commit
+
+i 4 Force push'u ekipte nasıl kurala bağlarsın? || What rules do you set for force pushes in a team?
++ Korunan branch'te yasak || Banned on protected branches
++ Kendi branch'inde --force-with-lease || --force-with-lease on your own branch
++ Ortak branch'te haber verme || A warning on shared branches
+
+@topic git-undo | Geri alma: restore, reset ve revert | Undoing: restore, reset and revert
+doc: docs/git-restore
+doc: docs/git-reset
+doc: docs/git-revert
+match: git restore, git reset, git revert, reset --hard, reset --soft, git clean, HEAD~1
+
+q 1 Dosyadaki kaydedilmemiş değişiklikten vazgeçtin. Hangi komut? || You've given up on uncommitted changes in a file. Which command?
+- git push dosya || git push file
+- git add dosya || git add file
+* git restore dosya || git restore file
+why: Dikkat: hiç eklenmemiş değişiklik geri gelmez. || Careful: a change you never added can't be brought back.
+
+q 1 git add ile eklediğin dosyayı staging'den nasıl çıkarırsın? || How do you take a file you added back out of staging?
+* git restore --staged dosya || git restore --staged file
+- git rm dosya || git rm file
+- git commit dosya || git commit file
+why: Dosyadaki değişiklik kaybolmaz, yalnızca hazırlıktan çıkar. || The change in the file isn't lost, it only leaves the staging area.
+
+q 1 git revert ne yapar? || What does git revert do?
+- Commit'i geçmişten iz bırakmadan siler || It deletes the commit without a trace
+* Bir commit'in tersini yeni commit olarak ekler || It adds a commit that does the opposite
+- Bütün dosyaları ilk hale döndürür || It takes all files back to the start
+why: Geçmiş bozulmadığı için ortak branch'te güvenlidir. || The history isn't broken, so it's safe on a shared branch.
+
+q 2 git reset --soft HEAD~1 ne yapar? || What does git reset --soft HEAD~1 do?
+* Son commit'i kaldırır, değişiklikler staged kalır || It removes the last commit, changes stay staged
+- Son commit'i ve içindeki değişiklikleri kalıcı siler || It deletes the last commit and its changes for good
+- Son commit'i sunucudan siler || It deletes the last commit from the server
+why: --mixed (varsayılan) staging'i de boşaltır, --hard dosyaları da geri alır. || --mixed (the default) empties staging too, and --hard also takes back the files.
+
+q 2 git reset --hard neden tehlikelidir? || Why is git reset --hard dangerous?
+- Repoyu geçmişiyle birlikte diskten siler || It deletes the repo and its history from the disk
+- Sunucudaki branch'i de sıfırlar || It resets the server's branch too
+* Commit edilmemiş değişiklikleri siler || It deletes uncommitted changes
+why: Commit'leri reflog'dan bulabilirsin ama hiç commit edilmeyeni Git tutmaz. || You can find commits in the reflog, but Git doesn't keep what was never committed.
+
+q 3 Hatalı commit main'e push edildi, herkes aldı. Ne yaparsın? || A bad commit was pushed to main, and everyone has it. What do you do?
+- git reset --hard ve git push --force || git reset --hard and git push --force
+* git revert ile geri alıp push || Undo it with git revert and push
+- main'i silip yeniden açmak || Delete main and open it again
+why: Geçmişi değiştirirsen herkesin kopyası sunucudan ayrılır. || Changing the history makes everyone's copy diverge from the server.
+
+q 3 Bir merge commit'i revert ederken neden -m 1 yazılır? || Why do you write -m 1 when reverting a merge commit?
+- Yalnızca bir dosya geri alınsın diye || So that only one file is undone
+- Revert commit'inin mesajını kendin yazmak için || To write the revert commit's message yourself
+* Hangi ebeveynin ana çizgi olduğunu söylemek için || To say which parent is the main line
+why: Merge'in iki ebeveyni vardır. 1, birleştirmenin yapıldığı branch'tir. || A merge has two parents. 1 is the branch that was merged into.
+
+q 4 Merge'i revert ettin, hatayı düzelttin ve aynı branch'i yeniden merge ettin. Eski değişiklikler gelmedi. Neden? || You reverted a merge, fixed the bug and merged the same branch again. The old changes didn't come. Why?
+* Git o commit'leri zaten birleşmiş sayıyor || Git counts those commits as merged already
+- Revert branch'teki commit'leri sildi || The revert deleted the branch's commits
+- İkinci merge her zaman boş olur || A second merge is always empty
+why: Önce revert commit'ini revert et, sonra düzeltmeyi birleştir. || Revert the revert commit first, then merge the fix.
+
+i 2 restore, reset ve revert ne zaman kullanılır? || When do you use restore, reset and revert?
++ restore: dosya || restore: files
++ reset: yerel commit || reset: local commits
++ revert: paylaşılmış commit || revert: shared commits
+
+i 3 reset'in --soft, --mixed ve --hard halleri neyi değiştirir? || What do reset's --soft, --mixed and --hard change?
++ Branch işareti || The branch mark
++ Staging area || The staging area
++ Çalışma klasörü || The working folder
+
+i 4 Canlıya hatalı sürüm çıktı. Revert mi, ileri düzeltme mi? || A bad version is live. Do you revert or fix forward?
++ Etki ve süre || Impact and time
++ Migration geri alınabilir mi || Whether the migration can be undone
++ Önce geri al, sonra incele || Undo first, look into it later
+
+@topic git-pull-requests | Pull request ve code review | Pull requests and code review
+doc: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests
+doc: https://google.github.io/eng-practices/review/
+match: pull request, code review, gh pr, CODEOWNERS, pull_request_template, merge request
+
+q 1 Pull request nedir? || What is a pull request?
+- Repoyu kendi bilgisayarına indirme isteği || A request to download the repo to your computer
+* Değişikliğini ana koda katma önerisi || An offer to add your change to the main code
+- Sunucudan parola isteme || Asking the server for a password
+why: GitLab'da adı merge request'tir. Bu Git'in değil, sitenin özelliğidir. || GitLab calls it a merge request. It belongs to the site, not to Git.
+
+q 1 Code review'un amacı nedir? || What is code review for?
+- Ekipte kimin daha yavaş kod yazdığını bulmak || Finding out who in the team writes code slowly
+- Kodu otomatik olarak derlemek || Building the code by itself
+* Hataları erken görmek ve bilgiyi paylaşmak || Spotting mistakes early and sharing knowledge
+why: Yazdığın mektubu göndermeden önce bir arkadaşına okutmak gibidir. || It's like having a friend read your letter before you send it.
+
+q 1 PR açıklamasında ne olmalı? || What should a PR description hold?
+* Ne değişti, neden, nasıl denendi || What changed, why, and how it was tested
+- Yalnızca değişen dosya sayısı || Only the number of changed files
+- Yazarın çalışma saatleri || The author's working hours
+why: İnceleyen kişi kodu nedenini bilerek okur. || The reviewer then reads the code knowing the reason.
+
+q 2 Hangi PR daha iyi incelenir? || Which PR gets a better review?
+- 2000 satırlık, üç özelliği birden içeren || One of 2000 lines with three features
+* 150 satırlık, tek iş yapan || One of 150 lines that does one thing
+- Açıklamasız ama acil olan || An urgent one with no description
+why: Büyük PR'da göz yorulur ve hatalar kaçar. || In a big PR the eye tires and mistakes slip through.
+
+q 2 Yeni bir commit eklemek için PR'ı kapatıp yeniden açmak gerekir mi? || Do you have to close and reopen a PR to add a commit?
+- Evet, PR değiştirilemez || Yes, a PR can't change
+- Evet, ama yalnızca aynı gün || Yes, but only on the same day
+* Hayır, aynı branch'e push etmek yeter || No, pushing to the same branch is enough
+why: PR branch'i izler, yeni commit'ler kendiliğinden görünür. || The PR follows the branch, so new commits show up by themselves.
+
+q 3 İncelemede hangi yorum daha yararlıdır? || Which review comment is more useful?
+- "Bu kod kötü, düzelt." || "This code is bad, fix it."
+* "Liste boşsa burada hata çıkar; önce denetleyelim mi?" || "An empty list fails here; shall we check first?"
+- "Ben olsam bunu tamamen başka bir yolla yazardım." || "I would have written this in a whole other way."
+why: Sorunu, nedenini ve bir öneriyi söyler; kişiyi değil kodu konuşur. || It names the problem, the reason and a suggestion, and talks about the code, not the person.
+
+q 3 Açık bir PR'ın incelemesi sürerken force push yapmanın sorunu nedir? || What is wrong with force pushing while your PR is under review?
+* İnceleyen neyin değiştiğini göremeyebilir || The reviewer may not see what changed
+- PR sonsuza dek kilitlenir || The PR is locked for ever
+- main branch'i sıfırlanır || The main branch is reset
+why: Eski yorumların bağlandığı satırlar da kaybolabilir. İnceleme bitince toparla ya da squash merge kullan. || The lines old comments hang on can vanish too. Tidy up after the review, or use a squash merge.
+
+q 4 PR'ın kodunu bir ajan yazdı. İncelemede ne değişir? || An agent wrote the code in the PR. What changes in the review?
+- Hiç bakmam, ajan hata yapmaz || I don't look, agents make no mistakes
+- Yalnızca biçime, yazıma ve dosya adlarına bakarım || I only look at format, spelling and file names
+* Gereksinimi, uç durumları ve testleri kendim doğrularım || I check the need, edge cases and tests myself
+why: Birleştiren kişi koddan sorumludur. Olmayan paket, gereksiz değişiklik ve anlamsız testlere özellikle bak. || Whoever merges is responsible. Look out for packages that don't exist, needless changes and tests that prove nothing.
+
+i 2 İyi bir PR nasıl olur? || What makes a good PR?
++ Küçük ve tek amaçlı || Small, with one aim
++ Açıklama ve test || A description and tests
++ Kendi incelemen || Your own review first
+
+i 3 İncelemede önce nelere bakarsın? || What do you look at first in a review?
++ Doğruluk ve tasarım || Correctness and design
++ Güvenlik ve testler || Security and tests
++ Biçimi araca bırakma || Leaving format to a tool
+
+i 4 PR'lar günlerce bekliyor. Ne yaparsın? || PRs wait for days. What do you do?
++ Bekleme süresini ölçme || Measuring the waiting time
++ PR'ları küçültme || Making PRs smaller
++ İnceleme için zaman ve sıra || Time and turns for reviews
++ Küçük işte daha hafif kural || Lighter rules for small changes
