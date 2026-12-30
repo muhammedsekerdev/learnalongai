@@ -1,0 +1,344 @@
+@topic go-tests | Table-driven testler | Table-driven tests
+doc: doc/tutorial/add-a-test
+doc: blog/subtests
+match: tests := []struct, t.Run(, t.Errorf(, t.Fatalf(, t.Helper(), t.Parallel(), t.Cleanup(, t.TempDir(), testing.T, cmp.Diff(
+
+q 1 Go'da test dosyasının adı nasıl biter? || How does the name of a test file end in Go?
+- .test.go || .test.go
+- Test.go || Test.go
+* _test.go || _test.go
+why: Fonksiyonlar da TestToplam(t *testing.T) gibi Test ile başlar. || The functions begin with Test, as in TestTotal(t *testing.T).
+
+q 1 Bütün paketlerin testleri nasıl çalıştırılır? || How do you run the tests of all packages?
+* go test ./... || go test ./...
+- go run test || go run test
+- go test all.go || go test all.go
+why: ./... bu klasör ve altındaki bütün paketler demektir. || ./... means this folder and all the packages below it.
+
+q 1 Table-driven test nedir? || What is a table-driven test?
+- Veritabanı tablosunu test etmek || Testing a database table
+* Örnekleri listeye koyup döngüyle denemek || Putting cases in a list and looping over them
+- Sonuçları tablo olarak yazdırmak || Printing results as a table
+why: Yeni durum eklemek tek satırdır. t.Run her birine ad verir. || Adding a case is one line. t.Run gives each a name.
+
+q 2 t.Error ile t.Fatal farkı nedir? || How do t.Error and t.Fatal differ?
+- Error yalnızca uyarıdır, testi başarısız saymaz || Error is just a warning and doesn't fail the test
+- Fatal bütün paketlerin testlerini durdurur || Fatal stops the tests of every package
+* Fatal o testi hemen bitirir, Error sürdürür || Fatal ends that test at once, Error goes on
+why: Hata yüzünden devam etmek anlamsızsa Fatal kullan. || Use Fatal when there's no point in going on.
+
+q 2 Yardımcı fonksiyonda t.Helper() neden çağrılır? || Why do you call t.Helper() in a helper function?
+* Hata satırı, çağıran testi göstersin diye || So the error line points to the calling test
+- Test daha hızlı çalışsın diye || So the test runs faster
+- Yardımcı fonksiyon da test sayılsın diye || So the helper function counts as a test too
+why: Yoksa her hata yardımcı fonksiyonun içini gösterir. || Otherwise every error points inside the helper.
+
+q 3 go test ikinci kez "(cached)" yazdı. Ne demektir? || go test prints "(cached)" the second time. What does that mean?
+- Testler atlandı, sonuç bilinmiyor || The tests were skipped, result unknown
+* Kod değişmediği için eski sonuç gösterildi || Nothing changed, so the old result is shown
+- Testler arka planda hâlâ çalışıyor || The tests are still running in the background
+why: Yeniden çalıştırmak için go test -count=1 yaz. || To run them again write go test -count=1.
+
+q 3 t.Parallel() ile t.Setenv() aynı testte kullanılırsa ne olur? || What happens if t.Parallel() and t.Setenv() are used in one test?
+- Her test kendi ortamını alır || Each test gets its own environment
+- Setenv sessizce atlanır || Setenv is silently skipped
+* Test panic verir || The test panics
+why: Ortam değişkeni bütün süreç için ortaktır. Ayarı parametre olarak vermek paralel teste izin verir. || Environment variables are shared by the process. Passing settings as parameters allows parallel tests.
+
+q 4 Testler tek başına geçiyor, birlikte bazen kalıyor. İlk ne yaparsın? || Tests pass alone but sometimes fail together. What do you do first?
+* go test -shuffle=on -race ile paylaşılan durumu ararım || Look for shared state with go test -shuffle=on -race
+- Kalan testlere üç kez yeniden deneme eklerim || Add three retries to the failing tests
+- Testlerin arasına time.Sleep koyup sıralarım || Put time.Sleep between the tests and order them
+why: Global değişken, ortak veritabanı satırı ya da sıra bağımlılığı olasıdır. Yazdırılan shuffle sayısıyla aynı sırayı yeniden kurarsın. || Likely causes are a global, a shared database row or reliance on order. The printed shuffle number lets you repeat the same order.
+
+i 2 Table-driven bir test yazıp anlat. || Write a table-driven test and explain it.
++ Struct listesi ve ad || A list of structs with names
++ t.Run || t.Run
++ got ve want || got and want
+
+i 3 testify kullanır mısın? || Do you use testify?
++ Kısa ve okunur denetimler || Short, readable checks
++ Standart kütüphane ve cmp.Diff yeterli olabilir || The standard library and cmp.Diff may do
++ Ekipte tek stil || One style per team
+
+i 4 Test kapsamını (coverage) nasıl yorumlarsın? || How do you read test coverage?
++ Yüzde hedef değil, ipucu || The percentage is a hint, not a goal
++ Kritik yollar ve hata durumları || Critical paths and error cases
++ Entegrasyon testlerinden kapsam (go build -cover) || Coverage from integration tests (go build -cover)
+
+@topic go-httptest | httptest ile API testi | API tests with httptest
+doc: https://pkg.go.dev/net/http/httptest
+doc: https://golang.testcontainers.org/modules/postgres/
+match: httptest.NewRequest(, httptest.NewRecorder(, httptest.NewServer(, rec.Code, testcontainers, srv.URL
+
+q 1 httptest.NewRecorder() ne işe yarar? || What is httptest.NewRecorder() for?
+- Ekranın videosunu kaydeder || It records a video of the screen
+* Handler'ın cevabını testte yakalar || It captures a handler's answer in a test
+- İstekleri log dosyasına yazar || It writes requests to a log file
+why: Ardından rec.Code ve rec.Body denetlenir. Gerçek ağ gerekmez. || Then you check rec.Code and rec.Body. No real network is needed.
+
+q 1 Handler'ı ağ olmadan nasıl çağırırsın? || How do you call a handler without a network?
+- go run handler.go || go run handler.go
+- curl localhost || curl localhost
+* h.ServeHTTP(rec, req) || h.ServeHTTP(rec, req)
+why: Handler sıradan bir metottur, doğrudan çağrılabilir. || A handler is an ordinary method, so you can call it directly.
+
+q 1 API testinde önce ne denetlenir? || What do you check first in an API test?
+* Durum kodu || The status code
+- Yazı tipi || The font
+- Dosya boyutu || The file size
+why: Kod yanlışsa gövdeye bakmak yanıltır. Hata olunca gövdeyi de yazdır. || If the code is wrong, the body misleads. Print the body when it fails.
+
+q 2 httptest.NewServer, NewRecorder'dan ne zaman daha uygundur? || When does httptest.NewServer suit better than NewRecorder?
+- Handler çok kısa olduğunda || When the handler is very short
+* Dış API'yi çağıran istemciyi denerken || When testing a client that calls an outside API
+- Yalnızca Linux'ta test ederken || When testing on Linux only
+why: Gerçek bir yerel port açar. İstemcine srv.URL verir, 500 ya da yavaş cevap üretirsin. || It opens a real local port. You give your client srv.URL and produce a 500 or a slow answer.
+
+q 2 Yolda {id} olan handler doğrudan çağrılınca r.PathValue("id") boş geliyor. Neden? || A handler with {id} in its path is called directly, and r.PathValue("id") is empty. Why?
+- httptest sayıları desteklemez || httptest doesn't support numbers
+- PathValue yalnızca canlıda çalışır || PathValue only works in production
+* Değeri ServeMux doldurur, o atlandı || ServeMux fills it in, and it was skipped
+why: Testte mux'u çağır ya da req.SetPathValue("id", "5") yaz. Mux ile denemek yolu da sınar. || Call the mux in your test or write req.SetPathValue("id", "5"). Going through the mux tests the route too.
+
+q 3 Repository testinde neden gerçek PostgreSQL (testcontainers) önerilir? || Why is a real PostgreSQL (testcontainers) recommended for repository tests?
+* SQL, kısıtlar ve kilitler yalnızca orada gerçekten denenir || Only there are SQL, constraints and locks really tried
+- SQLite Go programlarında kullanılamadığı için || Because SQLite can't be used in Go programs
+- Mock veritabanıyla yazılan testler çok daha yavaş çalıştığı için || Because tests written with a mock database run far slower
+why: sqlmock yalnızca yazdığın metni karşılaştırır, yanlış SQL de geçer. || sqlmock just compares the text you wrote, so wrong SQL passes too.
+
+q 3 Veritabanı testleri birbirini etkilemesin diye hızlı bir yol nedir? || What is a fast way to keep database tests from affecting each other?
+- Her testten önce 10 saniye beklemek ve yazmamak || Waiting 10 seconds before each test and not writing
+* Her testi transaction'da açıp geri almak || Running each test in a transaction and rolling back
+- Testleri farklı saatlerde çalıştırmak || Running the tests at different hours
+why: Kod kendi transaction'ını commit ediyorsa bunun yerine şablondan kopyalanan veritabanı kullan. || If the code commits transactions of its own, use a database copied from a template instead.
+
+q 4 Bütün uç noktalar için "başkasının kaydına erişemez" kuralını nasıl güvenceye alırsın? || How do you ensure the rule "no access to others' records" for all endpoints?
+- Her sürümden önce bir uç noktayı elle deneyip not alarak || By trying one endpoint by hand before each release and noting it
+- Yalnızca başarılı istekleri test ederek || By testing only requests that succeed
+* Uç noktaları tabloya koyup ikinci bir kullanıcıyla deneyerek || With a table of endpoints tried as a second user
+why: Yeni uç nokta tabloya eklenmezse testi düşüren bir denetim de koyabilirsin. || You can also add a check that fails when a new endpoint isn't in the table.
+
+i 2 Bir POST handler'ı için hangi testleri yazarsın? || Which tests do you write for a POST handler?
++ Başarılı 201 || A 201 on success
++ Geçersiz gövde 400 || A 400 for a bad body
++ Kimliksiz 401 || A 401 without identity
+
+i 3 Birim ve entegrasyon testlerini nasıl ayırırsın? || How do you separate unit and integration tests?
++ testing.Short ya da build tag || testing.Short or a build tag
++ CI'da ikisi de || Both in CI
++ Entegrasyonda gerçek veritabanı || A real database in integration
+
+i 4 Dış servislerle sözleşmeyi nasıl test edersin? || How do you test contracts with outside services?
++ Kaydedilmiş cevaplarla httptest || httptest with recorded answers
++ Sözleşme testleri || Contract tests
++ Düzenli sandbox denemesi || Regular runs against a sandbox
+
+@topic go-fakes | Fake ve mock | Fakes and mocks
+doc: https://go.dev/wiki/CodeReviewComments
+doc: https://pkg.go.dev/go.uber.org/mock/gomock
+match: gomock.NewController(, .EXPECT(), mockgen, type fakeStore, type fakeMailer, type fakeClock, fakeStore, mock.On(, mockery, moq
+
+q 1 Fake ne demektir? || What is a fake?
+* Test için yazılmış basit, çalışan bir uygulama || A simple working version written for tests
+- Her zaman başarısız olsun diye yazılmış bir test || A test written so that it always fails
+- Yanlış yazılmış bir fonksiyon || A function written wrongly
+why: Örneğin siparişleri map'te tutan bir Store. || For example a Store that keeps orders in a map.
+
+q 1 Testte gerçek e-posta servisi neden kullanılmaz? || Why not use the real email service in a test?
+- Go e-posta gönderemediği için || Because Go can't send email
+* Yavaştır ve gerçek kişilere gönderir || It's slow and sends to real people
+- E-postalar test edilemediği için || Because emails can't be tested
+why: Yerine gönderilenleri listede tutan bir fake konur. || You put in a fake that keeps what was sent in a list.
+
+q 1 Go'da bağımlılığı değiştirebilmek için servis ne almalıdır? || What should a service take in Go so a dependency can be swapped?
+- Global bir değişken || A global variable
+- Bir dosya yolu || A file path
+* Küçük bir interface || A small interface
+why: Gerçek ve fake tipler aynı metotları sağlar. || The real and the fake type have the same methods.
+
+q 2 Yalnızca zamana ihtiyaç duyan servis için en basit yol hangisi? || What is the simplest way for a service that only needs the time?
+- Sistemin saatini testte değiştirmek || Changing the system's clock in the test
+* now func() time.Time alanı vermek || Giving it a field now func() time.Time
+- time paketini kopyalayıp değiştirmek || Copying the time package and editing it
+why: Testte sabit bir zaman döndürürsün. Tek metot için fonksiyon, interface'ten sadedir. || In the test you return a fixed time. For one method, a function is simpler than an interface.
+
+q 2 Mock ile fake farkı nedir? || How do a mock and a fake differ?
+* Mock çağrıları, fake sonucu denetletir || Mocks check calls, fakes let you check results
+- Mock ücretsiz, fake ücretlidir || Mocks are free, fakes cost money
+- Mock yavaş, fake her zaman hatalıdır || Mocks are slow, fakes are always wrong
+why: EXPECT().Save(...) "şu çağrılsın" der. Fake'te ise kaydedilen veriye bakarsın. || EXPECT().Save(...) says "this must be called". With a fake you look at what was saved.
+
+q 3 Her küçük düzenlemede mock'lu testler kırılıyor. Neden? || Tests with mocks break at every small refactoring. Why?
+- Mock araçları her gün güncellendiği için || Because mock tools are updated daily
+- Go mock dosyalarını sildiği için || Because Go deletes mock files
+* Testler sonucu değil, iç çağrıları denetler || The tests check inner calls, not results
+why: Davranışı denetle: sipariş kaydedildi mi, doğru toplam döndü mü? || Check behaviour: was the order saved, is the total right?
+
+q 3 Interface'in 15 metodu var, testte yalnızca birine ihtiyacın var. İyi yol hangisi? || An interface has 15 methods and your test needs one. What is a good way?
+* Kullanan tarafta tek metotlu interface tanımlamak || Defining a one-method interface on the using side
+- 15 metodun hepsini fake'te panic ile yazmak || Writing all 15 in the fake with panics
+- Interface yerine struct'ı test için kopyalamak || Copying the struct for the test, with no interface
+why: Mecbur kalırsan interface'i fake struct'a göm ve yalnızca gerekeni yaz. Ötekiler çağrılırsa nil panic'i çıkar. || If you must, embed the interface in the fake struct and write just the one. Calling the others gives a nil panic.
+
+q 4 Fake'in gerçek veritabanından farklı davranması nasıl önlenir? || How do you keep a fake from behaving differently from the real database?
+- Fake'i hiç değiştirmeyerek || By never changing the fake
+* Aynı test takımını ikisine de çalıştırarak || By running the same test suite on both
+- Fake'i canlı ortamda da kullanarak || By using the fake in production as well
+why: testStore(t, store) gibi bir sözleşme testi yaz, hem fake'e hem PostgreSQL'e ver. || Write a contract test such as testStore(t, store) and give it both the fake and PostgreSQL.
+
+i 2 Servisini veritabanı olmadan nasıl test edersin? || How do you test a service without a database?
++ Interface || An interface
++ Bellekte fake || An in-memory fake
++ Sonucu denetlemek || Checking the result
+
+i 3 Mock'u ne zaman tercih edersin? || When do you prefer a mock?
++ Çağrının kendisi önemliyse (ödeme bir kez) || When the call itself matters (pay once)
++ Zor hata durumları || Hard error cases
++ Az sayıda || Only a few
+
+i 4 "Sahibi olmadığını mock'lama" önerisini açıkla. || Explain the advice "don't mock what you don't own".
++ Dış kütüphanenin davranışını tahmin edersin || You're guessing at an outside library
++ Kendi ince sarmalayıcın || A thin wrapper of your own
++ Sarmalayıcıya entegrasyon testi || Integration tests for the wrapper
+
+@topic go-bench-fuzz | Benchmark ve fuzzing | Benchmarks and fuzzing
+doc: blog/testing-b-loop
+doc: doc/tutorial/fuzz
+match: b.Loop(), b.ReportAllocs(), testing.B, testing.F, f.Add(, f.Fuzz(, benchstat, -benchmem
+
+q 1 Benchmark ne ölçer? || What does a benchmark measure?
+- Kodun kaç satır olduğunu || How many lines the code has
+- Testlerin kaç tane olduğunu || How many tests there are
+* Kodun ne kadar hızlı çalıştığını || How fast the code runs
+why: BenchmarkX(b *testing.B) olarak yazılır, go test -bench=. ile çalışır. || You write BenchmarkX(b *testing.B) and run it with go test -bench=.
+
+q 1 ns/op ne demektir? || What does ns/op mean?
+* İşlem başına nanosaniye || Nanoseconds per operation
+- Saniyedeki işlem sayısı || Operations per second
+- İşlem başına satır sayısı || Lines per operation
+why: Küçük olan daha hızlıdır. || Smaller is faster.
+
+q 1 Fuzzing ne yapar? || What does fuzzing do?
+- Kodu okunmaz hale getirir || It makes the code unreadable
+* Rastgele girdilerle hata arar || It looks for bugs with random input
+- Ekran görüntülerini bulanıklaştırır || It blurs screenshots
+why: Aklına gelmeyen girdileri dener: boş metin, garip harfler, çok uzun değerler. || It tries input you wouldn't think of: empty text, odd letters, very long values.
+
+q 2 for b.Loop() eski for i := 0; i < b.N; i++ biçimine göre ne kazandırır? || What do you gain with for b.Loop() over the old for i := 0; i < b.N; i++?
+- Kod her çekirdekte aynı anda çalışır || The code runs on every core at once
+- Ölçüm yapmadan sonucu önceki koşudan alır || It takes the result from the last run with no measuring
+* Hazırlık ölçülmez, sonuç da silinip atılmaz || Set-up isn't timed, and results aren't optimised away
+why: Eskiden derleyici kullanılmayan sonucu hesaplamadan geçebiliyor ve 0.3 ns gibi yanıltıcı sayılar çıkıyordu. || Before, the compiler could skip an unused result and give misleading numbers such as 0.3 ns.
+
+q 2 Go'da fuzz testi bir hata bulunca ne yapar? || What does a fuzz test do in Go when it finds a bug?
+* Girdiyi testdata/fuzz altına kaydeder || It saves the input under testdata/fuzz
+- Hatalı fonksiyonu kendisi düzeltip kaydeder || It fixes the function by itself and saves it
+- Girdiyi Go ekibine gönderir || It sends the input to the Go team
+why: Dosyayı git'e ekle: sıradan go test onu artık hep dener. || Add the file to git: plain go test will always try it from then on.
+
+q 3 İki benchmark sonucu %3 farklı. Karar vermek için ne gerekir? || Two benchmark results differ by 3%. What do you need to decide?
+- Sonuçların ortalamasını elle almak || Averaging the results by hand
+* Birkaç tekrar ve benchstat ile karşılaştırma || Several runs compared with benchstat
+- Daha hızlı ve daha büyük bir bilgisayar || A faster and larger computer
+why: go test -bench=. -count=10 çalıştır. benchstat farkın gürültü olup olmadığını (p değeri) söyler. || Run go test -bench=. -count=10. benchstat tells you whether the difference is noise (the p-value).
+
+q 3 Fuzz testinde beklenen sonucu bilmiyorsan neyi denetlersin? || What do you check in a fuzz test when you don't know the expected result?
+- Hiçbir şeyi, fuzz yalnızca hız ölçer || Nothing, fuzzing only measures speed
+- Girdinin her zaman aynı kaldığını || That the input is always the same
+* Her zaman doğru olan bir özelliği || A property that always holds
+why: Decode(Encode(x)) == x gibi. Panic çıkmaması bile yararlı bir denetimdir. || Such as Decode(Encode(x)) == x. Even "it doesn't panic" is a useful check.
+
+q 4 Mikro benchmark %40 hızlandı ama canlıda bir şey değişmedi. En olası neden? || A micro-benchmark got 40% faster, but production didn't change. What is most likely?
+* Bu kod toplam sürenin çok küçük bir parçası || That code is a tiny part of the total time
+- Canlı ortam benchmark sonuçlarını kullanmıyor || Production doesn't use benchmark results
+- Go canlıda iyileştirmeleri kapatıyor || Go turns optimisations off in production
+why: İşin %1'ini %40 hızlandırmak %0,4 kazandırır. Önce canlı profile bak, sonra benchmark yaz. || Making 1% of the work 40% faster gains 0.4%. Look at a production profile first, then write the benchmark.
+
+i 2 Go'da bir benchmark nasıl yazılır? || How do you write a benchmark in Go?
++ BenchmarkX ve b.Loop || BenchmarkX and b.Loop
++ -benchmem || -benchmem
++ Birkaç tekrar || Several runs
+
+i 3 Hangi kod fuzzing için uygundur? || Which code suits fuzzing?
++ Ayrıştırıcılar ve dönüştürücüler || Parsers and converters
++ Dışarıdan gelen girdi || Input from outside
++ Hızlı ve yan etkisiz || Fast and with no side effects
+
+i 4 Performansın gerilemesini CI'da nasıl yakalarsın? || How do you catch performance regressions in CI?
++ Gürültülü makineler || Noisy machines
++ Süre yerine ayırma sayısı || Allocations rather than time
++ Yük testi ve canlı metrikler || Load tests and production metrics
+
+@topic go-synctest | synctest ile zaman testi | Testing time with synctest
+doc: blog/synctest
+doc: https://pkg.go.dev/testing/synctest
+match: synctest.Test(, synctest.Wait(), synctest.Sleep(, testing/synctest
+
+q 1 Testte time.Sleep(2 * time.Second) ile beklemenin sorunu nedir? || What is wrong with waiting in tests with time.Sleep(2 * time.Second)?
+- Go testlerinde Sleep yasaktır || Sleep is banned in Go tests
+* Testi yavaşlatır, yine de bazen yetmez || It slows the test and sometimes isn't enough
+- Bilgisayarı uyku moduna alır || It puts the computer to sleep
+why: Yoğun bir CI makinesinde 2 saniye de yetmeyebilir. || On a busy CI machine 2 seconds may be too short.
+
+q 1 synctest içindeki zaman nasıldır? || What is time like inside synctest?
+- Gerçek saatin iki katı hızlıdır || Twice as fast as the real clock
+- Her zaman durmuştur || Always stopped
+* Sahtedir, beklerken hemen ilerler || Fake, and it jumps forward while waiting
+why: Bir saatlik Sleep birkaç milisaniyede biter. || An hour of Sleep ends in a few milliseconds.
+
+q 1 synctest hangi kod için uygundur? || Which code is synctest for?
+* Zaman aşımı ve goroutine içeren kod || Code with timeouts and goroutines
+- HTML sayfası üreten kod || Code that produces HTML pages
+- Yalnızca toplama yapan kod || Code that only adds numbers
+why: Örneğin 30 saniye sonra vazgeçen bir istemci ya da saatlik bir temizlik işi. || For example a client that gives up after 30 seconds, or an hourly clean-up.
+
+q 2 synctest.Wait() neyi bekler? || What does synctest.Wait() wait for?
+- 1 dakika geçmesini || For 1 minute to pass
+* Balondaki öteki goroutine'lerin durup beklemesini || For the bubble's other goroutines to be blocked
+- Paketteki bütün testlerin tamamlanmasını || For all tests in the package to finish
+why: Böylece "arka plan işi bitti mi?" sorusunu Sleep olmadan güvenle sorarsın. || So you can safely ask "is the background work done?" without a Sleep.
+
+q 2 Sahte zaman ne zaman ilerler? || When does the fake time move forward?
+- Her satırda bir saniye || By a second on each line
+- Test synctest.Tick fonksiyonunu çağırınca || When the test calls synctest.Tick
+* Bütün goroutine'ler beklemeye geçince || When every goroutine is waiting
+why: Saat en yakın zamanlayıcıya atlar. Çalışan kod varken durur. || The clock jumps to the nearest timer. While code runs it stands still.
+
+q 3 Bu test ne kadar sürer ve ne yazar? || How long does this test take, and what does it print?
+| synctest.Test(t, func(t *testing.T) {
+|     start := time.Now()
+|     time.Sleep(time.Hour)
+|     fmt.Println(time.Since(start))
+| })
+* Birkaç milisaniye, 1h0m0s || A few milliseconds, 1h0m0s
+- 1 saat, 1h0m0s || 1 hour, 1h0m0s
+- Birkaç milisaniye, 0s || A few milliseconds, 0s
+why: Balonun içinde bir saat geçer, dışarıda ise hiç beklenmez. || An hour passes in the bubble, while outside nobody waits.
+
+q 3 Balonda gerçek bir ağ bağlantısından okuyan goroutine neden sorun çıkarır? || Why is a goroutine reading from a real network connection trouble in a bubble?
+- synctest ağ paketlerini siler || synctest deletes network packages
+* Kalıcı beklemede sayılmaz, zaman ilerlemez || It isn't durably blocked, so time doesn't move
+- Ağ bağlantısı balonu yavaşça söndürür || The connection slowly shrinks the bubble
+why: Dışarıdan veri gelebilir. Yerine net.Pipe gibi bellekte bir bağlantı kullan. || Data may come from outside. Use an in-memory connection such as net.Pipe.
+
+q 4 synctest "blocked goroutines remain" diye testi düşürdü. Bu sana ne söyler? || synctest fails a test with "blocked goroutines remain". What does that tell you?
+- Test makinesinin belleği dolmuştur || The test machine is out of memory
+- time paketinin sürümü eskidir || The version of the time package is old
+* Kod test bitince bir goroutine sızdırıyor || The code leaks a goroutine once the test ends
+why: Gerçek bir hata olabilir: worker'ı durduran bir Close ya da iptal eksiktir. Testte de t.Cleanup ile kapat. || It may be a real bug: a Close or a cancel that stops the worker is missing. In the test close it with t.Cleanup.
+
+i 2 Zamana bağlı kodu nasıl test edersin? || How do you test code that depends on time?
++ now fonksiyonu vermek || Passing a now function
++ synctest || synctest
++ Sleep kullanmamak || Not using Sleep
+
+i 3 Eskiden kullanılan sahte saat (clock) interface'i ile synctest'i karşılaştır. || Compare the older fake clock interface with synctest.
++ Kodda değişiklik gerekmez || No changes in the code
++ Context süreleri de sahte || Context deadlines are fake too
++ Ağ ve cgo sınırı || Limits with networks and cgo
+
+i 4 Kararsız (flaky) testleri büyük projede nasıl yönetirsin? || How do you manage flaky tests in a large project?
++ Ölçüp listelemek || Measuring and listing them
++ Karantina ve süre || Quarantine with a deadline
++ Kök neden: zaman, sıra, ortak veri || Root causes: time, order, shared data

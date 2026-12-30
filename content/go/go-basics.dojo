@@ -1,0 +1,681 @@
+@topic go-variables | Değişkenler ve zero value | Variables and zero values
+doc: ref/spec
+doc: doc/effective_go
+match: const (, iota, float64(, strconv.Itoa(, strconv.Atoi(
+
+q 1 x := 5 ne yapar? || What does x := 5 do?
+- Var olan x ile 5'i karşılaştırır || It compares an existing x with 5
+* x'i oluşturur ve tipini 5'ten çıkarır || It creates x and takes its type from 5
+- x'i değiştirilemeyen bir sabit yapar || It makes x a constant that can't change
+why: := yalnızca fonksiyon içinde kullanılır. x burada int olur. || := only works inside functions. Here x becomes an int.
+
+q 1 Değer verilmeden yazılan var n int kaçtır? || What is n after var n int, with no value given?
+* 0 || 0
+- nil || nil
+- Rastgele bir sayı || A random number
+why: Go'da her tipin bir zero value'su vardır: sayı 0, string "", bool false, pointer nil. || In Go each type has a zero value: 0 for numbers, "" for strings, false for bool, nil for pointers.
+
+q 1 Kullanılmayan bir yerel değişken olursa ne olur? || What happens with a local variable that's never used?
+- Program daha yavaş çalışır || The program runs slower
+- Yalnızca bir uyarı görünür || Only a warning appears
+* Program derlenmez || The program doesn't compile
+why: "declared and not used" hatası çıkar. Bilerek atlamak için _ kullanılır. || You get "declared and not used". To skip a value on purpose use _.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| x := 1
+| if true {
+|     x := 2
+|     x++
+| }
+| fmt.Println(x)
+* 1 || 1
+- 2 || 2
+- 3 || 3
+why: İçerideki := yeni bir x oluşturur (shadowing). Dıştakini değiştirmek için x = 2 yaz. || The inner := makes a new x (shadowing). To change the outer one write x = 2.
+
+q 2 var a int32 = 5 ve var b int64 = 5 için a + b neden derlenmez? || With var a int32 = 5 and var b int64 = 5, why doesn't a + b compile?
+- Sonuç int32'ye sığmayabileceği için || Because the result may not fit an int32
+* Go sayı tiplerini kendiliğinden çevirmez || Go doesn't convert number types by itself
+- var ile yazılan sayılar toplanamaz || Numbers made with var can't be added
+why: int64(a) + b diye açıkça çevirirsin. C#'taki örtük dönüşüm yoktur. || You convert openly: int64(a) + b. There's no implicit conversion as in C#.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| const (
+|     A = iota
+|     B
+|     C
+| )
+| fmt.Println(A, B, C)
+- 1 2 3 || 1 2 3
+- 0 0 0 || 0 0 0
+* 0 1 2 || 0 1 2
+why: iota her satırda bir artar. Go'da enum böyle yazılır. || iota goes up by one on each line. That's how enums are written in Go.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| var n uint8 = 255
+| n++
+| fmt.Println(n)
+- 256 || 256
+* 0 || 0
+- Program hata verip durur || The program stops with an error
+why: Tam sayılar sessizce taşar ve başa döner. Sınırı kendin denetlemelisin. || Integers overflow silently and wrap round. You have to check the limit yourself.
+
+q 4 Status tipinde iota ile Active 0 değerini aldı. Hangi hata gizlenir? || In a Status type made with iota, Active got the value 0. Which mistake does that hide?
+* Atanmayan alan Active görünür || A field never set looks Active
+- iota 0 değerini iki kez üretir || iota makes the value 0 twice
+- Status map anahtarı olamaz || Status can't be a map key
+why: Zero value anlamlı bir durum olmamalı. İlk değere StatusUnknown ver ya da iota + 1 ile başla. || The zero value shouldn't be a meaningful state. Name the first StatusUnknown or start with iota + 1.
+
+i 2 Zero value nedir ve neden işe yarar? || What is a zero value, and why is it useful?
++ Her tipin belli bir başlangıç değeri || Each type has a known starting value
++ sync.Mutex ve bytes.Buffer hazır kullanılır || sync.Mutex and bytes.Buffer are ready to use
++ "Girilmedi" ile 0 karışabilir || "Not given" may be confused with 0
+
+i 3 Go'da isteğe bağlı bir alanı nasıl gösterirsin? || How do you represent an optional field in Go?
++ Pointer ve nil || A pointer and nil
++ sql.Null ya da omitzero || sql.Null or omitzero
++ Zero value yeterliyse sade tip || A plain type if the zero value is enough
+
+i 4 Go'nun örtük dönüşüme ve exception'a yer vermemesini nasıl değerlendirirsin? || How do you judge Go having no implicit conversions and no exceptions?
++ Okurken sürpriz azalır || Fewer surprises when reading
++ Kod uzar || The code gets longer
++ Büyük ekipte tutarlılık || Consistency in large teams
+
+@topic go-strings | String, rune ve byte | Strings, runes and bytes
+doc: blog/strings
+doc: https://pkg.go.dev/strings
+match: strings.Split(, strings.Join(, strings.TrimSpace(, strings.Contains(, strings.Builder, strings.ReplaceAll(, []rune(, utf8.RuneCountInString(, Sprintf
+
+q 1 Bu kod ne yazar? || What does this code print?
+| s := "go"
+| fmt.Println(strings.ToUpper(s), s)
+- GO GO || GO GO
+* GO go || GO go
+- go go || go go
+why: String değişmez. ToUpper yeni bir string döndürür. || Strings don't change. ToUpper returns a new one.
+
+q 1 fmt.Sprintf("%d adet %s", 3, "kalem") ne döndürür? || What does fmt.Sprintf("%d adet %s", 3, "kalem") return?
+- %d adet %s || %d adet %s
+- kalem adet 3 || kalem adet 3
+* 3 adet kalem || 3 adet kalem
+why: %d tam sayının, %s metnin yerini tutar. Her değer için %v de kullanılabilir. || %d stands for a whole number and %s for text. %v works for any value.
+
+q 1 "a,b,c" metnini virgüllerden bölmek için ne kullanılır? || What do you use to split "a,b,c" at the commas?
+* strings.Split(s, ",") || strings.Split(s, ",")
+- s.Split(",") || s.Split(",")
+- strings.Cut(s) || strings.Cut(s)
+why: String'in metodu yoktur, işlemler strings paketindedir. || Strings have no methods; the functions are in the strings package.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| fmt.Println(len("çay"))
+- 3 || 3
+* 4 || 4
+- 6 || 6
+why: len byte sayar ve ç UTF-8'de 2 byte'tır. Harf sayısı için utf8.RuneCountInString kullan. || len counts bytes, and ç takes 2 bytes in UTF-8. For letters use utf8.RuneCountInString.
+
+q 2 rune nedir? || What is a rune?
+- Tek harflik bir string || A string of one letter
+- Bir metnin ilk byte'ı || The first byte of a text
+* Bir Unicode karakterinin numarası || The number of a Unicode character
+why: int32'nin başka adıdır. 'ç' bir rune, "ç" bir string'dir. || It's another name for int32. 'ç' is a rune and "ç" is a string.
+
+q 3 for i, r := range "çay" döngüsünde i hangi değerleri alır? || Which values does i take in for i, r := range "çay"?
+* 0, 2, 3 || 0, 2, 3
+- 0, 1, 2 || 0, 1, 2
+- 1, 2, 3 || 1, 2, 3
+why: range rune rune ilerler ama i, byte konumudur. ç iki byte olduğu için 1 atlanır. || range goes rune by rune, but i is a byte position. ç takes two bytes, so 1 is skipped.
+
+q 3 Döngüde s += parça ile 100.000 parça birleştirmek neden yavaştır? || Why is it slow to join 100,000 pieces with s += part in a loop?
+- += her seferinde dosyaya yazar || += writes to a file each time
+- string en çok 65.535 byte tutabilir || A string holds at most 65,535 bytes
+* Her adımda bütün metin yeniden kopyalanır || The whole text is copied again at each step
+why: strings.Builder ya da strings.Join tek seferde birleştirir. || strings.Builder or strings.Join puts them together in one go.
+
+q 4 Kullanıcı adını 20 karakterde kesen name[:20] hangi sorunu çıkarır? || What trouble does name[:20] cause when cutting a user name to 20 characters?
+- Dilimleme string'in aslını da kısaltır || Slicing shortens the original string too
+* Harfi ortadan bölebilir, kısa adda panic verir || It may cut a letter in half, and panics on short names
+- Türkçe harfleri kendiliğinden siler || It removes Turkish letters by itself
+why: Dilim byte sayar. []rune(name) ile kes ve uzunluğu önce denetle. || Slices count bytes. Cut with []rune(name) and check the length first.
+
+i 2 string, []byte ve []rune ne zaman kullanılır? || When do you use string, []byte and []rune?
++ string: değişmez metin || string: text that doesn't change
++ []byte: dosya ve ağ verisi || []byte: file and network data
++ []rune: harf harf işlem || []rune: work letter by letter
+
+i 3 Go'da metin UTF-8 olmak zorunda mı? || Must text in Go be UTF-8?
++ string herhangi bir byte tutar || A string holds any bytes
++ Bozuk byte'lar range'de U+FFFD olur || Bad bytes become U+FFFD in range
++ utf8.ValidString ile denetim || Checking with utf8.ValidString
+
+i 4 Büyük bir metni işlerken bellek kullanımını nasıl azaltırsın? || How do you cut memory use when processing a large text?
++ Akışla okuma || Reading as a stream
++ Alt string bütün metni bellekte tutar, strings.Clone || Substrings keep the whole text in memory; strings.Clone
++ Dönüşüm kopyalarını ölçme || Measuring copies from conversions
+
+@topic go-slices | Array ve slice | Arrays and slices
+doc: blog/slices-intro
+doc: https://pkg.go.dev/slices
+match: append, make([], copy(, slices.Sort(, slices.Contains(, slices.SortFunc(, slices.Clone(, cap(, sort.Slice(
+
+q 1 Bu kod ne yazar? || What does this code print?
+| nums := []int{1, 2}
+| nums = append(nums, 3)
+| fmt.Println(nums)
+- [1 2] || [1 2]
+* [1 2 3] || [1 2 3]
+- [3 1 2] || [3 1 2]
+why: append yeni slice'ı döndürür, bu yüzden sonucu yine nums'a atarsın. || append returns the new slice, so you assign the result back to nums.
+
+q 1 [3]int ile []int farkı nedir? || How do [3]int and []int differ?
+* İlkinin boyutu sabittir, ikincisi büyüyebilir || The first has a fixed size, the second can grow
+- İlki 3 ile başlar, ikincisi 0 ile || The first starts with 3, the second with 0
+- İlki yalnızca okunur, ikincisi yazılır || The first is read-only, the second can be written
+why: [3]int bir array'dir. Günlük kodda neredeyse hep slice kullanılır. || [3]int is an array. Everyday code nearly always uses slices.
+
+q 1 nums[1:3] hangi elemanları verir? || Which elements does nums[1:3] give?
+- 1, 2 ve 3. indekstekileri || Those at indexes 1, 2 and 3
+- 1'den başlayıp 3 elemanı || 3 elements starting at 1
+* 1 ve 2. indekstekileri || Those at indexes 1 and 2
+why: Son sınır dahil değildir. || The end isn't included.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| a := []int{1, 2, 3}
+| b := a[:2]
+| b[0] = 9
+| fmt.Println(a)
+- [1 2 3] || [1 2 3]
+* [9 2 3] || [9 2 3]
+- [9 2] || [9 2]
+why: Dilim kopya değildir, aynı array'e bakar. Ayrı kopya için slices.Clone kullan. || A slice of a slice isn't a copy; it looks at the same array. For a separate copy use slices.Clone.
+
+q 2 make([]int, 0, 100) ne sağlar? || What does make([]int, 0, 100) give you?
+- 100 tane sıfır içeren bir slice || A slice holding 100 zeros
+- En çok 100 elemanı olabilen bir slice || A slice that can hold 100 at most
+* Boş ama 100 elemanlık yeri hazır bir slice || An empty slice with room ready for 100
+why: append 100 elemana kadar yeniden yer ayırmaz. Üçüncü sayı kapasitedir, sınır değildir. || append needs no new memory up to 100. The third number is the capacity, not a limit.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| a := make([]int, 2, 4)
+| b := append(a, 1)
+| c := append(a, 2)
+| fmt.Println(b[2], c[2])
+* 2 2 || 2 2
+- 1 2 || 1 2
+- 1 1 || 1 1
+why: Kapasite boş olduğu için iki append de aynı yere yazar. Paylaşımı kesmek için a[:2:2] ya da slices.Clone kullan. || There's spare capacity, so both appends write to the same place. To stop the sharing use a[:2:2] or slices.Clone.
+
+q 3 Bir fonksiyon parametre olarak aldığı slice'a append yaptı ama çağıran yeni elemanı görmüyor. Neden? || A function appends to a slice it was given, but the caller doesn't see the new element. Why?
+- append yalnızca main içinde çalışır || append only works in main
+* Fonksiyon slice başlığının kopyasını değiştirdi || The function changed a copy of the slice header
+- Slice'lar fonksiyona hiç verilemez || Slices can't be passed to functions
+why: Uzunluk kopyada değişir. Yeni slice'ı return ile geri ver. || The length changes in the copy. Hand the new slice back with return.
+
+q 4 10 MB'lık dosyadan alınan data[:20] uzun süre saklanıyor. Sorun nedir? || data[:20], taken from a 10 MB file, is kept for a long time. What is the problem?
+- 20 byte'lık dilimler çabuk bozulur || Slices of 20 bytes soon get corrupted
+- Dosya diskte kilitli kalır || The file stays locked on disk
+* 10 MB'ın tamamı bellekte kalır || All 10 MB stay in memory
+why: Küçük dilim büyük array'i yaşatır. slices.Clone(data[:20]) ile yalnızca gerekeni sakla. || The small slice keeps the large array alive. Keep just what you need with slices.Clone(data[:20]).
+
+i 2 Slice'ın içinde ne vardır? || What is inside a slice?
++ Pointer, uzunluk, kapasite || A pointer, a length, a capacity
++ Array'i paylaşır || It shares an array
++ append ile büyüme || Growing with append
+
+i 3 nil slice ile boş slice arasındaki fark nedir? || How do a nil slice and an empty slice differ?
++ İkisinin de len'i 0, append çalışır || Both have len 0, and append works
++ JSON'da null ve [] || null and [] in JSON
++ API'de hangisi beklenir || Which one the API's clients expect
+
+i 4 Slice alan bir API tasarlarken kopyalama kararını nasıl verirsin? || When designing an API that takes slices, how do you decide about copying?
++ Sahiplik belgelenir || Ownership is documented
++ Saklanacaksa kopyalanır || Copy if you keep it
++ Sıcak yolda maliyet ölçülür || The cost is measured on hot paths
+
+@topic go-maps | Map'ler | Maps in Go
+doc: blog/maps
+doc: https://pkg.go.dev/maps
+match: map, delete(, maps.Keys(, make(map, maps.Clone(, clear(
+
+q 1 ages["Ada"] ne yapar? || What does ages["Ada"] do?
+* "Ada" anahtarının değerini okur || It reads the value for the key "Ada"
+- Map'e "Ada" adında bir alan ekler || It adds a field named "Ada" to the map
+- Map'in uzunluğunu verir || It gives the map's length
+why: Map, sözlük gibi anahtardan değere gider. C#'taki Dictionary'nin karşılığıdır. || A map goes from key to value like a dictionary. It's the counterpart of Dictionary in C#.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| ages := map[string]int{"Ada": 36}
+| fmt.Println(ages["Can"])
+- nil || nil
+* 0 || 0
+- Program hata verip durur || The program stops with an error
+why: Olmayan anahtar, değer tipinin zero value'sunu verir. || A missing key gives the zero value of the value's type.
+
+q 1 Bir anahtar map'ten nasıl silinir? || How do you remove a key from a map?
+- ages["Ada"] = nil || ages["Ada"] = nil
+- ages.Remove("Ada") || ages.Remove("Ada")
+* delete(ages, "Ada") || delete(ages, "Ada")
+why: Anahtar yoksa delete hiçbir şey yapmaz, hata da vermez. || If the key isn't there delete does nothing and raises no error.
+
+q 2 Anahtarın gerçekten var olduğu nasıl anlaşılır? || How can you tell that a key is really there?
+- if ages["Ada"] != 0 || if ages["Ada"] != 0
+* age, ok := ages["Ada"] || age, ok := ages["Ada"]
+- ages.Has("Ada") || ages.Has("Ada")
+why: ok yalnızca anahtar varsa true olur. 0 ise kayıtlı bir değer de olabilir. || ok is true only if the key is there. 0 may also be a stored value.
+
+q 2 var m map[string]int yazıp m["a"] = 1 deyince ne olur? || After var m map[string]int, what does m["a"] = 1 do?
+* Program panic ile durur || The program stops with a panic
+- Map kendiliğinden oluşur || The map is made by itself
+- Atama sessizce yok sayılır || The assignment is quietly ignored
+why: m nil'dir. Önce make(map[string]int) ile oluştur. nil map'ten okumak ise sorun olmaz. || m is nil. Make it first with make(map[string]int). Reading from a nil map is fine.
+
+q 3 Bir map range ile gezilince sıra nasıldır? || What is the order when you range over a map?
+- Eklenme sırası || The order things were added
+- Anahtarların alfabetik sırası || The alphabetical order of the keys
+* Belirsiz, her seferinde değişebilir || Not fixed, it may change each time
+why: Sıra gerekiyorsa slices.Sorted(maps.Keys(m)) ile anahtarları sırala. || If you need an order, sort the keys with slices.Sorted(maps.Keys(m)).
+
+q 3 Hangi tip map anahtarı olamaz? || Which type can't be a map key?
+- struct{ X, Y int } || struct{ X, Y int }
+* []string || []string
+- [2]string || [2]string
+why: Anahtar == ile karşılaştırılabilmelidir. Slice, map ve fonksiyon karşılaştırılamaz. || Keys must be comparable with ==. Slices, maps and functions aren't.
+
+q 4 İki goroutine aynı map'e aynı anda yazıyor. Ne olabilir? || Two goroutines write to one map at the same time. What may happen?
+- Go yazmaları kendiliğinden sıraya koyar || Go puts the writes in order by itself
+- Yalnızca son yazılan değer kaybolur || Only the last value written is lost
+* Program recover edilemeyen bir hatayla çöker || The program crashes with an error you can't recover
+why: "fatal error: concurrent map writes" yakalanamaz. Mutex kullan ya da map'in sahibi tek goroutine olsun. || "fatal error: concurrent map writes" can't be caught. Use a mutex, or let one goroutine own the map.
+
+i 2 Map ile slice arasında nasıl seçim yaparsın? || How do you choose between a map and a slice?
++ Anahtarla arama || Looking up by key
++ Sıra gerekiyorsa slice || A slice if order matters
++ Küçük listede slice yeterli || A slice is enough for small lists
+
+i 3 Go'da küme (set) nasıl yazılır? || How do you write a set in Go?
++ map[T]struct{} || map[T]struct{}
++ struct{} yer kaplamaz || struct{} takes no space
++ map[T]bool okunuşu kolay || map[T]bool reads easily
+
+i 4 sync.Map'i ne zaman tercih edersin? || When do you prefer sync.Map?
++ Bir kez yazılıp çok okunan anahtarlar || Keys written once and read often
++ Goroutine'ler ayrı anahtarlarda çalışıyorsa || Goroutines working on separate keys
++ Çoğu durumda mutex ve map daha sade || Mostly a mutex with a map is simpler
+
+@topic go-control-flow | Koşullar, döngüler ve switch | Conditions, loops and switch
+doc: doc/effective_go
+doc: ref/spec
+match: switch {, fallthrough, for i := range, for i := 0, goto, break outer
+
+q 1 Go'da while döngüsü nasıl yazılır? || How do you write a while loop in Go?
+- while n < 10 { } || while n < 10 { }
+- loop (n < 10) { } || loop (n < 10) { }
+* for n < 10 { } || for n < 10 { }
+why: Go'da tek döngü sözcüğü for'dur. for { } sonsuz döngüdür. || for is the only loop word in Go. for { } loops for ever.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| for i := range 3 {
+|     fmt.Print(i, " ")
+| }
+* 0 1 2 || 0 1 2
+- 1 2 3 || 1 2 3
+- 3 3 3 || 3 3 3
+why: Go 1.22'den beri bir sayı üzerinde range yapılabilir. || Since Go 1.22 you can range over a number.
+
+q 1 if err := save(); err != nil { ... } satırındaki err nerede kullanılabilir? || Where can err be used in if err := save(); err != nil { ... }?
+- Bütün fonksiyonda || In the whole function
+* Yalnızca if ve else bloklarında || Only in the if and else blocks
+- Yalnızca koşulun içinde || Only in the condition
+why: Noktalı virgülden önceki kısım küçük bir hazırlıktır, değişken blokla birlikte biter. || The part before the semicolon is a small set-up, and the variable ends with the block.
+
+q 2 Go'da switch'in case'i bitince ne olur? || What happens at the end of a case in a Go switch?
+- Sonraki case de çalışır || The next case runs too
+- break yazılmadıysa hata olur || It's an error without break
+* switch biter || The switch ends
+why: C'dekinin tersine düşme yoktur. Bilerek istenirse fallthrough yazılır. || Unlike C, there's no falling through. If you want it, write fallthrough.
+
+q 2 switch { case age < 18: ... } yazımında switch'ten sonra neden bir şey yok? || Why is there nothing after switch in switch { case age < 18: ... }?
+* Koşullar if / else if gibi sırayla denenir || Conditions are tried in turn, like if / else if
+- Değişken adı unutulmuştur, derlenmez || The variable is missing and it won't compile
+- Bütün case'ler aynı anda çalışır || All cases run at the same time
+why: İlk doğru olan çalışır. Uzun if zincirinden daha okunur. || The first true one runs. It reads better than a long chain of ifs.
+
+q 3 for içindeki switch'te break yazınca ne biter? || Inside a switch in a for loop, what does break end?
+- for döngüsü || The for loop
+* Yalnızca switch || Only the switch
+- Bütün fonksiyon || The whole function
+why: Döngüden çıkmak için etiket kullan: break outer. Ya da işi ayrı fonksiyona alıp return yaz. || To leave the loop use a label: break outer. Or move the work to a function and return.
+
+q 3 Bu kod Go 1.22 ve sonrasında ne yazar? || What does this code print in Go 1.22 and later?
+| var fs []func()
+| for i := 0; i < 3; i++ {
+|     fs = append(fs, func() { fmt.Print(i, " ") })
+| }
+| for _, f := range fs { f() }
+- 3 3 3 || 3 3 3
+- 2 2 2 || 2 2 2
+* 0 1 2 || 0 1 2
+why: Artık her turun kendi i'si vardır. Eski sürümde 3 3 3 yazardı; go.mod'daki go satırı 1.22'den küçükse hâlâ öyledir. || Each turn now has an i of its own. Older versions printed 3 3 3, and still do if the go line in go.mod is below 1.22.
+
+q 4 Bu döngü users içindeki kayıtları neden değiştirmez? || Why doesn't this loop change the records in users?
+| for _, u := range users {
+|     u.Active = true
+| }
+* u her elemanın kopyasıdır || u is a copy of each element
+- range slice'ı salt okunur yapar || range makes the slice read-only
+- Alan adı küçük harfle başlamalıdır || The field name must start in lower case
+why: users[i].Active = true yaz ya da []*User kullan. || Write users[i].Active = true, or use []*User.
+
+i 2 Go'da neden tek döngü türü var? || Why does Go have a single kind of loop?
++ Sade dil || A simple language
++ for'un dört biçimi || The four forms of for
++ Örnek || An example
+
+i 3 İç içe if'leri nasıl azaltırsın? || How do you reduce nested ifs?
++ Erken return || Early returns
++ Mutlu yol solda kalır || The happy path stays on the left
++ switch ya da ayrı fonksiyon || A switch or a separate function
+
+i 4 Go 1.22'deki döngü değişkeni değişikliği nasıl güvenle yayınlandı? || How was the loop variable change in Go 1.22 released safely?
++ go.mod'daki sürüme bağlı davranış || Behaviour tied to the version in go.mod
++ Eski modüller aynı kaldı || Older modules stayed the same
++ Uyumluluk sözünden çıkarılacak ders || What it teaches about compatibility
+
+@topic go-functions | Fonksiyonlar ve çoklu dönüş | Functions and multiple returns
+doc: doc/effective_go
+doc: ref/spec
+match: ...string), ...int), ...any), variadic
+
+q 1 func add(a, b int) int ne anlatır? || What does func add(a, b int) int say?
+- a ve b'yi değiştiren bir fonksiyon || A function that changes a and b
+* İki int alıp bir int döndüren fonksiyon || A function that takes two ints and returns one
+- int adında bir fonksiyon || A function named int
+why: Tip, isimden sonra yazılır. Sondaki int dönüş tipidir. || The type comes after the name. The last int is the return type.
+
+q 1 Go'da bir fonksiyon iki değer döndürebilir mi? || Can a function return two values in Go?
+- Hayır, bunun için struct şarttır || No, it needs a struct for that
+- Yalnızca ikisi de aynı tipteyse || Only if both have the same type
+* Evet: return total, nil || Yes: return total, nil
+why: En sık örneği sonuç ve hatadır: func load() (User, error). || The most common pair is a result and an error: func load() (User, error).
+
+q 1 user, _ := load() satırındaki _ ne yapar? || What does _ do in user, _ := load()?
+* İkinci değeri atar, kullanmaz || It drops the second value
+- İkinci değeri log'a yazar || It logs the second value
+- Fonksiyonu iki kez çağırır || It calls the function twice
+why: Hatayı böyle atmak tehlikelidir. Yalnızca gerçekten önemsizse yap. || Dropping an error like this is dangerous. Only do it if it truly doesn't matter.
+
+q 2 func sum(nums ...int) nasıl çağrılabilir? || How can func sum(nums ...int) be called?
+- Yalnızca sum([]int{1, 2}) ile || Only with sum([]int{1, 2})
+* sum(1, 2, 3) ya da sum(list...) ile || With sum(1, 2, 3) or sum(list...)
+- Tam üç sayıyla: sum(1, 2, 3) || With exactly three numbers: sum(1, 2, 3)
+why: İçeride nums bir []int'tir. Hazır slice sonuna ... konarak verilir. || Inside, nums is a []int. You pass a ready slice with ... after it.
+
+q 2 Go parametreleri nasıl geçirir? || How does Go pass parameters?
+- struct referansla, sayı değerle || Structs by reference, numbers by value
+- Her şeyi referansla || Everything by reference
+* Her şeyi değerle, yani kopyalayarak || Everything by value, that is, by copying
+why: struct da kopyalanır. Slice, map ve pointer'ın kopyası ise aynı veriyi gösterir. || Structs are copied too. A copy of a slice, map or pointer still points at the same data.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| func f() (n int) {
+|     defer func() { n *= 2 }()
+|     return 5
+| }
+|
+| fmt.Println(f())
+- 5 || 5
+* 10 || 10
+- 0 || 0
+why: return 5 önce n'i 5 yapar, sonra defer çalışır ve isimli sonucu değiştirir. || return 5 first sets n to 5, then the defer runs and changes the named result.
+
+q 3 Go'da varsayılan parametre ve overload yoktur. Beş isteğe bağlı ayar nasıl verilir? || Go has no default parameters or overloads. How do you pass five optional settings?
+* Bir Options struct'ı ile || With an Options struct
+- Aynı adlı beş fonksiyonla || With five functions of one name
+- Global değişkenlerle || With global variables
+why: Yazılmayan alan zero value olur. Kütüphanelerde "functional options" da yaygındır. || A field left out gets its zero value. Libraries often use functional options too.
+
+q 4 func New(name string, admin bool, active bool) imzasında ne sorunludur? || What is wrong with the signature func New(name string, admin bool, active bool)?
+- Go en çok iki parametre kabul eder || Go accepts two parameters at most
+- bool parametre her zaman true olur || A bool parameter is always true
+* New("Ada", true, false) okununca anlaşılmaz || New("Ada", true, false) says nothing to a reader
+why: Yan yana aynı tipteki parametreler sessizce karıştırılabilir. Struct ya da kendi tipini kullan. || Parameters of one type side by side are easily swapped. Use a struct or a type of your own.
+
+i 2 Çoklu dönüş değeri ne işe yarar? || What are multiple return values good for?
++ Sonuç ve hata || A result and an error
++ value, ok kalıbı || The value, ok pattern
++ out parametresine gerek kalmaz || No need for out parameters
+
+i 3 İsimli dönüş değerlerini ne zaman kullanırsın? || When do you use named results?
++ defer içinde hatayı değiştirmek || Changing the error in a defer
++ Dokümantasyon || Documentation
++ Boş return uzun fonksiyonda kafa karıştırır || Bare returns confuse in long functions
+
+i 4 Fonksiyon imzasını yayınladıktan sonra parametre eklemen gerekti. Ne yaparsın? || You must add a parameter to a function already released. What do you do?
++ Go 1 tarzı uyumluluk || Compatibility in the style of Go 1
++ Yeni fonksiyon ya da Options || A new function, or Options
++ Eskisini Deprecated işaretler, go:fix inline || Marks the old one Deprecated, go:fix inline
+
+@topic go-pointers | Pointer'lar | Pointers
+doc: doc/effective_go
+doc: https://go.dev/tour/moretypes/1
+match: *int, *string, *bool, *int64, new(int), new(string), new(bool), new(true)
+
+q 1 &x ne verir? || What does &x give?
+- x'in bir kopyasını || A copy of x
+* x'in bellekteki adresini || The address of x in memory
+- x'in mantıksal değilini || The logical opposite of x
+why: Bir evin kendisi değil, adresi gibi. Adresi alan aynı evi değiştirebilir. || Like a house's address and not the house. Whoever has the address can change the same house.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| x := 1
+| p := &x
+| *p = 5
+| fmt.Println(x)
+- 1 || 1
+- Bir bellek adresi || A memory address
+* 5 || 5
+why: *p, p'nin gösterdiği değerdir. p ile x aynı yere bakar. || *p is the value p points at. p and x look at the same place.
+
+q 1 Başlangıç değeri verilmemiş bir pointer nedir? || What is a pointer with no starting value?
+* nil || nil
+- 0 || 0
+- Boş bir nesne || An empty object
+why: C#'taki null'ın karşılığıdır. || It's the counterpart of null in C#.
+
+q 2 var u *User; fmt.Println(u.Name) ne yapar? || What does var u *User; fmt.Println(u.Name) do?
+- Boş bir satır yazar || It prints an empty line
+* Program panic ile durur || The program stops with a panic
+- Derlenmez || It doesn't compile
+why: "invalid memory address or nil pointer dereference" çıkar. Önce u != nil diye bak. || You get "invalid memory address or nil pointer dereference". Check u != nil first.
+
+q 2 Fonksiyonda yerel bir değişkenin adresini döndürmek güvenli midir? || Is it safe to return the address of a local variable?
+| func NewUser() *User {
+|     u := User{Name: "Ada"}
+|     return &u
+| }
+- Hayır, fonksiyon bitince bellek bozulur || No, the memory is ruined when it returns
+- Yalnızca u global ise || Only if u is global
+* Evet, Go değişkeni heap'e taşır || Yes, Go moves the variable to the heap
+why: C'dekinin tersine bu normal bir kalıptır. Kullanıldığı sürece bellek geri alınmaz. || Unlike in C, this is a normal pattern. The memory isn't reclaimed while it's in use.
+
+q 3 Go 1.26'dan beri new(30) ne döndürür? || What does new(30) return since Go 1.26?
+- 30 elemanlık bir slice || A slice of 30 elements
+* Değeri 30 olan bir *int || An *int whose value is 30
+- 30 byte'lık boş bellek || 30 bytes of empty memory
+why: JSON'daki isteğe bağlı alanlar için kullanışlıdır: Age: new(30). Eskiden yalnızca new(int) yazılabiliyordu. || It's handy for optional JSON fields: Age: new(30). Before, you could only write new(int).
+
+q 3 Parametreyi pointer yapmanın iyi nedeni hangisidir? || What is a good reason to make a parameter a pointer?
+* Fonksiyonun asıl değeri değiştirmesi || The function has to change the original
+- Pointer'ların her zaman hızlı olması || Pointers are always faster
+- Go'nun struct kopyalayamaması || Go can't copy structs
+why: Küçük struct'ı kopyalamak çoğu zaman daha ucuzdur, çünkü heap'e gerek kalmaz. || Copying a small struct is often cheaper, as it needs no heap.
+
+q 4 Bir fonksiyon hem *User hem error döndürüyor. Hangi sözleşme nil hatalarını azaltır? || A function returns both *User and error. Which contract cuts down on nil mistakes?
+- Bulunamayınca nil, nil döndürmek || Returning nil, nil when nothing is found
+- Hata olunca boş &User{} ve nil döndürmek || Returning an empty &User{} and nil on error
+* Hata nil ise kullanıcı asla nil değildir || If the error is nil, the user never is
+why: "Bulunamadı" için ErrNotFound döndür. nil, nil çağıranı her yerde ikinci bir denetime zorlar. || Return ErrNotFound for "not found". nil, nil forces a second check on every caller.
+
+i 2 Pointer nedir, ne zaman kullanırsın? || What is a pointer, and when do you use one?
++ Adres || An address
++ Paylaşılan ve değişen veri || Shared data that changes
++ İsteğe bağlı değer || Optional values
+
+i 3 Değer ile pointer arasında nasıl karar verirsin? || How do you decide between a value and a pointer?
++ Değişecek mi, kopyalanabilir mi (Mutex) || Will it change, may it be copied (Mutex)
++ Boyut ve ölçüm || Size, and measuring
++ Aynı tipte tutarlılık || Consistency within a type
+
+i 4 nil pointer hatalarını bir kod tabanında nasıl azaltırsın? || How do you cut nil pointer errors in a codebase?
++ Constructor ve geçerli zero value || Constructors and useful zero values
++ nil, nil döndürmemek || Not returning nil, nil
++ Statik analiz (nilaway, staticcheck) || Static analysis (nilaway, staticcheck)
+
+@topic go-defer | defer | defer
+doc: blog/defer-panic-and-recover
+doc: ref/spec
+match: defer, defer func()
+
+q 1 defer f.Close() ne zaman çalışır? || When does defer f.Close() run?
+- Hemen, o satırda || At once, on that line
+* Fonksiyon biterken || When the function ends
+- Program kapanırken || When the program closes
+why: Açtığın yerin hemen altına kapatmayı yazarsın ve unutmazsın. || You write the closing right below the opening and don't forget it.
+
+q 1 defer en çok ne için kullanılır? || What is defer mostly used for?
+* Kaynakları kapatmak || Closing resources
+- Kodu hızlandırmak || Speeding code up
+- Kodu belli saatte çalıştırmak || Running code at a set time
+why: Dosya, kilit ve veritabanı satırları için. C#'taki using'in yaptığı işi yapar. || For files, locks and database rows. It does the job of using in C#.
+
+q 1 Fonksiyon hata nedeniyle erken return ederse defer edilen kod çalışır mı? || If a function returns early because of an error, does the deferred code run?
+- Hayır, yalnızca son satıra ulaşırsa || No, only if it reaches the last line
+- Yalnızca hata nil ise || Only if the error is nil
+* Evet, her çıkışta çalışır || Yes, it runs on every way out
+why: Panic olsa bile çalışır. os.Exit ve log.Fatal ise defer'ları atlar. || It even runs on a panic. os.Exit and log.Fatal skip deferred calls, though.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| func f() {
+|     defer fmt.Print("a ")
+|     defer fmt.Print("b ")
+|     fmt.Print("c ")
+| }
+|
+| f()
+- a b c || a b c
+- c a b || c a b
+* c b a || c b a
+why: Son defer edilen ilk çalışır, üst üste konan tabaklar gibi. || The last one deferred runs first, like a stack of plates.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| func f() {
+|     x := 1
+|     defer fmt.Println(x)
+|     x = 2
+| }
+|
+| f()
+* 1 || 1
+- 2 || 2
+- 0 || 0
+why: Argümanlar defer satırında hesaplanır. Son değer gerekiyorsa defer func() { fmt.Println(x) }() yaz. || Arguments are worked out on the defer line. If you want the last value write defer func() { fmt.Println(x) }().
+
+q 3 Döngü içinde her dosya için defer f.Close() yazıldı. Sorun nedir? || defer f.Close() is written for each file in a loop. What is the problem?
+- defer döngü içinde derlenmez || defer doesn't compile in a loop
+* Dosyalar fonksiyon bitene kadar açık kalır || Files stay open until the function ends
+- Yalnızca ilk dosya kapanır || Only the first file is closed
+why: Binlerce dosyada açık dosya sınırına takılırsın. Döngü gövdesini ayrı fonksiyona al. || With thousands of files you hit the limit on open ones. Move the loop's body to its own function.
+
+q 3 resp, err := http.Get(url) sonrası defer resp.Body.Close() nereye yazılır? || After resp, err := http.Get(url), where does defer resp.Body.Close() go?
+- err kontrolünden önce || Before checking err
+- Fonksiyonun son satırına || On the function's last line
+* err kontrolünden hemen sonra || Right after checking err
+why: Hata varsa resp nil'dir ve resp.Body panic verir. || On an error resp is nil, and resp.Body panics.
+
+q 4 Yazılan dosyada defer f.Close() hangi hatayı gizleyebilir? || For a file being written, which error may defer f.Close() hide?
+* Verinin diske yazılamadığını || That data couldn't be written to disk
+- Dosyanın bulunamadığını || That the file wasn't found
+- Dosya adının yanlış olduğunu || That the file's name is wrong
+why: Bazı yazma hataları ancak Close'da ortaya çıkar. İsimli hatayla err = errors.Join(err, f.Close()) yaz. || Some write errors only show up in Close. With a named error write err = errors.Join(err, f.Close()).
+
+i 2 defer'ı C#'taki using ve finally ile karşılaştır. || Compare defer with using and finally in C#.
++ Fonksiyon sonunda çalışır, blok sonunda değil || Runs at the end of the function, not the block
++ Ters sıra || Reverse order
++ Açan satırın yanında durur || Sits next to the opening line
+
+i 3 defer'ın argümanları ne zaman hesaplanır, neden önemlidir? || When are defer's arguments worked out, and why does it matter?
++ defer satırında || On the defer line
++ Süre ölçümü: defer log(time.Now()) || Timing: defer log(time.Now())
++ Closure farkı || How a closure differs
+
+i 4 defer'ın çalışmadığı durumları ve etkisini anlat. || Explain when deferred calls don't run and what that causes.
++ os.Exit, log.Fatal, süreç öldürme || os.Exit, log.Fatal, a killed process
++ main'i run() error olarak bölmek || Splitting main into run() error
++ Kalıcı temizliği dışarıda sağlamak || Making lasting clean-up happen elsewhere
+
+@topic go-packages | Paketler ve görünürlük | Packages and visibility
+doc: doc/effective_go
+doc: doc/modules/layout
+match: func init(), internal/, _ "embed", import cycle
+
+q 1 Go'da bir isim paket dışından nasıl görünür olur? || How does a name become visible outside its package in Go?
+- public yazılarak || By writing public
+- export yazılarak || By writing export
+* Büyük harfle başlayarak || By starting with a capital letter
+why: GetUser dışarıdan kullanılabilir, getUser yalnızca paketin içinden. || GetUser can be used from outside, getUser only inside the package.
+
+q 1 Programın başladığı yer neresidir? || Where does a program start?
+* main paketindeki main fonksiyonu || The function main in package main
+- Klasördeki ilk dosya || The first file in the folder
+- go.mod dosyası || The file go.mod
+why: Kütüphanelerde main olmaz, onları başka paketler import eder. || Libraries have no main; other packages import them.
+
+q 1 Aynı klasördeki .go dosyaları için hangisi doğrudur? || Which is true of .go files in one folder?
+- Her biri ayrı bir pakettir || Each is a package of its own
+* Hepsi aynı paketi paylaşır || They all share one package
+- Birbirlerini import etmeleri gerekir || They have to import each other
+why: Paket klasördür. Dosyalar birbirinin küçük harfli isimlerini de görür. || The folder is the package. Files see one another's lower-case names too.
+
+q 2 Kullanılmayan import ne yapar? || What does an unused import do?
+- Programı yavaşlatır || It slows the program
+* Derlemeyi durdurur || It stops the build
+- Hiçbir şey || Nothing
+why: goimports bunu kaydederken düzeltir. Yalnızca yan etkisi gerekiyorsa import _ "paket" yazılır. || goimports fixes it when you save. If you only need its side effect write import _ "package".
+
+q 2 internal/ klasöründeki paketi kim import edebilir? || Who can import a package in an internal/ folder?
+- Yalnızca testler || Only tests
+- İnternetteki herkes || Anyone on the internet
+* Yalnızca üst klasörünün altındaki kod || Only code under its parent folder
+why: Kuralı derleyici uygular. Dışarıya söz vermediğin kodu oraya koy. || The compiler enforces the rule. Put code there that you make no promises about.
+
+q 3 orders paketi users'ı, users da orders'ı import ederse ne olur? || What happens if package orders imports users and users imports orders?
+- Go ikisini tek paket sayar || Go treats them as one package
+* "import cycle not allowed" hatası çıkar || You get the error "import cycle not allowed"
+- Program sonsuz döngüye girer || The program loops for ever
+why: Ortak tipi üçüncü bir pakete al ya da tüketen tarafta küçük bir interface tanımla. || Move the shared type to a third package, or define a small interface on the side that uses it.
+
+q 3 util ve common gibi paket adları neden önerilmez? || Why are package names such as util and common discouraged?
+* İçinde ne olduğunu söylemez, her şey birikir || They don't say what's inside, and everything piles up
+- Bu adlar Go'da ayrılmış kelimelerdir || Go reserves these names as keywords
+- Böyle paketler test edilemez || Packages like these can't be tested
+why: İsim çağrıda okunur: util.Format yerine money.Format. || The name is read at the call: money.Format, not util.Format.
+
+q 4 Bir paketin init() fonksiyonunda veritabanına bağlanmak neden kötüdür? || Why is it bad to connect to a database in a package's init()?
+- init yalnızca bir kez yazılabilir || init can only be written once
+- init main'den sonra çalışır || init runs after main
+* import etmek bile bağlantı ister, hata dönülemez || Even importing needs a connection, and it can't return errors
+why: Testler ve küçük araçlar da bozulur. Bağlantıyı main'de aç ve parametre olarak ver. || Tests and small tools break too. Open the connection in main and pass it as a parameter.
+
+i 2 Go'da görünürlük nasıl çalışır? || How does visibility work in Go?
++ Büyük ve küçük harf || Upper and lower case
++ Sınır pakettir, tip değil || The boundary is the package, not the type
++ internal || internal
+
+i 3 İyi bir paket sınırını nasıl çizersin? || How do you draw a good package boundary?
++ Tek amaç, anlamlı ad || One purpose, a telling name
++ Küçük dış yüzey || A small public surface
++ Döngü yoksa bağımlılık yönü açık || A clear direction with no cycles
+
+i 4 Go'da özelliğe göre paketlemeyi katmana göre paketleme ile karşılaştır. || Compare packages by feature with packages by layer in Go.
++ models ve handlers paketleri döngüye iter || models and handlers packages push towards cycles
++ Özellik paketi değişikliği bir yerde tutar || A feature package keeps change in one place
++ Küçük başla, gerektikçe böl || Start small, split when needed

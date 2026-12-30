@@ -1,0 +1,407 @@
+@topic go-passwords | Şifre saklama | Storing passwords
+doc: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+doc: https://pkg.go.dev/golang.org/x/crypto/argon2
+match: bcrypt.GenerateFromPassword(, bcrypt.CompareHashAndPassword(, argon2.IDKey(, x/crypto, password_hash, PasswordHash
+
+q 1 Şifreler veritabanında nasıl saklanır? || How are passwords stored in the database?
+- Düz metin olarak || As plain text
+- Base64 ile yazılarak || Written in Base64
+* Yavaş bir hash ile || With a slow hash
+why: Veritabanı çalınsa bile şifreler doğrudan okunamaz. || Even if the database is stolen, passwords can't be read directly.
+
+q 1 Go'da bcrypt ile şifre nasıl doğrulanır? || How do you check a password with bcrypt in Go?
+* bcrypt.CompareHashAndPassword ile || With bcrypt.CompareHashAndPassword
+- hash == password yazarak || By writing hash == password
+- bcrypt.Decrypt(hash) ile || With bcrypt.Decrypt(hash)
+why: Hash geri çevrilemez. err == nil ise şifre doğrudur. || A hash can't be reversed. If err == nil the password is right.
+
+q 1 Salt ne işe yarar? || What is a salt for?
+- Şifreyi daha kısa yapar || It makes the password shorter
+* Aynı şifrelere farklı hash verir || It gives equal passwords different hashes
+- Şifreyi unutanlara hatırlatır || It reminds people of forgotten passwords
+why: bcrypt salt'ı kendisi üretir ve hash'in içine yazar. || bcrypt makes the salt itself and writes it into the hash.
+
+q 2 SHA-256 şifre için neden uygun değildir? || Why doesn't SHA-256 suit passwords?
+- Sonucu geri çevrilebildiği için || Because its result can be reversed
+- Go'da bulunmadığı için || Because Go doesn't have it
+* Çok hızlı olduğu için || Because it's very fast
+why: Saldırgan saniyede milyarlarca deneme yapar. Argon2id ve bcrypt bilerek yavaştır. || An attacker tries billions a second. Argon2id and bcrypt are slow on purpose.
+
+q 2 bcrypt 72 byte'tan uzun şifrede Go'da ne yapar? || What does bcrypt do in Go with a password over 72 bytes?
+* Hata döndürür || It returns an error
+- Sessizce hash'ler || It hashes it silently
+- Program çöker || The program crashes
+why: ErrPasswordTooLong gelir. Bu hatayı yakala ya da sınırı olmayan argon2id'yi kullan. || You get ErrPasswordTooLong. Handle it, or use argon2id, which has no such limit.
+
+q 3 Girişte "kullanıcı yok" ile "şifre yanlış" neden ayrı söylenmez? || Why not tell "no such user" apart from "wrong password" at sign-in?
+- Mesajları başka dillere çevirmek zor olduğu için || Because the messages are hard to translate
+* Hangi e-postaların kayıtlı olduğu öğrenilir || It tells people which emails are registered
+- HTTP iki farklı mesajı desteklemez || HTTP doesn't support two messages
+why: Süre de ele verir: kullanıcı yoksa sahte bir hash ile yine karşılaştırma yap. || Timing gives it away too: if there's no user, still compare with a fake hash.
+
+q 3 Şifre sıfırlama token'ı nasıl üretilmeli? || How should you make a password reset token?
+- math/rand ile || With math/rand
+- Kullanıcı id'si ve saatle || From the user's id and the time
+* crypto/rand ile || With crypto/rand
+why: Go 1.24'ten beri rand.Text() yeterlidir. Veritabanında token'ın hash'ini tut, kısa süreli ve tek kullanımlık yap. || Since Go 1.24 rand.Text() is enough. Keep the token's hash in the database, and make it short-lived and single-use.
+
+q 4 Giriş uç noktasına aynı anda 200 istek gelince servis bellekten ölüyor. Argon2id 64 MB kullanıyor. Çözüm? || A service runs out of memory when 200 sign-ins arrive at once. Argon2id uses 64 MB. What is the fix?
+* Aynı anda çalışan hash sayısını sınırlamak || Limit how many hashes run at once
+- Şifreleri SHA-256 ile saklamaya geçmek || Switch to storing passwords with SHA-256
+- Garbage collector'ı giriş sırasında kapatmak || Turn the garbage collector off at sign-in
+why: 200 × 64 MB yaklaşık 13 GB eder. Semaphore ve rate limit koy, bellek ayarını OWASP'ın önerdiği sınırlarda seç. || 200 × 64 MB is about 13 GB. Add a semaphore and rate limits, and choose memory within what OWASP recommends.
+
+i 2 Kayıt ve giriş akışında şifreyi nasıl işlersin? || How do you handle passwords in sign-up and sign-in?
++ Hash'leme || Hashing
++ Karşılaştırma || Comparing
++ Log'a yazmamak || Not logging them
+
+i 3 Hash ayarını sonradan nasıl güçlendirirsin? || How do you strengthen hash settings later?
++ Hash içindeki ayarı okuma (bcrypt.Cost) || Reading the setting in the hash (bcrypt.Cost)
++ Başarılı girişte yeniden hash'leme || Hashing again at a successful sign-in
++ Süreyi ölçme || Measuring the time
+
+i 4 Kendi giriş sistemini mi yazarsın, hazır kimlik servisi mi kullanırsın? || Do you write your own sign-in or use an identity service?
++ OIDC, MFA, passkey || OIDC, MFA, passkeys
++ Bakım ve sorumluluk || Upkeep and liability
++ Taşınabilirlik ve maliyet || Portability and cost
+
+@topic go-jwt | JWT | JWT
+doc: https://pkg.go.dev/github.com/golang-jwt/jwt/v5
+doc: https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html
+match: jwt.ParseWithClaims(, jwt.NewWithClaims(, jwt.RegisteredClaims, jwt.WithValidMethods(, SignedString(, golang-jwt, Bearer
+
+q 1 JWT'nin içindeki bilgi gizli midir? || Is the information inside a JWT secret?
+- Evet, şifrelenmiştir || Yes, it's encrypted
+* Hayır, herkes okuyabilir || No, anyone can read it
+- Yalnızca Go okuyabilir || Only Go can read it
+why: Token imzalıdır, şifreli değil. İçine şifre ya da özel bilgi koyma. || A token is signed, not encrypted. Don't put passwords or private data in it.
+
+q 1 JWT'deki imza neyi kanıtlar? || What does the signature in a JWT prove?
+- Token'ın hiç süresinin dolmayacağını || That the token never expires
+- Kullanıcının şifresinin güçlü olduğunu || That the user's password is strong
+* Token'ın değiştirilmediğini || That the token wasn't changed
+why: Anahtarı bilmeyen biri geçerli bir imza üretemez. || Nobody without the key can make a valid signature.
+
+q 1 exp alanı ne içindir? || What is the field exp for?
+* Token'ın bitiş zamanı için || For when the token expires
+- Kullanıcının deneyimi için || For the user's experience
+- Token'ın sürüm numarası için || For the token's version number
+why: Çalınan bir token kısa süre sonra işe yaramaz olur. || A stolen token becomes useless after a short time.
+
+q 2 jwt.WithValidMethods([]string{"HS256"}) neden yazılır? || Why do you write jwt.WithValidMethods([]string{"HS256"})?
+- Token daha kısa olsun diye || So the token is shorter
+* Yalnızca beklenen imza türü kabul edilsin diye || So only the expected kind of signature is accepted
+- Token her istekte kendiliğinden yenilensin diye || So the token renews itself on each request
+why: Türü token'ın kendisi söyler ve saldırgan bunu değiştirebilir. || The token itself names the kind, and an attacker can change that.
+
+q 2 golang-jwt'de exp alanı hiç olmayan token varsayılan olarak ne olur? || What happens by default in golang-jwt to a token with no exp?
+- Reddedilir || It's refused
+- 1 saat geçerlidir || It's valid for 1 hour
+* Kabul edilir || It's accepted
+why: jwt.WithExpirationRequired() ekleyerek zorunlu yap. || Make it required by adding jwt.WithExpirationRequired().
+
+q 3 Kullanıcı çıkış yaptı ama access token hâlâ çalışıyor. Neden? || A user signed out, but the access token still works. Why?
+* Sunucu token'ı saklamaz, süresine kadar geçerlidir || The server doesn't store it, so it's valid until it expires
+- Go çıkış isteklerini hep en son sıraya koyar || Go always puts sign-out requests last in line
+- Çıkış yalnızca yönetici için çalışır || Signing out only works for administrators
+why: Access token'ı kısa tut (5–15 dk), refresh token'ı sunucuda sakla ve çıkışta sil. || Keep access tokens short (5–15 min), and store refresh tokens on the server and delete them at sign-out.
+
+q 3 Tarayıcı uygulamasında refresh token en güvenli nerede durur? || Where is a refresh token safest in a browser app?
+- localStorage içinde || In localStorage
+* HttpOnly, Secure cookie'de || In an HttpOnly, Secure cookie
+- Adres çubuğundaki sorgu metninde || In the query text of the address
+why: JavaScript HttpOnly cookie'yi okuyamaz, XSS ile çalınması zorlaşır. CSRF'e karşı SameSite da ayarla. || JavaScript can't read an HttpOnly cookie, so XSS can hardly steal it. Set SameSite too against CSRF.
+
+q 4 Mikroservislerde HS256 yerine RS256 ya da ES256 neden seçilir? || Why choose RS256 or ES256 over HS256 with microservices?
+- İçerik de şifrelenmiş olur || The content gets encrypted as well
+- Token'lar daha kısa ve hızlı olur || Tokens get shorter and faster
+* Servisler yalnızca doğrular, token üretemez || Services can only verify, not make tokens
+why: HS256'da her servis aynı gizli anahtarı bilir ve biri sızarsa herkes token üretebilir. Açık anahtarlar JWKS ile dağıtılır. || With HS256 every service knows the same secret, and one leak lets anyone make tokens. Public keys are shared through JWKS.
+
+i 2 JWT ile giriş akışını anlat. || Describe signing in with a JWT.
++ Şifre denetimi ve imzalama || Checking the password and signing
++ Authorization: Bearer || Authorization: Bearer
++ Middleware'de doğrulama || Verifying in middleware
+
+i 3 JWT ile sunucu oturumunu karşılaştır. || Compare JWTs with server sessions.
++ İptal kolaylığı || How easily they're revoked
++ Durum ve ölçekleme || State and scaling
++ Tek web uygulamasında oturum yeterli || A session is enough for one web app
+
+i 4 İmza anahtarını kesintisiz nasıl değiştirirsin? || How do you rotate a signing key without downtime?
++ kid başlığı || The kid header
++ Bir süre iki anahtarı da kabul || Accepting both keys for a while
++ JWKS önbellek süresi || How long the JWKS is cached
+
+@topic go-authorization | Yetki ve kaynak sahipliği | Permissions and resource ownership
+doc: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+doc: https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+match: http.StatusForbidden, http.StatusUnauthorized, RequireRole(, requireRole(, CanEdit(, UserFrom(, OwnerID, owner_id
+
+q 1 Kimlik doğrulama ile yetkilendirme farkı nedir? || How do authentication and authorization differ?
+- İkisi aynı şeyin iki adıdır || They're two names for one thing
+- Biri web, öteki mobil içindir || One is for the web, the other for mobile
+* Biri kim olduğun, öteki ne yapabildiğin || One is who you are, the other what you may do
+why: Binaya kartla girmek kimlik, kasayı açabilmek yetkidir. || Getting into the building with a card is identity, being able to open the safe is permission.
+
+q 1 Giriş yapmamış kullanıcıya hangi kod döner? || Which code does someone who isn't signed in get?
+* 401 || 401
+- 403 || 403
+- 500 || 500
+why: 403, kim olduğun belli ama iznin yok demektir. || A 403 means we know who you are, but you aren't allowed.
+
+q 1 Kullanıcı /orders/57 adresindeki sayıyı 58 yaparsa ne denetlenmeli? || A user changes /orders/57 to 58. What must be checked?
+- Sayının çift olup olmadığı || Whether the number is even
+* Siparişin o kullanıcıya ait olduğu || That the order belongs to that user
+- Tarayıcının güncel olduğu || That the browser is up to date
+why: En sık API açığı budur (BOLA ya da IDOR). || This is the most common hole in APIs (BOLA or IDOR).
+
+q 2 Sahipliği denetlemenin en sağlam yolu hangisidir? || What is the most solid way to check ownership?
+- Tahmini zor id'ler kullanmak || Using ids that are hard to guess
+- Düğmeyi sayfada gizlemek || Hiding the button on the page
+* WHERE id = $1 AND user_id = $2 || WHERE id = $1 AND user_id = $2
+why: Başkasının kaydı hiç okunmaz. UUID yalnızca tahmini zorlaştırır, denetimin yerini tutmaz. || Someone else's record is never read. A UUID only makes guessing harder and doesn't replace the check.
+
+q 2 Rol denetimi Go'da genellikle nereye konur? || Where does a role check usually go in Go?
+* Middleware'e: requireRole("admin", h) || In middleware: requireRole("admin", h)
+- main fonksiyonunun sonuna || At the end of the main function
+- go.mod dosyasındaki role satırına || In a role line in the file go.mod
+why: Rol adrese bakarak denetlenir. Kaynağa bağlı kurallar ise servis katmanında olmalıdır. || A role is checked by address. Rules that depend on the resource belong in the service layer.
+
+q 3 Başkasının siparişi istenince neden 403 yerine 404 döndürülebilir? || Why may you return a 404 and not a 403 for someone else's order?
+- 403 kodu Go'nun paketlerinde olmadığı için || Because Go's packages have no code 403
+* Kaydın var olduğu belli olmasın diye || So it isn't revealed that the record exists
+- 404 daha hızlı gönderildiği için || Because a 404 is sent faster
+why: GitHub da özel depolar için böyle yapar. Kararı bütün API'de aynı uygula. || GitHub does this for private repositories too. Apply the choice alike across the API.
+
+q 3 Yetki, JWT içindeki role alanından okunuyor. Rolü alınan kullanıcı ne yapabilir? || Permissions are read from the role field in the JWT. What can a user do after losing the role?
+- Hiçbir şey, token hemen bozulur || Nothing, the token breaks at once
+- Rolünü bir istekle kendisine geri verebilir || They can give themselves the role with a request
+* Token bitene kadar eski yetkisini kullanır || Use the old permission until the token expires
+why: Süreyi kısa tut, önemli işlemlerde rolü veritabanından denetle. || Keep the lifetime short and check the role in the database for important actions.
+
+q 4 Çok kiracılı serviste bir sorguda tenant_id unutulursa zarar nasıl sınırlanır? || In a multi-tenant service, how do you limit the harm if tenant_id is forgotten in a query?
+* PostgreSQL row-level security ile ikinci bir kat koyarak || With a second layer: PostgreSQL row-level security
+- Tablolardaki bütün index'leri kaldırarak || By removing all indexes from the tables
+- Her sorgunun sonucunu log dosyasına yazarak || By writing each query's result to the log
+why: Transaction başında set_config('app.tenant', $1, true) ile kiracı seçilir. Uygulama kullanıcısı tablonun sahibi olmamalı, yoksa kural atlanır. || At the start of the transaction you pick the tenant with set_config('app.tenant', $1, true). The app's user mustn't own the table, or the rule is skipped.
+
+i 2 Bir uç noktayı yalnızca sahibine nasıl açarsın? || How do you open an endpoint only to the owner?
++ Kullanıcıyı context'ten alma || Getting the user from the context
++ Sorguda sahiplik || Ownership in the query
++ 404 ya da 403 || 404 or 403
+
+i 3 Rol tabanlı ile kaynak tabanlı yetkiyi karşılaştır. || Compare role-based with resource-based permissions.
++ Rol: genel sınır || Roles: a general limit
++ Kaynak: sahiplik ve paylaşım || Resources: ownership and sharing
++ İkisi birlikte || Both together
+
+i 4 Yetki kurallarını büyüyen bir sistemde nasıl yönetirsin? || How do you manage permission rules in a growing system?
++ Tek yerde politika || Policy in one place
++ OPA ya da OpenFGA gibi araçlar || Tools such as OPA or OpenFGA
++ Varsayılan ret ve testler || Deny by default, and tests
+
+@topic go-injection | Injection ve girdi güvenliği | Injection and input safety
+doc: doc/database/sql-injection
+doc: https://pkg.go.dev/html/template
+match: html/template, text/template, exec.Command(, exec.CommandContext(, template.HTML(, template.ParseFS(, fmt.Sprintf("SELECT
+
+q 1 fmt.Sprintf("SELECT * FROM users WHERE name = '%s'", name) neden tehlikelidir? || Why is fmt.Sprintf("SELECT * FROM users WHERE name = '%s'", name) dangerous?
+- Sprintf çok yavaş olduğu için || Because Sprintf is very slow
+* name içine SQL yazılabildiği için || Because SQL can be written in name
+- %s yalnızca sayı aldığı için || Because %s only takes numbers
+why: ' OR '1'='1 gibi bir girdi bütün satırları getirir. Değeri $1 ile ayrı gönder. || Input such as ' OR '1'='1 returns every row. Send the value separately with $1.
+
+q 1 Go'da HTML sayfası üretirken hangi paket kullanılmalı? || Which package should you use in Go to produce HTML pages?
+- text/template || text/template
+- fmt || fmt
+* html/template || html/template
+why: Kullanıcının yazdığı <script> etiketini zararsız metne çevirir. || It turns a <script> tag typed by a user into harmless text.
+
+q 1 XSS saldırısında ne olur? || What happens in an XSS attack?
+* Saldırganın script'i başkasının sayfasında çalışır || An attacker's script runs in someone else's page
+- Sunucunun diski uzaktan silinir || The server's disk is wiped remotely
+- Veritabanı şifresi değiştirilir || The database password is changed
+why: Script kullanıcının adına istek atabilir. || The script can send requests as that user.
+
+q 2 Sıralama sütunu kullanıcıdan geliyor: ORDER BY $1 neden işe yaramaz? || The sort column comes from the user. Why doesn't ORDER BY $1 work?
+- ORDER BY parametreyle hata verir || ORDER BY fails with a parameter
+* Parametre sütun adı değil, sabit bir metin sayılır || The parameter counts as a fixed text, not a column name
+- Parametre yalnızca ilk sütuna göre sıralar || The parameter only sorts by the first column
+why: Hata da vermez, yalnızca sıralamaz. İzin verilen adları bir map'te tut ve oradan seç. || It gives no error either, it just doesn't sort. Keep the allowed names in a map and choose from there.
+
+q 2 template.HTML(userInput) yazmak ne yapar? || What does writing template.HTML(userInput) do?
+- Girdiyi temizler, zararsız yapar || It cleans the input and makes it safe
+- Girdiyi Markdown'a dönüştürür || It converts the input to Markdown
+* "Bu güvenli" deyip korumayı kapatır || It says "this is safe" and turns protection off
+why: Yalnızca kendi ürettiğin ya da bir temizleyiciden (bluemonday) geçmiş HTML için kullan. || Only use it for HTML you made yourself or that went through a sanitizer (bluemonday).
+
+q 3 exec.Command("convert", dosya) kabuk üzerinden çalışmaz. Geriye hangi risk kalır? || exec.Command("convert", file) doesn't go through a shell. What risk is left?
+* "-" ile başlayan adın seçenek sayılması || A name starting with "-" being taken as an option
+- ";" ile ikinci bir komutun çalışması || A second command running after ";"
+- Go programının dosyayı kilitlemesi || The Go program locking the file
+why: Adı kendin üret ya da başına ./ ve -- koy. "sh", "-c" ile metin birleştirirsen ; de tehlikeli olur. || Make the name yourself, or put ./ and -- before it. If you join text for "sh", "-c", then ; is dangerous too.
+
+q 3 Kullanıcının verdiği adrese sunucudan istek atılıyor. Saldırgan neyi hedefler? || The server sends a request to an address from the user. What does an attacker aim for?
+- Kullanıcının tarayıcı geçmişini ve sekmelerini || The user's browser history and tabs
+* İç ağdaki servisleri ve bulut metadata adresini || Services inside the network and the cloud's metadata address
+- Sunucudaki Go'nun sürümünü düşürmeyi || Downgrading Go on the server
+why: Buna SSRF denir. 169.254.169.254 anahtar sızdırabilir. || This is SSRF. 169.254.169.254 may leak keys.
+
+q 4 SSRF'e karşı önce DNS ile adrese bakılıp sonra istek atılıyor. Neden yetmez? || Against SSRF, the address is looked up in DNS first and then the request is sent. Why isn't that enough?
+- DNS sorguları Go'da önbelleğe alınamaz || DNS queries can't be cached in Go
+- İç ağ adresleri her zaman HTTPS kullanır || Inner addresses always use HTTPS
+* DNS cevabı iki adım arasında değişebilir || The DNS answer may change between the two steps
+why: Denetimi bağlantı anında yap: net.Dialer'ın Control fonksiyonu gerçek IP'yi görür. Yönlendirmeleri de denetle. || Check at the moment of connecting: the Control function of net.Dialer sees the real IP. Check redirects too.
+
+i 2 SQL injection'ı Go'da nasıl önlersin? || How do you prevent SQL injection in Go?
++ Parametreler || Parameters
++ Sprintf ile SQL kurmamak || Not building SQL with Sprintf
++ Sütun adları için izin listesi || An allow list for column names
+
+i 3 Dosya yüklemede hangi denetimleri yaparsın? || Which checks do you make on uploads?
++ Boyut || Size
++ İçerikten tür (http.DetectContentType) || Type from the content (http.DetectContentType)
++ Yeni ad ve ayrı alan adı || A new name and a separate domain
+
+i 4 Güvenlik açıklarını ekip düzeyinde nasıl azaltırsın? || How do you cut security holes across a team?
++ Güvenli yardımcı fonksiyonlar || Safe helper functions
++ gosec ve kod incelemesi || gosec and code review
++ CSP gibi ikinci katlar || Second layers such as CSP
+
+@topic go-cors-csrf | CORS ve CSRF | CORS and CSRF
+doc: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
+doc: https://pkg.go.dev/net/http
+match: Access-Control-Allow-Origin, http.NewCrossOriginProtection(, http.CrossOriginProtection, SameSite, rs/cors, http.SetCookie(, Sec-Fetch-Site
+
+q 1 CORS'u kim uygular? || Who enforces CORS?
+* Tarayıcı || The browser
+- Veritabanı || The database
+- Go derleyicisi || The Go compiler
+why: curl ya da başka bir sunucu CORS'a takılmaz. Bu yüzden CORS yetki denetiminin yerini tutmaz. || curl or another server isn't stopped by CORS. So CORS doesn't replace checking permissions.
+
+q 1 app.com'daki sayfa api.com'dan veri okumak istiyor. Ne gerekir? || A page on app.com wants to read data from api.com. What is needed?
+- app.com'un şifresini paylaşması || app.com sharing its password
+* api.com'un izin veren başlık göndermesi || A header from api.com that allows it
+- İki sitenin aynı dilde yazılması || Both sites written in one language
+why: Access-Control-Allow-Origin: https://app.com başlığı gönderilir. || It sends the header Access-Control-Allow-Origin: https://app.com.
+
+q 1 CSRF saldırısı neye dayanır? || What does a CSRF attack rely on?
+- Kullanıcının zayıf şifresine || The user's weak password
+- Sunucunun yavaş olmasına || The server being slow
+* Tarayıcının cookie'yi kendiliğinden göndermesine || The browser sending cookies by itself
+why: Kötü bir site, giriş yaptığın siteye senin adına form gönderebilir. || A bad site can send a form to a site where you're signed in, as you.
+
+q 2 Tarayıcı neden önce bir OPTIONS isteği gönderir? || Why does the browser send an OPTIONS request first?
+- Sunucunun cevap hızını ölçmek için || To measure how fast the server answers
+* Asıl istek için izin sormak için || To ask permission for the real request
+- Cookie'leri silmek için || To delete cookies
+why: Buna preflight denir. Kimlik denetleyen middleware'den önce cevaplanmalıdır, çünkü token taşımaz. || It's called a preflight. It must be answered before the auth middleware, as it carries no token.
+
+q 2 Go 1.25'teki http.CrossOriginProtection ne yapar? || What does http.CrossOriginProtection do in Go 1.25?
+* Başka siteden gelen POST gibi istekleri reddeder || It refuses requests such as POST from other sites
+- Bütün sitelere okuma için CORS izni verir || It gives every site CORS permission to read
+- Her formun içine gizli bir token koyar || It puts a hidden token in each form
+why: Tarayıcının Sec-Fetch-Site ve Origin başlıklarına bakar, token gerekmez. GET istekleri geçer. || It looks at the browser's Sec-Fetch-Site and Origin headers, with no token needed. GET requests pass.
+
+q 3 Gelen Origin'i olduğu gibi geri yazıp Allow-Credentials: true göndermek ne demektir? || What does it mean to echo the incoming Origin with Allow-Credentials: true?
+- CORS'un tamamen kapatılması demektir || That CORS is fully turned off
+- Yalnızca kendi sitenin kabul edilmesi demektir || That only your own site is accepted by the API
+* Her sitenin kullanıcının verisini okuyabilmesi demektir || That any site can read the user's data
+why: Origin'i sabit bir listeyle tam olarak karşılaştır. HasPrefix de yanlıştır: app.com.evil.com geçer. || Compare the Origin exactly against a fixed list. HasPrefix is wrong too: app.com.evil.com gets through.
+
+q 3 API yalnızca Authorization: Bearer başlığı kullanıyor. CSRF riski nedir? || An API uses only the header Authorization: Bearer. What is the CSRF risk?
+- Çok yüksektir, her site token'ı kendisi gönderir || Very high, as any site sends the token by itself
+* Çok düşüktür, tarayıcı bu başlığı kendisi eklemez || Very low, as browsers don't add it by themselves
+- Yalnızca GET isteklerinde yüksektir || High, but only for GET requests
+why: Risk cookie ile başlar. Bearer'da ise asıl dikkat XSS'e verilir. || The risk begins with cookies. With Bearer the main worry is XSS.
+
+q 4 GET /account/delete?id=5 uç noktası SameSite=Lax cookie ile korunuyor. Neden hâlâ açık? || GET /account/delete?id=5 is protected by a SameSite=Lax cookie. Why is it still open?
+* Lax, bağlantıya tıklanan GET isteklerinde cookie'yi gönderir || Lax sends the cookie on GET requests from a clicked link
+- Lax yalnızca Safari tarayıcısında geçerlidir || Lax only counts in the Safari browser
+- Go, SameSite değerini cookie'ye yazmaz ve uyarmaz || Go doesn't write SameSite to the cookie, nor warn
+why: Durum değiştiren işlem GET olmamalı. CrossOriginProtection da GET'i güvenli sayar. || Nothing that changes state should be a GET. CrossOriginProtection counts GET as safe too.
+
+i 2 CORS ile CSRF arasındaki fark nedir? || How do CORS and CSRF differ?
++ CORS okuma izni verir || CORS gives permission to read
++ CSRF istemeden işlem yaptırır || CSRF makes you act without meaning to
++ Cookie'nin rolü || The role of cookies
+
+i 3 Ayrı alan adındaki SPA için ayarları anlat. || Describe the settings for an SPA on another domain.
++ Origin listesi || A list of origins
++ Cookie ve SameSite || Cookies and SameSite
++ Preflight önbelleği || Caching preflights
+
+i 4 Oturum cookie'si olan bir uygulamayı katman katman nasıl korursun? || How do you protect an app with session cookies in layers?
++ HttpOnly, Secure, SameSite, __Host- || HttpOnly, Secure, SameSite, __Host-
++ CrossOriginProtection || CrossOriginProtection
++ CSP ve önemli işlemde yeniden doğrulama || CSP, and signing in again for important actions
+
+@topic go-rate-limit | Rate limit ve API güvenliği | Rate limits and API security
+doc: https://pkg.go.dev/golang.org/x/time/rate
+doc: doc/security/best-practices
+match: rate.NewLimiter(, limiter.Allow(), rate.Limiter, rate.Every(, http.StatusTooManyRequests, X-Forwarded-For, r.RemoteAddr
+
+q 1 Rate limit ne yapar? || What does a rate limit do?
+- Aynı anda bağlı kullanıcı sayısını gösterir || It shows how many users are connected
+- İnternet hızını artırır || It makes the internet faster
+* Belli sürede yapılan istek sayısını sınırlar || It limits requests in a given time
+why: Şifre denemelerini ve aşırı kullanımı yavaşlatır. || It slows down password guessing and overuse.
+
+q 1 Sınır aşılınca hangi kod döner? || Which code is returned over the limit?
+* 429 Too Many Requests || 429 Too Many Requests
+- 404 Not Found || 404 Not Found
+- 201 Created || 201 Created
+why: Retry-After başlığıyla ne zaman yeniden deneneceğini de söyle. || Say when to try again with a Retry-After header.
+
+q 1 Hangi uç nokta en sıkı sınırı hak eder? || Which endpoint deserves the strictest limit?
+- Ana sayfa || The home page
+* Giriş (login) || Sign-in (login)
+- Logo resmi || The logo image
+why: Saldırganlar burada şifre dener. || That's where attackers try passwords.
+
+q 2 rate.NewLimiter(5, 20) ne demektir? || What does rate.NewLimiter(5, 20) mean?
+- En az 5, en çok 20 kullanıcı || At least 5 and at most 20 users
+- 5 dakikada 20 istek || 20 requests every 5 minutes
+* Saniyede 5 istek, birikmiş en çok 20 || 5 requests a second, with up to 20 saved up
+why: Kova örneği: saniyede 5 jeton dolar, kova 20 jeton alır, her istek bir jeton harcar. || Think of a bucket: 5 tokens drop in each second, it holds 20, and each request takes one.
+
+q 2 limiter.Allow() ile limiter.Wait(ctx) farkı nedir? || How do limiter.Allow() and limiter.Wait(ctx) differ?
+* Allow hemen cevap verir, Wait sırasını bekler || Allow answers at once, Wait waits its turn
+- Allow herkese açıktır, Wait ücretlidir || Allow is free for all, Wait must be paid for
+- Allow istemcide, Wait sunucuda çalışır || Allow runs in the client, Wait on the server
+why: Gelen isteği reddederken Allow, dış API'yi çağırırken Wait uygundur. || Allow suits refusing incoming requests, and Wait suits calling an outside API.
+
+q 3 Limiter 6 pod'da bellekte tutuluyor. Kullanıcı sınırı gerçekte ne olur? || The limiter is kept in memory on 6 pods. What is the user's real limit?
+- Hiç uygulanmaz || It's never applied
+* 6 katına kadar çıkabilir || Up to 6 times as high
+- 6'da birine düşer || A sixth of it
+why: Her pod kendi sayar. Kesin sınır için Redis gibi ortak bir yer ya da API gateway kullan. || Each pod counts for itself. For an exact limit use a shared place such as Redis, or an API gateway.
+
+q 3 IP başına map[string]*rate.Limiter tutuluyor. Neyi unutmamalı? || A map[string]*rate.Limiter is kept per IP. What mustn't be forgotten?
+- Map'in alfabetik sıralanmasını || Sorting the map alphabetically
+- Her istekte yeni map oluşturmayı || Making a new map on each request
+* Mutex'i ve eski kayıtların silinmesini || A mutex, and deleting old entries
+why: Map eşzamanlı yazmada çöker. Temizlenmezse saldırgan farklı adreslerle belleği doldurur. || A map crashes on concurrent writes. Without cleaning, an attacker fills memory with different addresses.
+
+q 4 Rate limit X-Forwarded-For'un ilk değerine göre yapılıyor. Sorun nedir? || A rate limit uses the first value of X-Forwarded-For. What is the problem?
+* İstemci bu başlığı kendisi yazıp sınırı atlar || Clients can write the header themselves and get round it
+- Başlık yalnızca HTTPS olmadan gönderilir || The header is only sent without HTTPS
+- Go bu başlığı güvenlik için siler || Go deletes this header for safety
+why: Yalnızca kendi vekilinin eklediği değere, yani sağdan sayarak güven. Mümkünse IP yerine hesaba göre sınırla. || Only trust what your own proxy added, counting from the right. Where you can, limit by account and not IP.
+
+i 2 Token bucket'ı basitçe anlat. || Explain a token bucket simply.
++ Dolma hızı || The refill rate
++ Kova boyutu || The bucket's size
++ Boşsa ret || Refused when empty
+
+i 3 Giriş uç noktasını kaba kuvvete karşı nasıl korursun? || How do you protect sign-in against brute force?
++ Hesap ve IP sınırı || Limits per account and per IP
++ Artan bekleme, kilitlemenin sakıncası || Growing waits, and the harm in lockouts
++ MFA || MFA
+
+i 4 Bir Go API'sini yayına almadan önce güvenlik listende ne olur? || What is on your security list before releasing a Go API?
++ Zaman aşımı ve boyut sınırları || Timeouts and size limits
++ Yetki testleri || Tests of permissions
++ govulncheck, log, gizli bilgi || govulncheck, logs, secrets

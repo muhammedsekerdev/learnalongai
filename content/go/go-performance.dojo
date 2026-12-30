@@ -1,0 +1,208 @@
+@topic go-gc | Garbage collector ayarları | Tuning the garbage collector
+doc: doc/gc-guide
+doc: blog/greenteagc
+match: GOGC, GOMEMLIMIT, debug.SetGCPercent(, debug.SetMemoryLimit(, runtime.GC(), sync.Pool, runtime.ReadMemStats(
+
+q 1 Garbage collector ne yapar? || What does the garbage collector do?
+- Diskteki eski dosyaları siler || It deletes old files on disk
+* Artık kullanılmayan belleği geri alır || It takes back memory no longer in use
+- Kullanılmayan kodu projeden çıkarır || It removes unused code from the project
+why: Go'da belleği elle serbest bırakmazsın, C#'ta olduğu gibi. || In Go you don't free memory by hand, just as in C#.
+
+q 1 Daha az nesne oluşturmak GC'yi nasıl etkiler? || How does making fewer objects affect the GC?
+* GC daha seyrek çalışır || The GC runs less often
+- GC tamamen kapanır || The GC turns off
+- GC daha çok bellek ister || The GC wants more memory
+why: En iyi ayar çoğu zaman gereksiz bellek ayırmayı azaltmaktır. || The best tuning is mostly to cut needless allocation.
+
+q 1 GOGC ayarının varsayılan değeri kaçtır? || What is the default value of GOGC?
+- 0 || 0
+- 50 || 50
+* 100 || 100
+why: Canlı bellek yaklaşık %100 büyüyünce yeni tur başlar. || A new cycle starts once live memory has grown by about 100%.
+
+q 2 GOGC=200 yapmak neyi değiştirir? || What does setting GOGC=200 change?
+- Program en çok 200 MB kullanır || The program uses 200 MB at most
+* GC azalır, bellek kullanımı artar || Less GC, more memory used
+- GC saniyede 200 kez çalışır || The GC runs 200 times a second
+why: İşlemci ile bellek arasında bir takastır. || It's a trade between CPU and memory.
+
+q 2 GOMEMLIMIT ne içindir? || What is GOMEMLIMIT for?
+- Tek bir nesnenin boyutunu sınırlamak || Limiting the size of one object
+- Goroutine sayısını belirlemek || Setting the number of goroutines
+* Sınıra yaklaşınca GC'yi sıklaştırmak || Running the GC more as the limit nears
+why: Yumuşak bir sınırdır. Container sınırının biraz altına ayarlanır (örneğin %90). || It's a soft limit. You set it a little under the container's limit (90%, say).
+
+q 3 GOMEMLIMIT canlı veriden küçük seçilirse ne olur? || What happens if GOMEMLIMIT is set below the live data?
+* GC durmadan çalışır, program çok yavaşlar || The GC runs non-stop and the program crawls
+- Program hemen kapanır, hata yazar || The program stops at once with an error
+- Fazla veri otomatik olarak diske taşınır, hız düşer || The extra data moves to disk by itself and speed drops
+why: GC işlemcinin yaklaşık yarısıyla sınırlanır ama yine de sürünür. Belleği artır ya da veriyi azalt. || The GC is capped at about half the CPU, but it still crawls. Add memory or cut the data.
+
+q 3 sync.Pool ne zaman yararlıdır? || When is sync.Pool useful?
+- Veritabanı bağlantılarını açık tutup saklarken || When keeping database connections open
+* Sık oluşturulan geçici tamponlarda || For temporary buffers made very often
+- Kalıcı bir cache kurarken || When building a lasting cache
+why: GC havuzu boşaltabilir, bu yüzden bağlantı ve cache için uygun değildir. Geri koymadan önce Reset et. || The GC may empty the pool, so it doesn't suit connections or caches. Reset items before putting them back.
+
+q 4 Servis canlıda OOM ile ölüyor ama heap profili 200 MB, sınır 512 MB. Nereye bakarsın? || A service dies of OOM in production, yet the heap profile shows 200 MB and the limit is 512 MB. Where do you look?
+- Yalnızca heap'te en çok yer tutan tek struct'a || Only at the single struct that holds the most heap
+- Heap profili yanlıştır, dikkate almam || The heap profile is wrong, so ignore it
+* Goroutine stack'leri, cgo ve GC öncesi tepe değere || Goroutine stacks, cgo and the peak before a GC
+why: GOGC=100 ile 200 MB canlı veri 400 MB'a çıkabilir. runtime/metrics bellek türlerini ayrı gösterir. || With GOGC=100, 200 MB of live data can reach 400 MB. runtime/metrics shows the kinds of memory apart.
+
+i 2 Go'nun GC'si genel olarak nasıl çalışır? || How does Go's GC work in general?
++ İşaretle ve süpür || Mark and sweep
++ Programla birlikte çalışır || Runs alongside the program
++ Çok kısa duraklama || Very short pauses
+
+i 3 Container'da Go servisinin belleğini nasıl ayarlarsın? || How do you tune a Go service's memory in a container?
++ GOMEMLIMIT ve pay || GOMEMLIMIT with some room
++ Ölçüm: heap, GC işlemcisi || Measuring the heap and GC's CPU
++ Önce ayırmayı azaltma || Cutting allocation first
+
+i 4 Go 1.26'nın Green Tea GC'si neyi değiştirdi? || What did Green Tea GC change in Go 1.26?
++ Küçük nesneleri sayfa sayfa tarama || Scanning small objects page by page
++ İşlemci önbelleğine uygun || Kinder to the CPU cache
++ Yükseltmeden önce ve sonra ölçmek || Measuring before and after upgrading
+
+@topic go-escape | Escape analysis ve bellek | Escape analysis and memory
+doc: doc/gc-guide
+doc: https://go.dev/doc/faq
+match: -gcflags=-m, escapes to heap, allocs/op, strconv.AppendInt(, .Grow(, unsafe.Sizeof(
+
+q 1 Stack belleği heap'e göre neden ucuzdur? || Why is stack memory cheaper than the heap?
+- Diskte saklandığı için || Because it's kept on disk
+- Heap'ten çok daha büyük olduğu için || Because it's much larger than the heap
+* Fonksiyon bitince hemen boşaldığı için || Because it's freed when the function ends
+why: Heap'tekileri ise garbage collector'ın bulup temizlemesi gerekir. || What's on the heap must be found and cleaned up by the garbage collector.
+
+q 1 Bir değişkenin stack'te mi heap'te mi olacağına kim karar verir? || Who decides whether a variable goes on the stack or the heap?
+* Derleyici || The compiler
+- Programcı, stack sözcüğüyle || The programmer, with the word stack
+- İşletim sistemi, çalışırken || The operating system, while running
+why: Bu karara escape analysis denir. || This decision is called escape analysis.
+
+q 1 Boyutunu bildiğin slice'ı make([]int, 0, 1000) ile oluşturmak ne kazandırır? || What do you gain by making a slice of known size with make([]int, 0, 1000)?
+- Slice'ın sonradan hiç değiştirilememesini || A slice that can never be changed later
+* Büyürken tekrar tekrar kopyalanmamasını || No repeated copying as it grows
+- Elemanların sıralı durmasını || Elements that stay sorted
+why: append yer kalmayınca yeni ve büyük bir alan ayırıp hepsini taşır. || When there's no room, append takes a new, larger space and moves everything.
+
+q 2 func leak() *int { x := 5; return &x } içinde x nereye gider? || In func leak() *int { x := 5; return &x }, where does x go?
+- Stack'e, fonksiyon bitince bozulur || On the stack, broken once the function ends
+- Hiçbir yere, bu kod derlenmez || Nowhere, this code doesn't compile
+* Heap'e, çünkü adresi dışarı çıkıyor || On the heap, as its address gets out
+why: Go'da bu güvenlidir. C'de ise geçersiz adres olurdu. || In Go this is safe. In C the address would be invalid.
+
+q 2 Neyin heap'e gittiği nasıl görülür? || How do you see what goes to the heap?
+- go vet -heap || go vet -heap
+* go build -gcflags=-m || go build -gcflags=-m
+- go mod why || go mod why
+why: "moved to heap" ve "escapes to heap" satırlarını ara. || Look for lines with "moved to heap" and "escapes to heap".
+
+q 3 Büyük olmayan struct'ları hız için hep pointer ile geçirmek neden ters tepebilir? || Why may it backfire to always pass small structs by pointer for speed?
+* Nesne heap'e çıkıp GC'ye iş çıkarabilir || The object may move to the heap and give the GC work
+- Pointer'lar 1 KB yer kaplar || Pointers take up 1 KB
+- Go pointer parametreleri kopyalar ve siler || Go copies pointer parameters and deletes them
+why: Birkaç alanı kopyalamak çok ucuzdur. Pointer'ı değiştirme gerektiğinde ya da struct büyükse kullan. || Copying a few fields is very cheap. Use a pointer when you must change it or the struct is large.
+
+q 3 Bu iki struct'ın boyutu (64 bit) nedir? || How large are these two structs (64-bit)?
+| type A struct { x bool; y int64; z bool }
+| type B struct { y int64; x, z bool }
+|
+| fmt.Println(unsafe.Sizeof(A{}), unsafe.Sizeof(B{}))
+- 10 10 || 10 10
+- 16 16 || 16 16
+* 24 16 || 24 16
+why: Alanlar hizalanırken araya boşluk girer. Milyonlarca nesne yoksa okunur sırayı tercih et. || Padding goes in to line up the fields. Unless there are millions of them, prefer an order that reads well.
+
+q 4 Profil, sıcak bir yolda fmt.Sprintf'in çok bellek ayırdığını gösterdi. Ne yaparsın? || A profile shows fmt.Sprintf allocating a lot on a hot path. What do you do?
+- Bütün projede Sprintf'i yasaklayan bir kural eklerim || Add a rule that forbids Sprintf in the whole project
+* O yerde strconv.Append ile tampona yazıp yeniden ölçerim || Write to a buffer there with strconv.Append and measure again
+- Garbage collector'ı GOGC=off ile kapatırım || Turn the garbage collector off with GOGC=off
+why: Yalnızca sıcak yolu değiştir ve benchmark ile kazancı göster. Kalan yerlerde okunurluk daha değerlidir. || Change only the hot path and show the gain with a benchmark. Elsewhere readable code is worth more.
+
+i 2 Stack ve heap farkını anlat. || Explain the stack and the heap.
++ Ömür || Lifetime
++ Maliyet ve GC || Cost and the GC
++ Goroutine başına stack || A stack per goroutine
+
+i 3 Bellek ayırmayı azaltmak için hangi yolları bilirsin? || Which ways of cutting allocation do you know?
++ Kapasite vermek || Giving a capacity
++ strings.Builder, tamponu yeniden kullanma || strings.Builder, reusing buffers
++ Interface'e gereksiz çevirmemek || No needless conversion to interfaces
+
+i 4 Ne zaman bu tür iyileştirme yapmazsın? || When don't you do this kind of tuning?
++ Profil göstermiyorsa || When no profile shows it
++ Asıl süre veritabanındaysa || When the time goes to the database
++ Okunurluk bozuluyorsa || When it hurts readability
+
+@topic go-pprof | pprof ve trace | pprof and trace
+doc: blog/pprof
+doc: doc/diagnostics
+doc: blog/flight-recorder
+match: net/http/pprof, localhost:6060, pprof.StartCPUProfile(, go tool pprof, go tool trace, trace.Start(, trace.NewFlightRecorder(, -cpuprofile
+
+q 1 Profil çıkarmak ne demektir? || What does profiling mean?
+* Programın zamanı nerede harcadığını ölçmek || Measuring where the program spends its time
+- Kullanıcıya bir profil sayfası yapmak || Making a profile page for a user
+- Kodu biçimlendirip düzenlemek || Formatting and tidying the code
+why: Tahmin etmek yerine ölçersin. || You measure and don't guess.
+
+q 1 Go'nun profil aracının adı nedir? || What is Go's profiling tool called?
+- gofmt || gofmt
+* pprof || pprof
+- gopls || gopls
+why: go tool pprof ile açılır, -http=: ile tarayıcıda gösterir. || You open it with go tool pprof, and -http=: shows it in the browser.
+
+q 1 Yavaş bir programda ilk adım ne olmalı? || What should be the first step with a slow program?
+- Her yere goroutine eklemek || Adding goroutines everywhere
+- Programı baştan başka bir dilde yazmak || Rewriting the program in another language
+* Ölçmek || Measuring
+why: Yavaşlık çoğu zaman beklemediğin bir yerdedir. || Slowness is mostly where you don't expect it.
+
+q 2 CPU profili ile heap profili neyi gösterir? || What do a CPU profile and a heap profile show?
+- Biri Linux'u, öteki Windows'u || One Linux, the other Windows
+* Biri işlemci süresini, öteki ayrılan belleği || One CPU time, the other allocated memory
+- Biri çalışma hatalarını, öteki derleme uyarılarını || One runtime errors, the other compiler warnings
+why: Heap'te inuse_space şu an tutulanı, alloc_space toplam ayrılanı gösterir. || For the heap, inuse_space shows what's held now and alloc_space everything ever allocated.
+
+q 2 Flame graph'ta geniş bir kutu ne anlatır? || What does a wide box in a flame graph tell you?
+- Fonksiyonun çok satırı olduğunu || That the function has many lines
+- Fonksiyonun programda ilk çağrıldığını || That the function was the first one called
+* Orada ve altında çok zaman geçtiğini || That much time went there and below it
+why: Genişlik süredir, yükseklik çağrı derinliğidir. Go 1.26'da varsayılan görünüm budur. || Width is time, height is the depth of calls. It's the default view in Go 1.26.
+
+q 3 net/http/pprof import edilen serviste ne tehlikelidir? || What is dangerous in a service that imports net/http/pprof?
+* Profil adreslerinin internete açılması || Exposing the profile addresses to the internet
+- Programın artık derlenememesi || The program can no longer be built
+- Bütün isteklerin sessizce iki kez çalışması || Every request quietly running twice
+why: Import, adresleri DefaultServeMux'a ekler. Ayrı bir iç portta ya da kimlik arkasında sun. || The import adds the addresses to DefaultServeMux. Serve them on a separate inner port or behind a login.
+
+q 3 CPU profili boş görünüyor ama istekler 2 saniye sürüyor. Ne bakılmalı? || The CPU profile looks empty, but requests take 2 seconds. What should you look at?
+- Daha hızlı bir işlemciye: çekirdek sayısı ve hız || A faster processor: its core count and speed
+* Beklemeye: trace, block ve mutex profilleri || Waiting: a trace, block and mutex profiles
+- Kodun satır sayısına || The number of lines of code
+why: Bekleyen goroutine işlemci harcamaz. Çoğu zaman suçlu bir sorgu, dış istek ya da kilittir. || A waiting goroutine uses no CPU. Mostly the culprit is a query, an outside request or a lock.
+
+q 4 Ayda bir görülen 5 saniyelik takılmayı nasıl yakalarsın? || How do you catch a 5-second stall that happens once a month?
+- Bir ay boyunca kesintisiz trace dosyası yazarak || By writing a trace file non-stop for a month
+- Aynı kodu yerelde bir kez çalıştırarak || By running the same code once locally
+* FlightRecorder ile, yavaş istek görülünce son saniyeleri yazarak || With a FlightRecorder, saving the last seconds after a slow request
+why: Go 1.25'ten beri runtime/trace son birkaç saniyeyi bellekte tutabilir, uçaktaki kara kutu gibi. || Since Go 1.25 runtime/trace can keep the last few seconds in memory, like a plane's black box.
+
+i 2 Yavaş bir endpoint'i nasıl incelersin? || How do you look into a slow endpoint?
++ Önce ölçüm || Measuring first
++ Veritabanı mı, kod mu || The database or the code
++ pprof || pprof
+
+i 3 Canlıda profil almanın etkisi ve yolu nedir? || What does profiling in production cost, and how do you do it?
++ CPU profili birkaç yüzde || A few per cent for a CPU profile
++ Kısa süreli, korunan adres || Short, at a guarded address
++ Sürekli profil araçları || Continuous profilers
+
+i 4 İyileştirmenin işe yaradığını nasıl kanıtlarsın? || How do you prove that a tuning worked?
++ benchstat ile önce ve sonra || Before and after with benchstat
++ Canlıda p99 ve maliyet || p99 and cost in production
++ PGO (default.pgo) || PGO (default.pgo)

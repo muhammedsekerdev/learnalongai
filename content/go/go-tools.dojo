@@ -1,0 +1,642 @@
+@topic go-errors | Hata yönetimi | Error handling
+doc: blog/error-handling-and-go
+doc: blog/errors-are-values
+match: errors.New(, fmt.Errorf(, var ErrNotFound
+
+q 1 Go'da bir fonksiyon hatayı nasıl bildirir? || How does a function report an error in Go?
+- Exception fırlatarak || By throwing an exception
+- Programı hata koduyla durdurarak || By stopping the program with an error code
+* Son dönüş değeri olarak error vererek || By returning an error as its last value
+why: func Load() (User, error) gibi. Hata sıradan bir değerdir, çağıran ona bakar. || As in func Load() (User, error). An error is an ordinary value that the caller looks at.
+
+q 1 err == nil ne demektir? || What does err == nil mean?
+* İşlem başarılı oldu || The operation worked
+- Hata bulunamadı dosyası oluştu || A "no error" file was made
+- Fonksiyon hiç çalışmadı || The function never ran
+why: nil "hata yok" demektir. Önce err'e bak, sonra sonucu kullan. || nil means "no error". Check err first, then use the result.
+
+q 1 Yeni ve basit bir hata nasıl oluşturulur? || How do you make a new, simple error?
+- new Error("stok yok") || new Error("no stock")
+* errors.New("stok yok") || errors.New("no stock")
+- throw "stok yok" || throw "no stock"
+why: İçine değer koymak için fmt.Errorf("stok yok: %d", id) kullanılır. || To put a value in it use fmt.Errorf("no stock: %d", id).
+
+q 2 Bu kodda ne eksik? || What is missing in this code?
+| f, err := os.Open("a.txt")
+| data, err := io.ReadAll(f)
+| if err != nil { return err }
+- f'in tipi yazılmamış || The type of f isn't written
+* Open'ın hatasına bakılmıyor || The error from Open isn't checked
+- err iki kez tanımlanamaz || err can't be defined twice
+why: İkinci satır err'in üzerine yazar. Her çağrının hatasına hemen altında bak. || The second line overwrites err. Check each call's error right below it.
+
+q 2 Go hata mesajları nasıl yazılır? || How are error messages written in Go?
+- Büyük harfle ve noktayla: "Dosya açılamadı." || With a capital and a full stop: "Can't open file."
+- Yalnızca hata numarasıyla: "E1043" || Just with a number: "E1043"
+* Küçük harfle, noktasız: "open config" || In lower case, no full stop: "open config"
+why: Mesajlar zincire eklenir: "start server: open config: file not found". || Messages are chained: "start server: open config: file not found".
+
+q 3 Aynı hata hem log'a yazılıp hem döndürülürse ne olur? || What happens if an error is both logged and returned?
+* Aynı hata log'da birkaç kez görünür || The same error shows several times in the log
+- Hata nil'e dönüşür || The error turns into nil
+- Çağıran hatayı göremez || The caller can't see the error
+why: Her katman bir kez daha yazar. Ya ele al (log) ya da bağlam ekleyip döndür. || Each layer writes it once more. Either handle it (log) or add context and return it.
+
+q 3 ErrNotFound gibi paket düzeyindeki bir hata ne içindir? || What is a package-level error such as ErrNotFound for?
+- Mesajı daha kısa yazmak || Writing shorter messages
+* Çağıranın durumu tanıyabilmesi || Letting callers recognise the case
+- Hatayı otomatik olarak log'a yazmak || Writing the error to the log automatically
+why: Buna sentinel error denir: errors.Is(err, ErrNotFound). Bir kez dışa açılınca API'nin parçası olur. || It's a sentinel error: errors.Is(err, ErrNotFound). Once public it's part of your API.
+
+q 4 Hangi hataları ele almadan yukarı taşımak yanlıştır? || Which errors is it wrong to pass up as they are?
+- Veritabanı bağlantı hatalarını || Database connection errors
+- Üst katmanlarda bağlamı eklenmiş hataları || Errors that got context in upper layers
+* Dış kullanıcıya iç ayrıntı veren hataları || Errors showing inner details to outside users
+why: API sınırında SQL ya da dosya yolu içeren mesaj genel bir cevaba çevrilir, ayrıntı log'da kalır. || At the API's edge, messages with SQL or file paths become a general answer, and the details stay in the log.
+
+i 2 Go'nun hata yönetimini exception'larla karşılaştır. || Compare Go's error handling with exceptions.
++ Hata yolu görünür || The error path is visible
++ Daha çok satır || More lines
++ Unutmaya karşı errcheck || errcheck against forgetting
+
+i 3 if err != nil tekrarını nasıl azaltırsın? || How do you cut the repetition of if err != nil?
++ Küçük fonksiyonlar || Small functions
++ Hatayı içinde tutan yazıcı (errWriter) || A writer that keeps the error (errWriter)
++ Handler'ın error döndürmesi || Handlers that return an error
+
+i 4 Bir kütüphanede hangi hataları dışarı açarsın? || Which errors do you make public in a library?
++ Çağıranın farklı davranacağı durumlar || Cases where callers act differently
++ Sentinel ya da tipli hata || Sentinel or typed errors
++ Uyumluluk sözü || The promise of compatibility
+
+@topic go-modules | Modüller ve go.mod | Modules and go.mod
+doc: doc/modules/managing-dependencies
+doc: ref/mod
+match: require (, module example.com, module github.com, replace github.com, require github.com, go 1., toolchain go1, // indirect, retract
+
+q 1 go.mod dosyası ne içerir? || What does the file go.mod contain?
+- Programın derlenmiş halini || The compiled program
+* Modülün adını ve bağımlılıklarını || The module's name and dependencies
+- Yalnızca Go'nun sürümünü ve lisansını || Just the version and licence of Go
+why: C#'taki .csproj'un paket listesine benzer. || It's like the package list in a .csproj in C#.
+
+q 1 Yeni bir modül nasıl başlatılır? || How do you start a new module?
+* go mod init example.com/shop || go mod init example.com/shop
+- go new shop || go new shop
+- go install shop || go install shop
+why: Verdiğin yol, paketlerin import adının başı olur. || The path you give begins the import name of your packages.
+
+q 1 go get github.com/jackc/pgx/v5 ne yapar? || What does go get github.com/jackc/pgx/v5 do?
+- Projeyi GitHub'a gönderir || It sends the project to GitHub
+- pgx'i bütün bilgisayar için kurar ve açar || It installs and opens pgx for the whole computer
+* Paketi bağımlılık olarak go.mod'a ekler || It adds the package to go.mod
+why: Program kurmak için ise go install yol@sürüm kullanılır. || To install a program you use go install path@version.
+
+q 2 go mod tidy ne yapar? || What does go mod tidy do?
+- Kodu biçimlendirir || It formats the code
+* Eksikleri ekler, kullanılmayanları siler || It adds what's missing and drops the unused
+- Bütün paketleri son sürüme çıkarır || It moves all packages to the latest version
+why: Commit'ten önce çalıştır. CI'da go mod tidy -diff ile denetlenebilir. || Run it before a commit. In CI you can check with go mod tidy -diff.
+
+q 2 go.sum ne içindir? || What is go.sum for?
+* İndirilen paketin değişmediğini doğrulamak || Checking that a package hasn't changed
+- Bağımlılıkların toplam boyutunu tutmak || Keeping the total size of dependencies
+- Testlerin sonuçlarını saklamak || Storing test results
+why: İçinde paketlerin özetleri (hash) vardır ve git'e eklenir. || It holds hashes of the packages and goes into git.
+
+q 3 Go aynı paketin v1.2 ve v1.5 sürümlerini isteyen iki bağımlılıkta hangisini seçer? || Two dependencies ask for v1.2 and v1.5 of one package. Which does Go choose?
+- Her zaman internetteki en son sürümü || Always the latest on the internet
+- İkisini birden programa koyar || It puts both in the program
+* İstenenlerin en yükseğini: v1.5 || The highest asked for: v1.5
+why: Buna minimal version selection denir. v1.9 çıkmış olsa da kimse istemediyse seçilmez. || This is minimal version selection. Even if v1.9 is out, it isn't chosen when nobody asked for it.
+
+q 3 Modülünde uyumluluğu bozan v2 yayınlıyorsun. Ne gerekir? || You release a breaking v2 of your module. What is needed?
+* Modül yolunun /v2 ile bitmesi || The module path must end in /v2
+- Eski sürümün silinmesi || The old version must be deleted
+- Yeni bir GitHub hesabı || A new GitHub account
+why: Yol farklı olduğu için v1 ve v2 aynı programda birlikte kullanılabilir. || As the paths differ, v1 and v2 can be used in one program together.
+
+q 4 Yanlışlıkla yayınlanan v1.4.0 etiketi silinip aynı adla yeniden atıldı. Kullanıcılar ne görür? || The tag v1.4.0, released by mistake, was deleted and pushed again under the same name. What do users see?
+- Yeni kodu, birkaç saat sonra || The new code, after a few hours
+* Eski kodu ya da checksum hatasını || The old code, or a checksum error
+- Sürümün artık bulunmadığını || That the version no longer exists
+why: Proxy sürümü saklar, sum.golang.org özetini tutar. Doğrusu v1.4.1 çıkarıp go.mod'a retract yazmaktır. || The proxy keeps the version and sum.golang.org its hash. The right way is to release v1.4.1 with retract in go.mod.
+
+i 2 go.mod ve go.sum'ın farkını anlat. || Explain how go.mod and go.sum differ.
++ İstenen sürümler || Versions asked for
++ Özetlerle doğrulama || Checking with hashes
++ İkisi de git'te || Both in git
+
+i 3 Şirket içi özel modülleri nasıl kullanırsın? || How do you use a company's private modules?
++ GOPRIVATE || GOPRIVATE
++ Git erişimi ya da kendi proxy'n || Git access or a proxy of your own
++ CI'da kimlik || Credentials in CI
+
+i 4 Birkaç modüllü bir depoyu nasıl yönetirsin? || How do you manage a repository with several modules?
++ go.work yalnızca yerelde || go.work, only locally
++ Alt klasör etiketleri || Tags for subfolders
++ Çoğu zaman tek modül yeterli || One module is mostly enough
+
+@topic go-fmt-vet | gofmt, go vet ve go fix | gofmt, go vet and go fix
+doc: blog/gofmt
+doc: cmd/vet
+doc: blog/gofix
+match: //nolint, //go:build, //go:fix, golangci-lint, staticcheck, //lint:ignore
+
+q 1 gofmt ne yapar? || What does gofmt do?
+- Koddaki hataları düzeltir || It fixes bugs in the code
+* Kodu standart biçime sokar || It puts code into the standard format
+- Kodu daha hızlı hale getirir || It makes the code faster
+why: Herkesin kodu aynı göründüğü için girinti ve parantez tartışması olmaz. || Everyone's code looks the same, so nobody argues about indents and brackets.
+
+q 1 go vet neyi arar? || What does go vet look for?
+- Yazım yanlışlarını yorumlarda || Spelling mistakes in comments
+- Güncel olmayan paketleri || Packages that are out of date
+* Derlenen ama şüpheli olan kodu || Code that compiles but looks wrong
+why: Örneğin Printf'te %d'ye string vermek. go test de bir kısmını kendiliğinden çalıştırır. || For example passing a string for %d in Printf. go test runs some of it by itself too.
+
+q 1 go build ile go run farkı nedir? || How do go build and go run differ?
+* build program dosyası üretir, run hemen çalıştırır || build makes a program file, run runs it at once
+- build test eder, run biçimlendirir || build tests, run formats
+- build Windows'ta, run Linux'ta program çalıştırır || build runs programs on Windows, run on Linux
+why: go run geliştirirken kullanışlıdır. Sunucuya go build çıktısı konur. || go run is handy while developing. What goes on the server is the output of go build.
+
+q 2 Windows'ta Linux için program derlemek için ne gerekir? || What do you need to build a program for Linux on Windows?
+- Linux yüklü ikinci bir bilgisayar || A second computer with Linux
+* GOOS=linux ve GOARCH ayarı || Setting GOOS=linux and GOARCH
+- Kodun Linux için baştan yazılması || Rewriting the code for Linux from scratch
+why: Saf Go kodu her platform için derlenebilir. cgo kullanıyorsa C derleyicisi de gerekir. || Pure Go code can be built for any platform. With cgo you also need a C compiler.
+
+q 2 Go 1.26'dan beri go fix ne işe yarar? || What is go fix for since Go 1.26?
+- Derleme hatalarını otomatik düzeltir || It fixes compile errors automatically
+- Go'nun yeni sürümünü kurar || It installs a new version of Go
+* Kodu yeni Go kalıplarına çevirir || It moves code to newer Go idioms
+why: Örneğin elle yazılmış döngüyü slices.Contains'e çevirir. go fix -diff önce değişikliği gösterir. || For example it turns a hand-written loop into slices.Contains. go fix -diff shows the change first.
+
+q 3 go vet "copylocks" uyarısı verdi. Sorun nedir? || go vet reports "copylocks". What is the problem?
+* Mutex içeren struct kopyalanıyor || A struct holding a Mutex is copied
+- Dosya başka programca kilitli || The file is locked by another program
+- Aynı kod iki dosyada var || The same code is in two files
+why: Kopyanın kendi kilidi olur ve ikisi birbirini korumaz. Pointer ile geçir. || The copy has a lock of its own, and the two don't guard each other. Pass a pointer.
+
+q 3 //go:build integration satırı ne yapar? || What does the line //go:build integration do?
+- Dosyayı integration klasörüne taşır || It moves the file to the folder integration
+* Dosyayı yalnızca -tags integration ile derler || It builds the file only with -tags integration
+- Dosyayı her derlemede iki kez derler || It builds the file twice on each build
+why: Yavaş testleri ayırmak ya da işletim sistemine özel kod yazmak için kullanılır. || It's used to keep slow tests apart or to write code for one operating system.
+
+q 4 Eski büyük projede golangci-lint 4000 uyarı veriyor. En uygulanabilir yol hangisi? || golangci-lint gives 4,000 warnings in a large old project. What is the most workable way?
+- Hepsini tek commit'te düzeltmek || Fixing them all in one commit
+- Linter'ı CI'dan çıkarmak || Removing the linter from CI
+* Yalnızca yeni değişiklikleri denetlemek || Checking only new changes
+why: new-from-rev ile yeni kod temiz kalır, eskiler dokunuldukça düzelir. Önemli kuralları ayrıca bütün projede aç. || With new-from-rev new code stays clean and old code improves as it's touched. Turn important rules on for the whole project separately.
+
+i 2 Go projelerinde hangi araçları her gün kullanırsın? || Which tools do you use daily in Go projects?
++ gofmt ya da goimports || gofmt or goimports
++ go vet, go test || go vet, go test
++ gopls || gopls
+
+i 3 CI'da bir Go projesi için hangi denetimler olmalı? || Which checks should CI have for a Go project?
++ Test ve -race || Tests with -race
++ vet, linter, tidy -diff || vet, a linter, tidy -diff
++ govulncheck || govulncheck
+
+i 4 Ekibin için kendi analiz kuralını yazar mısın? || Would you write an analysis rule of your own for your team?
++ go/analysis ile || With go/analysis
++ Tekrar eden hata varsa değer || Worth it for a mistake that repeats
++ Bakımı ve yanlış uyarılar || Upkeep and false warnings
+
+@topic go-json | JSON | JSON
+doc: blog/json
+doc: https://pkg.go.dev/encoding/json
+match: json.Marshal(, json.Unmarshal(, json.NewDecoder(, json.NewEncoder(, `json:", omitempty, omitzero, DisallowUnknownFields, json.RawMessage, MarshalJSON(
+
+q 1 json.Marshal(user) ne yapar? || What does json.Marshal(user) do?
+- JSON'u struct'a çevirir || It turns JSON into a struct
+* Go değerini JSON'a çevirir || It turns a Go value into JSON
+- JSON dosyası indirir || It downloads a JSON file
+why: Tersi json.Unmarshal(data, &user) ile yapılır. || The other way is json.Unmarshal(data, &user).
+
+q 1 Bu kod ne yazar? || What does this code print?
+| type User struct {
+|     Name string `json:"name"`
+|     age  int
+| }
+|
+| b, _ := json.Marshal(User{"Ada", 36})
+| fmt.Println(string(b))
+* {"name":"Ada"} || {"name":"Ada"}
+- {"name":"Ada","age":36} || {"name":"Ada","age":36}
+- {"Name":"Ada"} || {"Name":"Ada"}
+why: Küçük harfle başlayan alanlar paket dışından görünmez, JSON paketi de onları atlar. || Fields in lower case can't be seen from outside the package, so the JSON package skips them.
+
+q 1 Unmarshal'a neden &user verilir? || Why do you pass &user to Unmarshal?
+- Daha hızlı olduğu için || Because it's faster
+- Başka kod user'ı göremesin diye || So other code can't see user
+* Fonksiyon user'ı doldurabilsin diye || So the function can fill user in
+why: user'ın kendisi verilirse Unmarshal hata döndürür. || If you pass user itself, Unmarshal returns an error.
+
+q 2 nil bir slice JSON'da nasıl görünür? || How does a nil slice look in JSON?
+| type List struct{ Items []int }
+|
+| b, _ := json.Marshal(List{})
+| fmt.Println(string(b))
+- {"Items":[]} || {"Items":[]}
+* {"Items":null} || {"Items":null}
+- {} || {}
+why: İstemci dizi bekliyorsa Items: []int{} ile başlat. Yeni encoding/json/v2 varsayılan olarak [] yazar. || If clients expect an array start with Items: []int{}. The new encoding/json/v2 writes [] by default.
+
+q 2 omitempty, time.Time alanını boşken neden atlamaz? || Why doesn't omitempty skip an empty time.Time field?
+- Zaman JSON'a yazılamaz || Times can't be written in JSON
+- omitempty yalnızca string'lerde çalışır || omitempty only works on strings
+* Boş bir struct "empty" sayılmaz || An empty struct doesn't count as empty
+why: Zero value'yu atlamak için Go 1.24'ten beri omitzero kullanılır. || To skip the zero value use omitzero, there since Go 1.24.
+
+q 3 PATCH isteğinde "alan gönderilmedi" ile "0 gönderildi" nasıl ayrılır? || In a PATCH, how do you tell "field not sent" from "0 sent"?
+* Alanı pointer yaparak: *int || By making the field a pointer: *int
+- omitempty ekleyerek || By adding omitempty
+- int64 kullanarak || By using int64
+why: Gönderilmeyen alan nil kalır. null gönderildiğini de ayırmak gerekiyorsa kendi tipini yaz. || A field not sent stays nil. If you must also tell null apart, write a type of your own.
+
+q 3 İstemci {"nmae": "Ada"} gönderdi. Varsayılan Decode ne yapar? || A client sends {"nmae": "Ada"}. What does a default Decode do?
+- "unknown field" hatası verir || It gives the error "unknown field"
+- Benzeyen name alanını doldurur || It fills in the similar field name
+* Bilinmeyen alanı sessizce atlar || It silently skips the unknown field
+why: Yazım yanlışını yakalamak için DisallowUnknownFields() çağır. || To catch typos call DisallowUnknownFields().
+
+q 4 map[string]any ile çözülen 9007199254740993 numaralı id bozuluyor. Neden? || The id 9007199254740993, decoded into map[string]any, comes out wrong. Why?
+- JSON 15 basamaktan uzun sayı taşıyamaz || JSON can't carry numbers over 15 digits
+* Sayılar float64 olur ve hassasiyet biter || Numbers become float64 and lose precision
+- Map anahtarları sayıları yuvarlar || Map keys round numbers
+why: int64 alanlı bir struct'a çöz ya da UseNumber() kullan. JavaScript istemcileri için id'yi metin olarak ver. || Decode into a struct with an int64, or use UseNumber(). For JavaScript clients give ids as text.
+
+i 2 Struct tag'lerinin JSON'daki rolünü anlat. || Explain the role of struct tags in JSON.
++ Alan adı || Field names
++ omitempty, omitzero, "-" || omitempty, omitzero, "-"
++ Yalnızca büyük harfli alanlar || Only fields with a capital
+
+i 3 Decoder ile Unmarshal'ı ne zaman kullanırsın? || When do you use a Decoder and when Unmarshal?
++ Akış ve büyük gövde || Streams and large bodies
++ Decoder sondaki fazlalığı görmez || A Decoder doesn't notice what's left over
++ Boyut sınırı || A size limit
+
+i 4 encoding/json/v2'ye geçişi nasıl planlarsın? || How do you plan a move to encoding/json/v2?
++ Farklar: yinelenen alan, büyük-küçük harf, nil slice || Differences: duplicate names, case, nil slices
++ v1 1.27'de v2 üzerinde çalışır || In 1.27 v1 runs on top of v2
++ Sözleşme testleri || Contract tests
+
+@topic go-io | Dosyalar, io.Reader ve io.Writer | Files, io.Reader and io.Writer
+doc: https://pkg.go.dev/io
+doc: https://pkg.go.dev/os
+match: os.Open(, os.ReadFile(, os.WriteFile(, os.Create(, io.Copy(, io.ReadAll(, io.Reader, io.Writer, bufio.NewScanner(, filepath.Join(, os.OpenRoot(
+
+q 1 Küçük bir dosyanın tamamını okumanın kısa yolu hangisi? || What is the short way to read a whole small file?
+* os.ReadFile("a.txt") || os.ReadFile("a.txt")
+- os.Print("a.txt") || os.Print("a.txt")
+- os.Open("a.txt") || os.Open("a.txt")
+why: İçeriği []byte olarak verir. Open yalnızca dosyayı açar, okumaz. || It gives the content as []byte. Open only opens the file and doesn't read it.
+
+q 1 io.Reader interface'i ne ister? || What does the interface io.Reader ask for?
+- Bir dosya adı || A file name
+- ReadAll ve Close || ReadAll and Close
+* Read metodu || The method Read
+why: Dosya, ağ bağlantısı, HTTP gövdesi ve string'ler bu tek metotla aynı biçimde okunur. || Files, network connections, HTTP bodies and strings are all read alike through this one method.
+
+q 1 os.Open ile açılan dosya nasıl kapatılır? || How do you close a file opened with os.Open?
+- Go hemen kendisi kapatır || Go closes it by itself at once
+* defer f.Close() ile || With defer f.Close()
+- os.Shut(f) ile || With os.Shut(f)
+why: Hata kontrolünden hemen sonra yaz. || Write it right after checking the error.
+
+q 2 5 GB'lık dosyayı HTTP cevabına en az bellekle nasıl gönderirsin? || How do you send a 5 GB file in an HTTP response with the least memory?
+- os.ReadFile ile alıp w.Write ile || With os.ReadFile, then w.Write
+- io.ReadAll ile string'e çevirip || Turning it into a string with io.ReadAll
+* io.Copy(w, f) ile || With io.Copy(w, f)
+why: Copy parça parça aktarır. Dosya sunmak için http.ServeContent, Range isteklerini de destekler. || Copy moves it in pieces. To serve files, http.ServeContent supports Range requests too.
+
+q 2 Dosyayı satır satır okumak için ne kullanılır? || What do you use to read a file line by line?
+* bufio.NewScanner(f) || bufio.NewScanner(f)
+- os.ReadLine(f) || os.ReadLine(f)
+- strings.Lines(f) || strings.Lines(f)
+why: for s.Scan() { s.Text() } biçiminde gezilir. Döngüden sonra s.Err() diye bak. || You go over it with for s.Scan() { s.Text() }. After the loop check s.Err().
+
+q 3 Scanner uzun bir satırda sessizce duruyor. Neden? || A Scanner silently stops at a long line. Why?
+- Dosya kilitlenmiştir || The file has been locked
+* Satır 64 KB'lık varsayılan sınırı aştı || The line is over the default limit of 64 KB
+- Scanner en çok 1000 satır okur || A Scanner reads 1,000 lines at most
+why: s.Err() "token too long" der. s.Buffer(...) ile sınırı büyüt ya da bufio.Reader kullan. || s.Err() says "token too long". Raise the limit with s.Buffer(...) or use a bufio.Reader.
+
+q 3 bufio.Writer'a yazdın ama dosyanın sonu eksik. Ne unutuldu? || You wrote to a bufio.Writer, but the end of the file is missing. What was forgotten?
+* Flush() || Flush()
+- Seek() || Seek()
+- Trim() || Trim()
+why: Tampondaki son parça Flush'a kadar diske gitmez. Flush'ın hatasına da bak. || The last piece in the buffer doesn't reach the disk until Flush. Check the error from Flush too.
+
+q 4 Kullanıcının verdiği adla uploads/ klasöründen dosya açılıyor. En sağlam koruma hangisi? || A file is opened from uploads/ with a name from the user. What is the strongest protection?
+- Addaki ".." parçalarını silmek || Removing ".." from the name
+- filepath.Join("uploads", ad) kullanmak || Using filepath.Join("uploads", name)
+* os.OpenRoot("uploads") ile açmak || Opening it through os.OpenRoot("uploads")
+why: Root, .. ve dışarı çıkan sembolik bağlantıları reddeder. Join ise ../ parçasını çözüp klasörden çıkabilir. || A Root refuses .. and symbolic links that lead outside. Join resolves ../ and may leave the folder.
+
+i 2 io.Reader ve io.Writer neden bu kadar yaygındır? || Why are io.Reader and io.Writer so common?
++ Küçük interface || Small interfaces
++ Kaynak ve hedef değişir, kod aynı kalır || Source and target change, the code stays
++ gzip ve şifreleme araya girebilir || gzip and encryption can sit in between
+
+i 3 Dosyayı yarım kalma riski olmadan nasıl yazarsın? || How do you write a file with no risk of it being half done?
++ Geçici dosyaya yazıp yeniden adlandırma || Write to a temporary file and rename it
++ Sync ve Close hataları || Errors from Sync and Close
++ Aynı disk bölümü || The same disk partition
+
+i 4 Yüklenen dosyaları S3'e aktaran bir akışı nasıl tasarlarsın? || How do you design a flow that passes uploads to S3?
++ Diske yazmadan io.Pipe ya da multipart || io.Pipe or multipart, without touching disk
++ Boyut sınırı ve özet || A size limit and a hash
++ Hata olunca yarım yüklemeyi temizleme || Cleaning up half uploads after errors
+
+@topic go-error-wrapping | Hata sarmalama: Is ve As | Wrapping errors: Is and As
+doc: blog/go1.13-errors
+doc: https://pkg.go.dev/errors
+match: errors.Is(, errors.As(, errors.AsType[, %w, Unwrap(), errors.Join(
+
+q 1 fmt.Errorf("sipariş yükle: %w", err) ne yapar? || What does fmt.Errorf("load order: %w", err) do?
+- err'i siler, yerine yenisini koyar || It removes err and puts a new one in its place
+* err'e bağlam ekler ve onu içinde saklar || It adds context to err and keeps it inside
+- err'i log'a yazar || It writes err to the log
+why: w "wrap" demektir. Mesaj uzar ama asıl hata bulunabilir kalır. || w stands for wrap. The message grows, but the original error can still be found.
+
+q 1 Sarmalanmış hatada ErrNotFound olup olmadığı nasıl anlaşılır? || How can you tell whether a wrapped error holds ErrNotFound?
+* errors.Is(err, ErrNotFound) || errors.Is(err, ErrNotFound)
+- err.Contains(ErrNotFound) || err.Contains(ErrNotFound)
+- len(err) > 0 || len(err) > 0
+why: Is, zincirdeki bütün hatalara bakar. || Is looks at all the errors in the chain.
+
+q 1 errors.As ne için kullanılır? || What is errors.As for?
+- Hatayı başka dile çevirmek || Translating the error to another language
+- Zincirdeki bütün hataları silmek || Deleting all the errors in the chain
+* Zincirdeki belli tipte hatayı almak || Getting an error of a given type from the chain
+why: Böylece alanlarını okuyabilirsin: pathErr.Path ya da pgErr.Code. || You can then read its fields: pathErr.Path or pgErr.Code.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| e := errors.New("yok")
+| a := fmt.Errorf("a: %w", e)
+| b := fmt.Errorf("b: %v", e)
+| fmt.Println(errors.Is(a, e), errors.Is(b, e))
+- true true || true true
+* true false || true false
+- false false || false false
+why: %v yalnızca metni kopyalar, zincir kopar. || %v only copies the text, so the chain is broken.
+
+q 2 os.Open'ın hatasında err == fs.ErrNotExist neden false olur? || Why is err == fs.ErrNotExist false for an error from os.Open?
+- Dosya aslında vardır || The file is really there
+- Go'da hatalar == ile karşılaştırılamaz || Errors can't be compared with == in Go
+* Asıl hata *PathError içine sarılmıştır || The original is wrapped in a *PathError
+why: errors.Is(err, fs.ErrNotExist) true verir. || errors.Is(err, fs.ErrNotExist) gives true.
+
+q 3 Go 1.26 ile gelen errors.AsType ne kolaylık sağlar? || What does errors.AsType, new in Go 1.26, make easier?
+* Önceden değişken tanımlamadan tipli hata alma || Getting a typed error without declaring a variable
+- Hata veren işlemi otomatik yeniden deneme || Retrying the failed operation automatically
+- Bütün hataları tek tipe çevirme || Turning all errors into one type
+why: if e, ok := errors.AsType[*MyErr](err); ok { ... } yazılır. As'e yanlış pointer verme hatası da ortadan kalkar. || You write if e, ok := errors.AsType[*MyErr](err); ok { ... }. The mistake of giving As a wrong pointer goes away too.
+
+q 3 errors.Join(err1, err2) ne zaman uygundur? || When does errors.Join(err1, err2) fit?
+- Aynı hatayı iki kez göstermek için || To show one error twice
+* Bağımsız birkaç hatayı birlikte döndürmek için || To return several independent errors together
+- İlk hatayı gizleyip ikincisini göstermek için || To hide the first error and show the second
+why: Form doğrulama ya da işlem ve Close hatası gibi. İkisi de nil ise sonuç nil'dir. || For form validation, or an operation's error plus that of Close. If both are nil the result is nil.
+
+q 4 Repository, pgx.ErrNoRows'u %w ile sarıp dışarı veriyor. Sakıncası nedir? || A repository wraps pgx.ErrNoRows with %w and passes it out. What is the drawback?
+- Sarılan hata daha fazla bellek sızdırır || Wrapped errors leak more memory
+- pgx'in hataları %w ile sarılamaz || Errors from pgx can't be wrapped with %w
+* Üst katman pgx'e bağımlı hale gelir || Upper layers come to depend on pgx
+why: %w içerideki hatayı API'nin parçası yapar. Kendi ErrNotFound'una çevir, ayrıntı gerekiyorsa %v kullan. || %w makes the inner error part of your API. Turn it into your own ErrNotFound and use %v if you need the details.
+
+i 2 errors.Is ile errors.As farkını anlat. || Explain errors.Is and errors.As.
++ Is: belli bir hata değeri || Is: a certain error value
++ As: belli bir hata tipi || As: a certain error type
++ İkisi de zinciri gezer || Both walk the chain
+
+i 3 Hataya ne kadar bağlam eklersin? || How much context do you add to an error?
++ Ne yapılıyordu ve hangi id || What was being done, and which id
++ "failed to" tekrarı gereksiz || No repeated "failed to"
++ Gizli bilgi yazılmaz || No secrets
+
+i 4 Büyük bir serviste hata tiplerini nasıl düzenlersin? || How do you organise error types in a large service?
++ Az sayıda tür: bulunamadı, çakışma, geçersiz || A few kinds: not found, conflict, invalid
++ Sınırda HTTP ya da gRPC koduna çeviri || Mapped to HTTP or gRPC codes at the edge
++ Geçici ve kalıcı ayrımı || Telling passing from lasting errors
+
+@topic go-panic | panic ve recover | panic and recover
+doc: blog/defer-panic-and-recover
+doc: ref/spec
+match: panic(, recover(), os.Exit(, debug.Stack(, runtime.Error
+
+q 1 panic ne yapar? || What does panic do?
+* Fonksiyonu durdurup yukarı doğru çıkar || It stops the function and unwinds upwards
+- Hatayı sessizce log'a yazar || It quietly logs the error
+- Fonksiyonu baştan başlatır || It starts the function over
+why: Kimse yakalamazsa program çöker ve goroutine'in izi yazılır. || If nobody catches it, the program crashes and prints the goroutine's trace.
+
+q 1 Hangisi panic'e yol açar? || Which one causes a panic?
+- Boş bir string'i yazdırmak || Printing an empty string
+- Olmayan map anahtarını okumak || Reading a map key that isn't there
+* 3 elemanlı slice'ta s[5] okumak || Reading s[5] from a slice of 3
+why: "index out of range" panic'i çıkar. Map okuması ise zero value verir. || You get an "index out of range" panic. Reading a map gives the zero value.
+
+q 1 "Dosya bulunamadı" için panic kullanılmalı mı? || Should you use panic for "file not found"?
+- Evet, daha kısa olduğu için || Yes, because it's shorter
+* Hayır, error döndürülmeli || No, return an error
+- Evet, ama yalnızca Windows'ta || Yes, but only on Windows
+why: Panic, programcı hataları içindir. Beklenen durumlar error ile bildirilir. || Panic is for programmers' mistakes. Expected cases are reported with an error.
+
+q 2 recover() nerede işe yarar? || Where does recover() work?
+- Fonksiyonun ilk satırında || On the function's first line
+- main'in sonunda || At the end of main
+* defer edilen fonksiyonun içinde || Inside a deferred function
+why: Panic sırasında yalnızca defer edilen fonksiyonlar çalışır. || During a panic only deferred functions run.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| func safe() (err error) {
+|     defer func() {
+|         if r := recover(); r != nil {
+|             err = fmt.Errorf("yakalandı: %v", r)
+|         }
+|     }()
+|     var m map[string]int
+|     m["a"] = 1
+|     return nil
+| }
+|
+| fmt.Println(safe() != nil)
+- false || false
+* true || true
+- Program panic ile durur || The program stops with a panic
+why: recover panic'i durdurur, isimli err de dönüş değeri olur. || recover stops the panic, and the named err becomes the result.
+
+q 3 main'deki recover, başlatılan bir goroutine'deki panic'i yakalar mı? || Does a recover in main catch a panic in a goroutine it started?
+* Hayır, her goroutine kendi içinde yakalamalı || No, each goroutine must catch its own
+- Evet, main hepsinin üstündedir || Yes, main is above them all
+- Evet, ama goroutine bittikten sonra || Yes, but after the goroutine ends
+why: Yakalanmayan tek bir goroutine panic'i bütün programı kapatır. || A single uncaught panic in a goroutine brings down the whole program.
+
+q 3 net/http bir handler'daki panic'e ne yapar? || What does net/http do with a panic in a handler?
+- Bütün sunucuyu kapatır, istekler kesilir || It shuts the whole server, cutting off requests
+* Bağlantıyı kapatır, sunucu çalışmaya devam eder || It closes the connection, and the server goes on
+- İstemciye 500 ve ayrıntıyı gönderir || It sends the client a 500 with the details
+why: İstemci boş bir bağlantı hatası görür. 500 döndürmek için recover eden bir middleware yaz. || The client sees an empty connection error. To answer with a 500 write middleware that recovers.
+
+q 4 Her yere recover koyup devam etmenin tehlikesi nedir? || What is the danger of putting recover everywhere and carrying on?
+- recover programı kalıcı olarak yavaşlatır || recover slows the program for good
+- Go bir programda tek recover'a izin verir || Go allows only one recover in a program
+* Bozuk durumla çalışmaya devam edilir || The program goes on in a broken state
+why: Kilit açık kalmış ya da veri yarım yazılmış olabilir. Sınırda yakala, log'la, gerekirse süreci yeniden başlat. || A lock may be left held or data half written. Catch at the edge, log it and restart the process if needed.
+
+i 2 panic ile error arasında nasıl seçersin? || How do you choose between panic and error?
++ Beklenen durum: error || Expected case: an error
++ Programcı hatası: panic || A programmer's mistake: panic
++ Must... fonksiyonları açılışta || Must... functions at start-up
+
+i 3 log.Fatal'ı kütüphanede kullanmanın sorunu nedir? || What is wrong with log.Fatal in a library?
++ Programı çağıran adına kapatır || It ends the program for the caller
++ defer'lar çalışmaz || Deferred calls don't run
++ Test edilemez || It can't be tested
+
+i 4 Canlıda panic'leri nasıl izler ve ele alırsın? || How do you watch and handle panics in production?
++ Middleware ve worker sınırında recover || recover in middleware and at the worker's edge
++ Yığın izi ve metrik || Stack traces and metrics
++ Yeniden başlatma ile kendini onarma || Healing through restarts
+
+@topic go-slog | slog ile loglama | Logging with slog
+doc: blog/slog
+doc: https://pkg.go.dev/log/slog
+match: slog.Info(, slog.Error(, slog.New(, slog.With(, slog.String(, slog.NewJSONHandler(, slog.LevelDebug, LogValuer, slog.SetDefault(
+
+q 1 slog'un düz log paketine göre farkı nedir? || How does slog differ from the plain log package?
+- Mesajları daha renkli yazar || It writes messages in more colours
+* Bilgiyi anahtar ve değer olarak yazar || It writes details as keys and values
+- Log'u her gün e-posta ile gönderir || It sends the log by email each day
+why: slog.Info("sipariş alındı", "id", 5) satırında id'ye göre arama yapılabilir. || With slog.Info("order placed", "id", 5) you can search by id.
+
+q 1 slog'da hangi seviye varsayılan olarak yazılmaz? || Which level isn't written by default in slog?
+- Error || Error
+- Warn || Warn
+* Debug || Debug
+why: Varsayılan en düşük seviye Info'dur. HandlerOptions ile değiştirilir. || The lowest level by default is Info. You change it with HandlerOptions.
+
+q 1 Canlıda log'u JSON yazmanın faydası nedir? || What is the benefit of logging JSON in production?
+* Araçlar alanları kolayca ayırır || Tools can easily pick out the fields
+- Log dosyası hiç büyümez || The log file never grows
+- Kullanıcılar log'u okuyabilir || Users can read the log
+why: slog.NewJSONHandler(os.Stdout, nil) yeterlidir. Yerelde TextHandler daha okunaklıdır. || slog.NewJSONHandler(os.Stdout, nil) is all it takes. Locally TextHandler reads better.
+
+q 2 slog.Info("sipariş", "id", 5, "toplam") satırında ne eksik? || What is missing in slog.Info("order", "id", 5, "total")?
+- Mesajın sonundaki nokta || The full stop after the message
+* "toplam" anahtarının değeri || The value for the key "total"
+- Log seviyesi || The log level
+why: Log'da !BADKEY görünür. go vet bunu önceden yakalar. || The log shows !BADKEY. go vet catches it beforehand.
+
+q 2 logger.With("request_id", id) ne döndürür? || What does logger.With("request_id", id) return?
+- request_id'nin değerini || The value of request_id
+- Yalnızca o isteğin eski log satırlarını || Just that request's old log lines
+* Bu alanı her satıra ekleyen yeni logger'ı || A new logger that adds the field to each line
+why: Middleware'de bir kez oluşturulur, sonra her satırda tekrar yazılmaz. || You make it once in middleware and needn't repeat it on each line.
+
+q 3 Kullanıcı struct'ını log'layınca şifre hash'i de yazıldı. Tipte nasıl önlenir? || Logging a user struct also wrote the password hash. How do you prevent it in the type?
+* LogValue() metoduyla görünenleri seçerek || With a LogValue() method that picks what shows
+- Alanın adını xPassword olarak değiştirerek || By renaming the field to xPassword
+- Struct'ı pointer olarak vererek || By passing the struct as a pointer
+why: slog, LogValuer olan tiplerde bu metodun sonucunu yazar. || For types that are a LogValuer, slog writes that method's result.
+
+q 3 slog.Debug("durum", "dump", bigDump()) Debug kapalıyken de yavaş. Neden? || slog.Debug("state", "dump", bigDump()) is slow even with Debug off. Why?
+- Debug satırları diske yazılıp silinir || Debug lines are written to disk and deleted
+- slog her satırda ağa bağlanır || slog connects to the network on each line
+* bigDump() her durumda çağrılır || bigDump() is called in any case
+why: Argümanlar çağrıdan önce hesaplanır. logger.Enabled ile sor ya da LogValuer kullan. || Arguments are worked out before the call. Ask with logger.Enabled or use a LogValuer.
+
+q 4 slog.InfoContext(ctx, ...) kullandın ama trace_id log'da yok. Neden? || You used slog.InfoContext(ctx, ...), but there's no trace_id in the log. Why?
+- trace_id yalnızca Error'da yazılır || trace_id is only written for Error
+* Hazır handler'lar ctx'ten alan okumaz || The built-in handlers don't read fields from ctx
+- ctx log yazılmadan önce iptal edilmiştir || ctx was cancelled before the line was logged
+why: Handle içinde ctx'ten trace_id'yi ekleyen küçük bir sarmalayıcı handler yaz. || Write a small wrapping handler whose Handle adds the trace_id from ctx.
+
+i 2 Yapılandırılmış log nedir? || What is structured logging?
++ Anahtar ve değer || Keys and values
++ Arama ve sayma || Searching and counting
++ Sabit mesaj, değişen alanlar || A fixed message with varying fields
+
+i 3 Logger'ı servislerine nasıl verirsin? || How do you hand a logger to your services?
++ Constructor parametresi || As a constructor parameter
++ Global logger'ın test sorunu || The testing trouble with a global one
++ İstek alanları context'te || Request fields in the context
+
+i 4 Çok trafikli serviste log maliyetini nasıl yönetirsin? || How do you manage the cost of logs in a busy service?
++ Örnekleme || Sampling
++ Çalışırken değişen seviye (LevelVar) || Levels that change at run time (LevelVar)
++ Sayılacak şey için metrik || Metrics for things to count
+
+@topic go-supply-chain | Bağımlılık güvenliği | Dependency security
+doc: doc/security/vuln/
+doc: blog/supply-chain
+match: govulncheck, GONOSUMDB, GOPRIVATE, GOSUMDB, GOFLAGS, golang.org/x/vuln, tool (
+
+q 1 govulncheck ne yapar? || What does govulncheck do?
+- Kodun yazım hatalarını düzeltir || It fixes typos in the code
+- Programa saldırı yapıp dayanıklılığını ölçer || It attacks the program and measures its strength
+* Bilinen açığı olan bağımlılıkları bulur || It finds dependencies with known holes
+why: Go'nun açık veritabanını kullanır ve projende çalıştırılması yeterlidir. || It uses Go's vulnerability database, and running it in your project is enough.
+
+q 1 Yeni bir paket eklemeden önce ne sorulmalı? || What should you ask before adding a new package?
+* Buna gerçekten ihtiyaç var mı? || Do I really need it?
+- Adı kısa mı? || Is its name short?
+- Logosu var mı? || Does it have a logo?
+why: Her bağımlılık bakım ve risk getirir. Go'da "az kopyalamak, az bağımlılıktan iyidir" denir. || Each dependency brings upkeep and risk. A Go saying: a little copying is better than a little dependency.
+
+q 1 Go'nun kendisi güvenlik için güncellenmeli mi? || Does Go itself need updating for security?
+- Hayır, dilin kendisi hiç değişmez || No, the language itself never changes
+* Evet, standart kütüphane programına girer || Yes, the standard library is in your program
+- Yalnızca Linux'ta || Only on Linux
+why: net/http ya da crypto'daki açık, yeniden derleyene kadar programında kalır. || A hole in net/http or crypto stays in your program until you build it again.
+
+q 2 govulncheck'in sıradan tarayıcıdan farkı nedir? || How does govulncheck differ from an ordinary scanner?
+- Yalnızca Google paketlerine bakar || It only looks at packages from Google
+- Bulduğu paketleri kendisi günceller || It updates the packages it finds by itself
+* Açık fonksiyonun çağrılıp çağrılmadığına bakar || It checks whether the weak function is called
+why: Paket var ama açık olan kod kullanılmıyorsa bunu ayrıca söyler, gereksiz alarm azalır. || If you have the package but don't use the weak code, it says so, which cuts false alarms.
+
+q 2 sum.golang.org neyi sağlar? || What does sum.golang.org provide?
+- Paketlerin yedeğini || Backups of packages
+* Herkesin aynı kodu aldığının kanıtını || Proof that everyone gets the same code
+- Paketlerin kalitesi için yıldız puanı || Star ratings for the quality of packages
+why: Bir sürümün özeti ilk görüldüğünde kaydedilir, sonradan değişirse go komutu durur. || A version's hash is recorded when first seen, and if it changes later the go command stops.
+
+q 3 Go'da bir paketi indirmek neden npm'dekinden daha güvenlidir? || Why is downloading a package safer in Go than in npm?
+* Kurulumda paketin kodu çalışmaz || The package's code doesn't run on install
+- Bütün paketler elle onaylanır || Every package is approved by hand
+- Go paketleri yalnızca metin içerir || Go packages only contain text
+why: postinstall betiği yoktur. Ama init() ve testler, programı çalıştırınca devreye girer. || There are no postinstall scripts. But init() and tests do run once you run the program.
+
+q 3 Şirket içi modül adı sum.golang.org'a gidiyor. Nasıl önlenir? || The names of company modules reach sum.golang.org. How do you prevent it?
+- go.sum dosyasını silerek || By deleting go.sum
+- Modülü zip ile dağıtarak || By sharing the module as a zip
+* GOPRIVATE=git.sirket.com ile || With GOPRIVATE=git.company.com
+why: Bu yollar için proxy ve checksum veritabanı kullanılmaz. || For those paths the proxy and checksum database aren't used.
+
+q 4 Bağımlılıkların bağımlılığında bir açık var, doğrudan kullandığın paket güncellenmedi. Ne yaparsın? || A dependency of a dependency has a hole, and the package you use directly hasn't been updated. What do you do?
+- go.sum'daki sürüm satırını elle değiştiririm || Edit its version line in go.sum by hand
+* go get ile düzeltilmiş sürümü doğrudan isterim || Ask for the fixed version with go get
+- Bütün bağımlılıkları son sürüme çıkarırım || Move all dependencies to the latest version
+why: go.mod'da daha yüksek sürüm istenince o seçilir ve // indirect olarak yazılır. Sonra govulncheck'i yeniden çalıştır. || When go.mod asks for a higher version, that one is chosen and noted as // indirect. Then run govulncheck again.
+
+i 2 Bir Go paketini seçerken nelere bakarsın? || What do you look at when choosing a Go package?
++ Bakım ve sürümler || Upkeep and releases
++ Kendi bağımlılıkları || Its own dependencies
++ Standart kütüphane yeterli mi || Whether the standard library is enough
+
+i 3 CI'da bağımlılık güvenliğini nasıl kurarsın? || How do you set up dependency security in CI?
++ govulncheck, düzenli çalışma || govulncheck, on a schedule
++ Dependabot ya da Renovate || Dependabot or Renovate
++ go mod verify || go mod verify
+
+i 4 Yayınladığın programın içeriğini nasıl kanıtlarsın? || How do you prove what's in the program you release?
++ go version -m ve SBOM || go version -m and an SBOM
++ Tekrarlanabilir derleme: -trimpath || Repeatable builds: -trimpath
++ İmza ve kaynak kanıtı || Signatures and provenance

@@ -1,0 +1,25 @@
+{
+  "id": "go",
+  "version": "0.1.0",
+  "title": {
+    "tr": "Go",
+    "en": "Go"
+  },
+  "target": "Go 1.27 / net/http / pgx 5",
+  "checked": "2026-12-30",
+  "docs": "https://go.dev/",
+  "files": ["go", "mod"],
+  "branches": [
+    { "id": "go-basics", "tr": "Go temelleri", "en": "Go basics", "needs": [] },
+    { "id": "go-types", "tr": "Tipler ve interface'ler", "en": "Types and interfaces", "needs": ["go-basics"] },
+    { "id": "go-tools", "tr": "Hatalar ve araçlar", "en": "Errors and tools", "needs": ["go-basics"] },
+    { "id": "go-concurrency", "tr": "Eşzamanlılık", "en": "Concurrency", "needs": ["go-types"] },
+    { "id": "go-web", "tr": "Web API", "en": "Web APIs", "needs": ["go-tools"] },
+    { "id": "go-performance", "tr": "Performans", "en": "Performance", "needs": ["go-concurrency"] },
+    { "id": "go-database", "tr": "Go ile veritabanı", "en": "Databases in Go", "needs": ["go-web"] },
+    { "id": "go-security", "tr": "Güvenlik", "en": "Security", "needs": ["go-web"] },
+    { "id": "go-testing", "tr": "Test", "en": "Testing", "needs": ["go-web"] },
+    { "id": "go-background", "tr": "Arka plan işleri ve cache", "en": "Background work and cache", "needs": ["go-web"] }
+  ],
+  "uses": ["design"]
+}

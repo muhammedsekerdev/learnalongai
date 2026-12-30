@@ -1,0 +1,632 @@
+@topic go-goroutines | Goroutine ve WaitGroup | Goroutines and WaitGroup
+doc: doc/effective_go
+doc: https://pkg.go.dev/sync
+match: go func(, sync.WaitGroup, wg.Go(, wg.Add(, wg.Done(), wg.Wait()
+
+q 1 go save(order) ne yapar? || What does go save(order) do?
+* save'i ayrı bir goroutine'de başlatır || It starts save in a goroutine of its own
+- save fonksiyonunu derler || It compiles the function save
+- save bitene kadar programı bekletir || It holds the program until save ends
+why: Çağıran beklemeden devam eder. Goroutine çok hafif bir iş parçacığıdır. || The caller goes on without waiting. A goroutine is a very light thread.
+
+q 1 main bitince hâlâ çalışan goroutine'lere ne olur? || What happens to goroutines still running when main ends?
+- Bitmeleri beklenir || They're waited for
+* Hepsi yarıda kesilir || They're all cut off
+- Arka planda çalışmayı sürdürürler || They go on in the background
+why: Program main ile birlikte kapanır. Beklemek için WaitGroup kullanılır. || The program closes along with main. To wait you use a WaitGroup.
+
+q 1 sync.WaitGroup ne içindir? || What is sync.WaitGroup for?
+- Goroutine'leri sıraya koymak || Putting goroutines in order
+- Aynı anda çalışan goroutine sayısını sınırlamak || Limiting how many goroutines run at once
+* Bir grup goroutine'in bitmesini beklemek || Waiting for a group of goroutines to end
+why: wg.Wait() sayaç sıfır olana kadar bekler. || wg.Wait() waits until its counter is zero.
+
+q 2 Go 1.25'ten beri wg.Go(f) neyin yerini tutar? || What does wg.Go(f) stand for since Go 1.25?
+- f'i iki kez çalıştırmanın || Running f twice
+* Add(1), go ve defer Done() üçlüsünün || Add(1), go and defer Done() together
+- f'in hatasını main'e döndürmenin || Returning the error from f to main
+why: Done'ı unutma ya da Add'i yanlış yere yazma hatası kalmaz. || You can't forget Done or put Add in the wrong place any more.
+
+q 2 wg.Add(1) goroutine'in içinde yazılırsa ne olabilir? || What may happen if wg.Add(1) is written inside the goroutine?
+- Sayaç hiçbir zaman artmaz || The counter never goes up
+- Program derlenmez, vet hata verir || The program doesn't compile, vet reports it
+* Wait, goroutine başlamadan dönebilir || Wait may return before the goroutine starts
+why: Add, go satırından önce çağrılmalıdır. || Add must be called before the go line.
+
+q 3 Goroutine bir thread'e göre neden ucuzdur? || Why is a goroutine cheaper than a thread?
+* Küçük stack ile başlar, az thread'i paylaşır || It starts with a small stack and shares a few threads
+- Her biri ayrı bir işlemci çekirdeği alır || Each gets a processor core of its own
+- Hiç bellek kullanmaz || It uses no memory at all
+why: Birkaç KB ile başlar ve gerektikçe büyür. Yüz binlercesi aynı anda bekleyebilir. || It starts with a few KB and grows as needed. Hundreds of thousands can wait at once.
+
+q 3 Goroutine'den hata nasıl alınır? || How do you get an error out of a goroutine?
+- x := go f() yazılarak || By writing x := go f()
+* Channel ya da errgroup ile || With a channel or errgroup
+- main'deki recover ile || With recover in main
+why: go satırı değer döndürmez. errgroup ilk hatayı Wait'te verir. || A go line returns no value. errgroup gives the first error from Wait.
+
+q 4 İstek içinde go sendMail(r.Context(), m) yazıldı ve mailler bazen gitmiyor. Neden? || go sendMail(r.Context(), m) is written in a request, and mails sometimes don't go out. Why?
+- Handler'da goroutine başlatılamaz || You can't start goroutines in a handler
+- Mail sunucusu goroutine kabul etmez || Mail servers don't accept goroutines
+* Cevap dönünce isteğin context'i iptal olur || The request's context is cancelled once it ends
+why: context.WithoutCancel(ctx) iptali koparır, ama süreç kapanırsa iş yine kaybolur. Önemli iş için kuyruk kullan. || context.WithoutCancel(ctx) cuts the cancellation, but the job is still lost if the process stops. Use a queue for important work.
+
+i 2 Goroutine nedir, thread'den farkı ne? || What is a goroutine, and how does it differ from a thread?
++ Go runtime'ı yönetir || Run by the Go runtime
++ Küçük ve ucuz || Small and cheap
++ go anahtar sözcüğü || The keyword go
+
+i 3 Goroutine başlatmadan önce hangi soruları sorarsın? || What do you ask before starting a goroutine?
++ Ne zaman bitecek || When will it end
++ Hatası kime gidecek || Who gets its error
++ Kaç tane olabilir || How many can there be
+
+i 4 Goroutine'leri C#'taki Task ve async/await ile karşılaştır. || Compare goroutines with Task and async/await in C#.
++ Fonksiyon rengi yok || No function colouring
++ Sonuç ve hata açıkça taşınır || Results and errors are passed openly
++ İptal context ile || Cancellation through context
+
+@topic go-channels | Channel'lar | Channels
+doc: doc/effective_go
+doc: blog/pipelines
+match: make(chan, <-chan, chan<-, chan struct{}, chan int, chan error
+
+q 1 Channel ne içindir? || What is a channel for?
+- Televizyon yayını almak || Receiving television
+- Dosyaya hızlı yazmak || Writing to files fast
+* Goroutine'ler arasında değer göndermek || Sending values between goroutines
+why: Bir boru gibidir: bir uçtan konur, öbür uçtan alınır. || It's like a pipe: you put values in at one end and take them out at the other.
+
+q 1 v := <-ch ne yapar? || What does v := <-ch do?
+* Channel'dan bir değer alır, yoksa bekler || It takes a value from the channel, or waits
+- Channel'a v değerini gönderir || It sends v into the channel
+- Channel'ı kapatır || It closes the channel
+why: Göndermek için ch <- v yazılır. Ok, verinin gittiği yönü gösterir. || To send you write ch <- v. The arrow shows which way the data goes.
+
+q 1 make(chan int) ile oluşan channel'a gönderen ne zaman devam eder? || When does a sender on make(chan int) go on?
+- Hemen || At once
+* Karşı taraf değeri alınca || When the other side takes the value
+- 1 saniye sonra || After 1 second
+why: Tamponsuz channel'da iki taraf buluşur, elden ele vermek gibi. || On an unbuffered channel the two sides meet, like passing something by hand.
+
+q 2 make(chan int, 3) farkı nedir? || What is different about make(chan int, 3)?
+- En çok 3 goroutine kullanabilir || At most 3 goroutines can use it
+- Yalnızca 3 sayısını taşıyabilir || It can only carry the number 3
+* Alıcı olmadan 3 değer bekletebilir || It can hold 3 values with no receiver
+why: Dolunca gönderen yine bekler. Tampon bir kuyruktur, sınırsız değildir. || Once it's full the sender waits again. The buffer is a queue, not an endless one.
+
+q 2 for v := range ch döngüsü ne zaman biter? || When does the loop for v := range ch end?
+- Channel ilk kez boşalınca || When the channel is empty for the first time
+* Channel kapanıp boşalınca || When the channel is closed and empty
+- İlk değerden sonra || After the first value
+why: Gönderen close(ch) demezse alıcı sonsuza kadar bekler. || If the sender never calls close(ch), the receiver waits for ever.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| ch := make(chan int, 1)
+| ch <- 5
+| close(ch)
+| a, ok1 := <-ch
+| b, ok2 := <-ch
+| fmt.Println(a, ok1, b, ok2)
+* 5 true 0 false || 5 true 0 false
+- 5 true 5 true || 5 true 5 true
+- 5 false 0 false || 5 false 0 false
+why: Kapalı channel önce kalan değerleri, sonra zero value ve false verir. || A closed channel first gives what's left, then the zero value and false.
+
+q 3 Channel'ı kim kapatmalı? || Who should close a channel?
+- Alan taraf, işi bitince || The receiver, when it's done
+- Her iki taraf da || Both sides
+* Gönderen taraf || The sender
+why: Kapalı channel'a göndermek panic verir. Birden çok gönderen varsa hepsi bitince tek bir yer kapatır. || Sending on a closed channel panics. With several senders, one place closes it after they're all done.
+
+q 4 Sonuçlar tamponsuz channel'a yazılıyor, çağıran ilk hatada return ediyor. Kalan goroutine'lere ne olur? || Results go to an unbuffered channel, and the caller returns at the first error. What happens to the other goroutines?
+- Go onları hemen temizler || Go cleans them up at once
+* Göndermeyi sonsuza kadar beklerler || They wait to send for ever
+- Değerlerini atıp hemen sona ererler || They drop their values and end at once
+why: Bu bir goroutine sızıntısıdır. Tamponu iş sayısı kadar yap ya da select ile ctx.Done()'a da bak. || It's a goroutine leak. Make the buffer as large as the number of jobs, or also select on ctx.Done().
+
+i 2 Tamponlu ve tamponsuz channel farkını anlat. || Explain buffered and unbuffered channels.
++ Buluşma ya da kuyruk || A meeting or a queue
++ Tampon dolunca bekleme || Waiting when the buffer is full
++ Örnek kullanım || An example of use
+
+i 3 Channel ile mutex arasında nasıl seçersin? || How do you choose between a channel and a mutex?
++ Veri ya da iş aktarımı: channel || Passing data or work: a channel
++ Paylaşılan durumu koruma: mutex || Guarding shared state: a mutex
++ Sade olanı || The simpler one
+
+i 4 Bir pipeline'ı sızıntısız ve geri basınçlı nasıl kurarsın? || How do you build a pipeline with no leaks and with back pressure?
++ Her aşama çıkışını kapatır || Each stage closes its output
++ ctx ile iptal || Cancelling with ctx
++ Küçük tampon hızı dengeler || A small buffer balances the speed
+
+@topic go-select | select ve zaman aşımı | select and timeouts
+doc: ref/spec
+doc: blog/pipelines
+match: select {, time.After(, time.NewTimer(, time.NewTicker(, case <-, ctx.Done():
+
+q 1 select ne yapar? || What does select do?
+- Veritabanından satır seçer || It selects rows from a database
+* Birkaç channel'dan hazır olanı çalıştırır || It acts on whichever channel is ready
+- Goroutine'lerin en hızlısını seçer || It picks the fastest of the goroutines
+why: switch'e benzer ama case'ler channel işlemleridir. || It's like switch, but its cases are channel operations.
+
+q 1 Hiçbir case hazır değilse default'u olmayan select ne yapar? || What does a select without a default do when no case is ready?
+- Hata verir || It raises an error
+- İlk case'i çalıştırır || It runs the first case
+* Biri hazır olana kadar bekler || It waits until one is ready
+why: default eklenirse beklemeden onu çalıştırır. || With a default it runs that without waiting.
+
+q 1 case <-time.After(2 * time.Second): satırı ne sağlar? || What does the line case <-time.After(2 * time.Second): give you?
+* En çok 2 saniye beklemeyi || Waiting for 2 seconds at most
+- Kodun 2 saniyede bir çalışmasını || Code that runs every 2 seconds
+- Programın 2 saniye hızlanmasını || A program 2 seconds faster
+why: Başka channel'dan cevap gelmezse bu case çalışır. || If no answer comes on another channel, this case runs.
+
+q 2 Aynı anda iki case hazırsa hangisi çalışır? || Two cases are ready at once. Which one runs?
+- Üstte yazılan || The one written first
+* Rastgele biri || One at random
+- İkisi de || Both
+why: Böylece biri ötekini hep bekletmez. Öncelik gerekiyorsa ayrıca yazman gerekir. || So neither keeps the other waiting for ever. If you need priority you must write it yourself.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| ch := make(chan int)
+| select {
+| case v := <-ch:
+|     fmt.Println(v)
+| default:
+|     fmt.Println("boş")
+| }
+- 0 || 0
+- Sonsuza kadar bekler || It waits for ever
+* boş || boş
+why: Gönderen yok, bu yüzden default çalışır. || There's no sender, so default runs.
+
+q 3 for ile select arasında ctx.Done() neden dinlenir? || Why listen to ctx.Done() in a for with a select?
+* Goroutine istenince durabilsin diye || So the goroutine can stop when asked
+- Döngü her turda daha hızlı dönsün diye || So each turn of the loop is faster
+- Channel kendiliğinden kapansın diye || So the channel closes by itself
+why: Yoksa kimse değer göndermezse goroutine sonsuza kadar bekler. || Otherwise, if nobody sends a value, the goroutine waits for ever.
+
+q 3 nil channel içeren case nasıl davranır? || How does a case with a nil channel behave?
+- Panic verir || It panics
+- Hemen seçilir || It's chosen at once
+* Hiçbir zaman seçilmez || It's never chosen
+why: Kapanan bir channel'ı nil yaparak o case'i kapatabilirsin. || By setting a closed channel to nil you can switch its case off.
+
+q 4 İstek başına ilk cevabı veren üç sunucudan biri kullanılıyor. Ötekiler için ne yapılmalı? || For each request the first of three servers to answer is used. What should be done about the others?
+- Bir şey yapmaya gerek yok || Nothing needs to be done
+* Ortak context iptal edilmeli || Their shared context should be cancelled
+- Cevapları yine de beklenmeli || Their answers should be waited for anyway
+why: Yoksa kaybeden istekler sunucuları yormaya ve goroutine tutmaya devam eder. Sonuç channel'ı da 3 tamponlu olmalı. || Otherwise the losing requests go on tiring servers and holding goroutines. The result channel should have a buffer of 3 too.
+
+i 2 select'i bir örnekle anlat. || Explain select with an example.
++ Birden çok channel || Several channels
++ Zaman aşımı || A timeout
++ default ile beklemeden || No waiting, with default
+
+i 3 time.After ile time.NewTimer farkı nedir? || How do time.After and time.NewTimer differ?
++ Timer durdurulup yeniden kurulabilir || A timer can be stopped and reset
++ 1.23'ten beri kullanılmayanlar temizlenir || Since 1.23 unused ones are collected
++ Tekrar için Ticker ve Stop || A Ticker with Stop for repeats
+
+i 4 Belli aralıkla çalışan ve düzgün kapanan bir iş döngüsü tasarla. || Design a job loop that runs at intervals and closes cleanly.
++ Ticker ve ctx.Done() || A ticker and ctx.Done()
++ İş aralıktan uzun sürerse || When a job takes longer than the interval
++ Jitter ve kapanışta bekleme || Jitter, and waiting at shutdown
+
+@topic go-mutex | Mutex ve race condition | Mutexes and race conditions
+doc: doc/articles/race_detector
+doc: https://pkg.go.dev/sync
+match: sync.Mutex, sync.RWMutex, .Lock(), .Unlock(), .RLock(), -race, sync.Once, sync.OnceValue(
+
+q 1 Race condition nedir? || What is a race condition?
+- İki programın hız yarışı || A speed contest between two programs
+- Aceleyle yazılmış ve denenmemiş kod || Code written in a hurry and never tried
+* Sonucun goroutine'lerin sırasına bağlı olması || A result that depends on the order goroutines run in
+why: Aynı veriyi korumasız okuyup yazınca ortaya çıkar ve bazen görünmez. || It comes from reading and writing the same data unguarded, and sometimes it stays hidden.
+
+q 1 mu.Lock() ne sağlar? || What does mu.Lock() give you?
+* Aynı anda tek goroutine'in geçmesini || Only one goroutine gets through at a time
+- Dosyanın silinmesini önlemeyi || It keeps a file from being deleted
+- Programın durdurulamamasını || A program that can't be stopped
+why: Tuvalet kapısındaki kilit gibi: işin bitince Unlock ile açarsın. || Like the lock on a toilet door: you open it with Unlock when you're done.
+
+q 1 Unlock'u unutmamak için ne yazılır? || What do you write so as not to forget Unlock?
+- go mu.Unlock() || go mu.Unlock()
+* defer mu.Unlock() || defer mu.Unlock()
+- mu.Lock(true) || mu.Lock(true)
+why: Lock'un hemen altına yazılır, erken return'de de çalışır. || It goes right below Lock and runs on early returns too.
+
+q 2 go test -race ne yapar? || What does go test -race do?
+- Testleri yarıştırıp en hızlıyı seçer || It races the tests and picks the fastest
+- Testleri paralel çalıştırır || It runs the tests in parallel
+* Korumasız ortak erişimleri çalışırken yakalar || It catches unguarded shared access while running
+why: Yalnızca gerçekten çalışan kodu görür. Program 2–20 kat yavaşlar, bu yüzden CI'da kullanılır. || It only sees code that really runs. The program gets 2 to 20 times slower, so it's used in CI.
+
+q 2 RWMutex ne zaman işe yarar? || When is an RWMutex useful?
+- Yazma okumadan çoksa || When there are more writes than reads
+* Okuma çok, yazma azsa || When there are many reads and few writes
+- Tek goroutine varsa || When there's one goroutine
+why: Okuyanlar birlikte girebilir. Kilit çok kısa tutuluyorsa düz Mutex çoğu zaman yeterince hızlıdır. || Readers can go in together. If the lock is held very briefly, a plain Mutex is often fast enough.
+
+q 3 Kilit alan bir metot, aynı kilidi alan başka bir metodu çağırıyor. Ne olur? || A method holding a lock calls another method that takes the same lock. What happens?
+* Goroutine kendini sonsuza kadar bekler || The goroutine waits for itself for ever
+- İkinci Lock çağrısı görmezden gelinir || The second call to Lock is ignored
+- Kilit otomatik olarak açılır || The lock opens automatically
+why: Go'nun Mutex'i yeniden girilebilir (reentrant) değildir. Kilitsiz bir iç metot yaz: getLocked. || Go's Mutex isn't reentrant. Write an inner method without the lock: getLocked.
+
+q 3 Pahalı bir hazırlığı birçok goroutine için yalnızca bir kez yapmak istiyorsun. Ne kullanırsın? || You want costly set-up done just once for many goroutines. What do you use?
+- Bir bool değişken || A bool variable
+- time.Sleep ile bekleme || Waiting with time.Sleep
+* sync.OnceValue || sync.OnceValue
+why: İlk çağıran hesaplar, ötekiler bekleyip aynı sonucu alır. || The first caller does the work, and the others wait and get the same result.
+
+q 4 Kilit tutulurken HTTP isteği atılıyor. Sonucu nedir? || An HTTP request is made while holding a lock. What does that lead to?
+- HTTP isteği kilit yüzünden reddedilir || The HTTP request is refused because of the lock
+* Yavaş bir sunucu bütün goroutine'leri bekletir || One slow server makes all the goroutines wait
+- Kilit 30 saniye sonra kendisi açılır || The lock opens by itself after 30 seconds
+why: Kilit altında yalnızca belleğe dokun. Veriyi kopyala, kilidi bırak, sonra isteği at. || Only touch memory under a lock. Copy the data, release the lock, then make the request.
+
+i 2 Data race nedir, nasıl bulursun? || What is a data race, and how do you find one?
++ Ortak veri, en az bir yazma, koruma yok || Shared data, at least one write, no guard
++ -race || -race
++ Mutex, atomic ya da channel || A mutex, atomic or a channel
+
+i 3 Mutex'i struct içinde nasıl düzenlersin? || How do you arrange a mutex in a struct?
++ Koruduğu alanların hemen üstünde || Right above the fields it guards
++ Dışarıya kapalı || Not public
++ Kopyalanmaz, pointer receiver || Not copied, pointer receivers
+
+i 4 Deadlock ve kilit çekişmesini canlıda nasıl teşhis edersin? || How do you diagnose deadlocks and lock contention in production?
++ Goroutine dökümü || A goroutine dump
++ mutex ve block profilleri || Mutex and block profiles
++ Kilit sırası, parçalı (sharded) kilit || Lock order, sharded locks
+
+@topic go-context | context paketi | The context package
+doc: blog/context
+doc: https://pkg.go.dev/context
+match: context.Background(), context.WithTimeout(, context.WithCancel(, Context, context.WithValue(, ctx.Err(), context.Cause(, context.WithoutCancel(
+
+q 1 context.Context en çok ne taşır? || What does a context.Context mostly carry?
+* İptal isteği ve zaman sınırı || A request to cancel and a time limit
+- Veritabanı bağlantısı || The database connection
+- Kullanıcı arayüzü metinleri || Texts for the user interface
+why: C#'taki CancellationToken'ın yerini tutar. || It takes the place of CancellationToken in C#.
+
+q 1 ctx hangi sırada parametre olarak yazılır? || Where does ctx go among the parameters?
+- En sonda || Last
+* İlk sırada || First
+- Struct'ın içinde || Inside a struct
+why: func Find(ctx context.Context, id int) biçimi herkesçe bilinen kuraldır. || The form func Find(ctx context.Context, id int) is a rule everyone knows.
+
+q 1 context.WithTimeout'un döndürdüğü cancel ne yapılmalı? || What should you do with the cancel that context.WithTimeout returns?
+- Yok sayılmalı: _ || Ignore it: _
+- Yalnızca hata olursa çağrılmalı || Call it only after an error
+* defer cancel() ile çağrılmalı || Call it with defer cancel()
+why: Çağrılmazsa zamanlayıcı süresi dolana kadar bellekte kalır. go vet uyarır. || If not, its timer stays in memory until it runs out. go vet warns you.
+
+q 2 HTTP handler'da hangi context kullanılmalı? || Which context should you use in an HTTP handler?
+- context.Background() || context.Background()
+* r.Context() || r.Context()
+- context.TODO() || context.TODO()
+why: Kullanıcı sayfayı kapatınca iptal olur ve sorgular boşuna sürmez. || It's cancelled when the user closes the page, so queries don't run for nothing.
+
+q 2 Üst context iptal edilince ondan türetilenlere ne olur? || What happens to derived contexts when the parent is cancelled?
+* Hepsi iptal olur || They're all cancelled
+- Çalışmaya devam ederler || They go on
+- Yeni üst context ararlar || They look for a new parent
+why: Tersi olmaz: alttakinin iptali üsttekini etkilemez. || Not the other way: cancelling a child doesn't affect its parent.
+
+q 3 ctx iptal edildi ama ağır bir döngü çalışmaya devam ediyor. Neden? || ctx was cancelled, but a heavy loop goes on running. Why?
+- cancel yalnızca main'de çalışır || cancel only works in main
+- Go'da başlamış bir döngü iptal edilemez || A loop that has started can't be cancelled in Go
+* İptal bir istektir, kod bakmalıdır || Cancelling is a request, and the code must look
+why: Belli aralıkla if ctx.Err() != nil { return ctx.Err() } yaz. || Every so often write if ctx.Err() != nil { return ctx.Err() }.
+
+q 3 context.WithValue'ya ne konmalı? || What should go in context.WithValue?
+- Fonksiyonun zorunlu parametreleri || The function's required parameters
+* İstek kimliği gibi, isteğe eşlik eden bilgi || Details that go with the request, such as its id
+- Veritabanı ve logger || The database and logger
+why: Değerler tipsizdir ve imzada görünmez. Anahtar için kendi dışa kapalı tipini kullan. || Values have no type and don't show in the signature. Use an unexported type of your own for the key.
+
+q 4 "context canceled" hataları alarm üretiyor. Doğru yaklaşım hangisi? || "context canceled" errors raise alerts. What is the right approach?
+* İstemcinin vazgeçmesini hatadan ayrı saymak || Counting clients that gave up apart from errors
+- Bütün context hatalarını yok saymak || Ignoring all context errors
+- Handler'larda context.Background kullanmak || Using context.Background in handlers
+why: Canceled çoğunlukla kullanıcının ayrılmasıdır, DeadlineExceeded ise yavaşlık belirtisidir. context.Cause nedeni gösterir. || Canceled mostly means the user left, while DeadlineExceeded is a sign of slowness. context.Cause shows the reason.
+
+i 2 context neden var? || Why is there a context?
++ İptal || Cancellation
++ Zaman sınırı || Time limits
++ İstek bilgisi || Details of the request
+
+i 3 Zaman aşımı değerlerini zincir boyunca nasıl yönetirsin? || How do you manage timeouts along a chain?
++ Üstteki süre alttakini sınırlar || The outer limit caps the inner ones
++ Her dış çağrıya kendi payı || A share for each outside call
++ Kalan süreye bakmak || Looking at the time left
+
+i 4 context'i struct'ta saklamak neden önerilmez, istisnası var mı? || Why isn't a context kept in a struct, and is there an exception?
++ Ömrü belirsizleşir || Its lifetime gets unclear
++ Çağrı başına iptal edilemez || You can't cancel per call
++ http.Request gibi istek nesneleri || Request objects such as http.Request
+
+@topic go-worker-pool | Worker pool ve errgroup | Worker pools and errgroup
+doc: https://pkg.go.dev/golang.org/x/sync/errgroup
+doc: blog/pipelines
+match: errgroup.WithContext(, errgroup.Group, g.Go(, g.Wait(), g.SetLimit(, semaphore.NewWeighted(, worker(, jobs <-chan
+
+q 1 Worker pool ne demektir? || What is a worker pool?
+- Çalışanların yüzme havuzu || A swimming pool for staff
+- Her yeni iş için ayrı bir sunucu açılması || A separate server started for each new job
+* Sabit sayıda goroutine'in işleri paylaşması || A fixed number of goroutines sharing the jobs
+why: Bankadaki gişeler gibi: müşteri çok, gişe sayısı bellidir. || Like counters in a bank: many customers, a set number of counters.
+
+q 1 10.000 adresi indirmek için 10.000 goroutine açmanın sorunu nedir? || What is wrong with starting 10,000 goroutines to download 10,000 addresses?
+- Go en çok 1000 goroutine açar || Go starts 1,000 goroutines at most
+* Karşı sunucuyu ve bağlantıları tüketir || It exhausts the other server and connections
+- Goroutine'ler ağa aynı anda çıkamaz || Goroutines can't use the network at once
+why: Goroutine ucuzdur, kullandığı kaynak değil. Aynı anda çalışanı sınırla. || Goroutines are cheap, but what they use isn't. Limit how many run at once.
+
+q 1 errgroup, WaitGroup'a ne ekler? || What does errgroup add to a WaitGroup?
+* Hata döndürmeyi || Returning errors
+- Goroutine'leri sıralamayı || Putting goroutines in order
+- Belleği temizlemeyi || Cleaning up memory
+why: g.Wait() ilk hatayı verir. || g.Wait() gives the first error.
+
+q 2 errgroup.WithContext(ctx) ne sağlar? || What does errgroup.WithContext(ctx) give you?
+- Hatalar log'a yazılır || Errors are written to the log
+- Goroutine'ler yazılış sırasıyla çalışır || Goroutines run in the order they're written
+* İlk hatada ötekilerin context'i iptal olur || The first error cancels the others' context
+why: Goroutine'lerin dönen ctx'i kullanması gerekir, yoksa çalışmayı sürdürürler. || The goroutines have to use the ctx it returns, or they go on running.
+
+q 2 Aynı anda en çok 10 iş için errgroup'ta ne çağrılır? || What do you call on an errgroup for 10 jobs at most at a time?
+- g.Wait(10) || g.Wait(10)
+* g.SetLimit(10) || g.SetLimit(10)
+- g.Go(10, f) || g.Go(10, f)
+why: Sınır dolunca g.Go yer açılana kadar bekler. || Once the limit is reached g.Go waits for a free place.
+
+q 3 Goroutine'ler results[i] = x diye ayrı indekslere yazıyor. Güvenli mi? || Goroutines write to separate indexes: results[i] = x. Is that safe?
+- Hayır, slice her zaman mutex ister || No, a slice always needs a mutex
+- Yalnızca slice sıralıysa || Only if the slice is sorted
+* Evet, her biri farklı elemana yazar || Yes, each writes to a different element
+why: Okumadan önce Wait beklenmelidir. append ise ortak uzunluğu değiştirdiği için güvenli değildir. || You must Wait before reading. append isn't safe, as it changes the shared length.
+
+q 3 İşlemci yoğun işte kaç worker uygundur? || How many workers suit CPU-heavy work?
+* Yaklaşık çekirdek sayısı kadar || About as many as there are cores
+- İş sayısı kadar || As many as there are jobs
+- Her zaman 1000 || Always 1,000
+why: Fazlası yalnızca sıra değiştirir. Ağ beklenen işlerde ise sınırı karşı taraf belirler. || More only adds switching. For work waiting on the network, the other side sets the limit.
+
+q 4 Kuyruktan okuyan worker'lar ağır kalıyor ve bellek büyüyor. Kök neden hangisidir? || Workers reading from a queue fall behind and memory grows. What is the root cause?
+- Worker'lar aynı pakette yazılmıştır || The workers are written in one package
+* Alım hızı sınırsız, geri basınç yok || Intake is unlimited, with no back pressure
+- Channel'ın tipi yanlıştır || The channel has the wrong type
+why: Sınırlı channel dolunca okuyan durmalı. Bekleyen iş sayısını ölç, gerekirse worker ya da süreç ekle. || When a bounded channel is full the reader should stop. Measure the backlog and add workers or processes if needed.
+
+i 2 Eşzamanlılığı neden sınırlarsın? || Why do you limit concurrency?
++ Bağlantı ve bellek || Connections and memory
++ Karşı tarafın sınırı || The other side's limits
++ SetLimit ya da semaphore || SetLimit or a semaphore
+
+i 3 İlk hatada durmak ile bütün hataları toplamak arasında nasıl seçersin? || How do you choose between stopping at the first error and collecting them all?
++ İşler birbirine bağlı mı || Whether the jobs depend on each other
++ errgroup ya da errors.Join || errgroup or errors.Join
++ Kullanıcıya anlamlı rapor || A useful report for the user
+
+i 4 Milyonlarca kaydı işleyen bir işi yeniden başlatılabilir nasıl yaparsın? || How do you make a job over millions of records restartable?
++ Parti ve kaldığı yer kaydı || Batches with a saved position
++ Idempotent işlem || Idempotent processing
++ Düzgün kapanış || Clean shutdown
+
+@topic go-leaks | Goroutine sızıntıları | Goroutine leaks
+doc: blog/pipelines
+doc: https://pkg.go.dev/runtime/pprof
+match: goleak, runtime.NumGoroutine(), goroutineleak, pprof.Lookup("goroutine"
+
+q 1 Goroutine sızıntısı nedir? || What is a goroutine leak?
+* Hiç bitmeyen ve unutulan goroutine || A forgotten goroutine that never ends
+- Goroutine'in dosyaya yazması || A goroutine writing to a file
+- Goroutine'in beklenenden hızlı bitmesi || A goroutine that ends sooner than expected
+why: Açık bırakılan musluk gibi: her istekte bir tane kalırsa bellek dolar. || Like a tap left running: if one stays behind per request, memory fills up.
+
+q 1 Garbage collector bekleyen goroutine'i temizler mi? || Does the garbage collector clean up a waiting goroutine?
+- Evet, 2 dakika sonra || Yes, after 2 minutes
+* Hayır, goroutine kendisi bitmeli || No, the goroutine must end by itself
+- Evet, bellek dolunca || Yes, when memory is full
+why: Goroutine'in tuttuğu nesneler de bellekte kalır. || The objects it holds stay in memory too.
+
+q 1 Sızıntının en sık nedeni nedir? || What is the most common cause of a leak?
+- Uzun değişken adları || Long variable names
+- Kodda çok fazla yorum satırı olması || Too many comment lines in the code
+* Kimsenin yazmadığı bir channel'ı beklemek || Waiting on a channel nobody writes to
+why: Ya da kimsenin okumadığı bir channel'a göndermek. || Or sending on a channel nobody reads.
+
+q 2 Sızıntı hangi grafikte belli olur? || Which graph shows a leak?
+- Gün içinde inip çıkan istek sayısı || Requests that go up and down over the day
+* Trafik azalsa da artan goroutine sayısı || Goroutines rising even as traffic falls
+- Sabit kalan disk kullanımı || Disk use that stays level
+why: runtime.NumGoroutine() ya da hazır Go metrikleri izlenir. || You watch runtime.NumGoroutine() or the ready-made Go metrics.
+
+q 2 Testlerde sızıntıyı ne yakalar? || What catches leaks in tests?
+- go vet || go vet
+- go test -cover || go test -cover
+* goleak ya da synctest || goleak or synctest
+why: goleak.VerifyNone(t) kalan goroutine'leri listeler. synctest.Test ise takılı goroutine kalınca testi durdurur. || goleak.VerifyNone(t) lists the goroutines left over. synctest.Test stops the test if a stuck one remains.
+
+q 3 Bu fonksiyon zaman aşımında neden sızdırır? || Why does this function leak on a timeout?
+| func get(ctx context.Context) (string, error) {
+|     ch := make(chan string)
+|     go func() { ch <- slow() }()
+|     select {
+|     case s := <-ch: return s, nil
+|     case <-ctx.Done(): return "", ctx.Err()
+|     }
+| }
+- select iki case'i destekleyemez || select can't handle two cases
+- slow() çalışmaya hiçbir zaman başlamaz || slow() never even starts to run
+* Alan kalmaz, ch <- sonsuza kadar bekler || Nobody receives, so ch <- waits for ever
+why: make(chan string, 1) yazınca gönderen takılmaz. Daha iyisi slow'un ctx almasıdır. || With make(chan string, 1) the sender isn't stuck. Better still, let slow take ctx.
+
+q 3 Go 1.27'deki goroutineleak profili neyi bulur? || What does the goroutineleak profile in Go 1.27 find?
+* Artık uyanması imkansız goroutine'leri || Goroutines that can never wake up again
+- En çok işlemci kullanan goroutine'leri || Goroutines that use the most CPU
+- 1 dakikadan uzun yaşayanları || Those that live for over a minute
+why: Garbage collector'dan yararlanır. Global değişkenden ulaşılabilen channel'larda bekleyenleri ise göremeyebilir. || It makes use of the garbage collector. It may miss those waiting on channels reachable from globals.
+
+q 4 Canlıda 200.000 goroutine var. İlk bakılacak yer neresidir? || There are 200,000 goroutines in production. Where do you look first?
+- Kaynak koddaki go satırlarının sayısına || The number of go lines in the source
+* /debug/pprof/goroutine?debug=1 çıktısına || The output of /debug/pprof/goroutine?debug=1
+- Sunucunun disk kullanımına || The server's disk use
+why: Aynı satırda bekleyenler gruplanır ve en kalabalık yığın suçluyu gösterir. Bu adresi internete açma. || Those waiting on the same line are grouped, and the largest stack shows the culprit. Don't expose that address to the internet.
+
+i 2 Goroutine sızıntısına bir örnek ver ve düzelt. || Give an example of a goroutine leak and fix it.
++ Alıcısı kalmayan channel || A channel with no receiver left
++ Tampon ya da ctx.Done() || A buffer or ctx.Done()
++ Goroutine'in nasıl biteceğini baştan bilmek || Knowing from the start how it ends
+
+i 3 HTTP istemcisi kullanırken nerede sızıntı olur? || Where do leaks come from with an HTTP client?
++ Kapatılmayan Body || A Body left open
++ Zaman aşımı olmayan istemci || A client with no timeout
++ Her istekte yeni Transport || A new Transport per request
+
+i 4 Sızıntıları ekip düzeyinde nasıl önlersin? || How do you prevent leaks across a team?
++ "Kim durduruyor?" sorusu kod incelemesinde || "Who stops it?" in code reviews
++ Testlerde goleak || goleak in tests
++ Goroutine sayısına alarm || Alerts on the number of goroutines
+
+@topic go-scheduler | Scheduler ve GOMAXPROCS | The scheduler and GOMAXPROCS
+doc: blog/container-aware-gomaxprocs
+doc: doc/diagnostics
+match: runtime.GOMAXPROCS(, runtime.Gosched(, runtime.NumCPU(, GOMAXPROCS, GODEBUG, schedtrace
+
+q 1 Go scheduler ne yapar? || What does the Go scheduler do?
+- Toplantıları takvime yazar || It puts meetings in a calendar
+- Programı belli saatte başlatır || It starts the program at a set time
+* Goroutine'leri thread'lere dağıtır || It spreads goroutines over threads
+why: Binlerce goroutine az sayıda işletim sistemi thread'inde çalışır. || Thousands of goroutines run on a few operating system threads.
+
+q 1 GOMAXPROCS neyi belirler? || What does GOMAXPROCS set?
+* Aynı anda Go kodu çalıştıran thread sayısını || How many threads run Go code at once
+- Programda en çok kaç goroutine olabileceğini || How many goroutines the program may have
+- Programın kullanacağı belleği || How much memory the program uses
+why: Varsayılanı çekirdek sayısıdır. Bekleyen goroutine'ler bu sayıya dahil değildir. || Its default is the number of cores. Waiting goroutines don't count.
+
+q 1 Concurrency ile parallelism farkı nedir? || How do concurrency and parallelism differ?
+- İkisi aynı kelimedir || They're the same word
+* Biri çok işi yönetmek, öteki aynı anda yapmak || One is dealing with many jobs, the other doing them at once
+- Biri ağ işleri, öteki disk işleri içindir || One is for network work, the other for disk work
+why: Tek aşçı üç yemeği idare edebilir (concurrency). Üç aşçı aynı anda pişirir (parallelism). || One cook can look after three dishes (concurrency). Three cooks cook at once (parallelism).
+
+q 2 Goroutine ağdan cevap beklerken thread'e ne olur? || What happens to the thread while a goroutine waits for the network?
+- Cevap gelene kadar boş bekler || It idles until the answer comes
+- Kapatılıp yeniden açılır || It's closed and opened again
+* Başka bir goroutine'i çalıştırır || It runs another goroutine
+why: Bekleyen goroutine netpoller'a bırakılır, veri gelince yeniden sıraya girer. || The waiting goroutine is left with the netpoller and queues again when data comes.
+
+q 2 Go 1.25'ten beri container'da GOMAXPROCS nasıl belirlenir? || How is GOMAXPROCS set in a container since Go 1.25?
+- Her zaman 1 olur || It's always 1
+* Container'ın CPU sınırına bakılır || It looks at the container's CPU limit
+- Makinenin bütün çekirdekleri alınır || It takes all the machine's cores
+why: Eskiden 64 çekirdekli makinede 2 CPU'luk pod 64 thread açar ve kısıtlanırdı. || Before, a pod of 2 CPUs on a 64-core machine would use 64 threads and get throttled.
+
+q 3 Hiç fonksiyon çağırmayan sonsuz bir döngü öteki goroutine'leri kilitler mi? || Does an endless loop with no function calls lock out other goroutines?
+* Hayır, 1.14'ten beri araya girilebilir || No, since 1.14 it can be interrupted
+- Evet, program tamamen durur || Yes, the program stops altogether
+- Evet, ama yalnızca main'i || Yes, but only main
+why: Runtime uzun çalışan goroutine'e sinyal gönderip sırayı başkasına verir. Yine de bir çekirdeği boşa yakar. || The runtime signals a goroutine that runs long and gives others a turn. It still burns a core for nothing.
+
+q 3 runtime.Gosched() ile sırayı düzeltmeye çalışan kod neyin belirtisidir? || Code that calls runtime.Gosched() to get the order right is a sign of what?
+- Eski bir Go sürümünün || An old version of Go
+- Çok yavaş bir bilgisayarın || A very slow computer
+* Eksik bir senkronizasyonun || Missing synchronisation
+why: Sıra yine garanti olmaz. Channel, mutex ya da WaitGroup kullan. || The order still isn't guaranteed. Use a channel, a mutex or a WaitGroup.
+
+q 4 Servis CPU'nun %40'ını kullanıyor ama p99 gecikme yüksek. Pod sınırı 1 CPU. Hangisi olası? || A service uses 40% of its CPU, yet p99 latency is high. The pod's limit is 1 CPU. What is likely?
+- Goroutine sayısı 10.000'i geçemez || Goroutines can't exceed 10,000
+* Kısa sıçramalarda CPU kısıtlanıyor || Short bursts are being throttled
+- GOMAXPROCS bellek sınırına takılıyor || GOMAXPROCS hits the memory limit
+why: Kota 100 ms'lik dilimlerde sayılır, ortalama düşük görünür. Throttling metriğine bak, sınırı ya da pod sayısını ayarla. || The quota is counted in 100 ms slices, so the average looks low. Check the throttling metric, then adjust the limit or number of pods.
+
+i 2 Goroutine'ler nasıl çalıştırılır? Kısaca anlat. || Explain briefly how goroutines are run.
++ Az sayıda thread || A few threads
++ Beklerken yer değiştirme || Swapping while waiting
++ GOMAXPROCS || GOMAXPROCS
+
+i 3 G, M ve P modelini anlat. || Explain the G, M and P model.
++ Goroutine, thread, işlemci || Goroutine, thread, processor
++ Yerel kuyruk ve iş çalma || Local queues and work stealing
++ Sistem çağrısında P'nin devri || Handing over P in system calls
+
+i 4 Go servisini Kubernetes'te CPU sınırıyla nasıl ayarlarsın? || How do you tune a Go service under a CPU limit in Kubernetes?
++ request ve limit etkisi || The effect of request and limit
++ Throttling ölçümü || Measuring throttling
++ go tool trace ile bekleme || Waiting time with go tool trace
+
+@topic go-memory-model | Memory model ve atomic | The memory model and atomics
+doc: ref/mem
+doc: https://pkg.go.dev/sync/atomic
+match: atomic.AddInt64(, atomic.Int64, atomic.Pointer[, atomic.Bool, atomic.Value, .CompareAndSwap(, atomic.LoadInt64(
+
+q 1 atomic.Int64 ne işe yarar? || What is an atomic.Int64 for?
+- Çok büyük sayıları tutmaya || Holding very large numbers
+* Kilitsiz güvenli sayaç yazmaya || Writing a safe counter without a lock
+- Sayıları diske kaydetmeye || Saving numbers to disk
+why: n.Add(1) tek ve bölünmez bir adımdır. || n.Add(1) is a single step that can't be split.
+
+q 1 count++ neden goroutine'ler arasında güvenli değildir? || Why isn't count++ safe across goroutines?
+- ++ yalnızca main'de çalışır || ++ only works in main
+- Sayılar değişmezdir || Numbers can't change
+* Oku, artır, yaz üç ayrı adımdır || Reading, adding and writing are three steps
+why: İki goroutine aynı değeri okuyup aynı sonucu yazabilir, bir artış kaybolur. || Two goroutines may read the same value and write the same result, losing one.
+
+q 1 Memory model neyi anlatır? || What does the memory model describe?
+* Bir goroutine'in yazdığını ötekinin ne zaman göreceğini || When one goroutine sees what another wrote
+- Programın çalışırken kaç MB kullanacağını || How many MB the program will use while running
+- Hangi RAM'in alınması gerektiğini || Which RAM you should buy
+why: Senkronizasyon yoksa görme garantisi de yoktur. || Without synchronisation there's no guarantee of seeing it.
+
+q 2 Hangisi "önce oldu" (happens before) garantisi verir? || Which gives a "happens before" guarantee?
+- time.Sleep ile yeterince uzun beklemek || Waiting long enough with time.Sleep
+* Channel'a göndermek ve ondan almak || Sending on a channel and receiving from it
+- Satırları doğru sırada yazmak || Writing the lines in the right order
+why: Gönderenin önceki yazmaları, alan tarafta görünür. Mutex ve WaitGroup da bunu sağlar. || What the sender wrote before is visible to the receiver. Mutexes and WaitGroups give this too.
+
+q 2 done adlı düz bir bool ile öteki goroutine'i bekleyen döngü neden yanlıştır? || Why is a loop that waits for another goroutine on a plain bool named done wrong?
+- bool'lar goroutine'ler arasında paylaşılamaz || Bools can't be shared by goroutines
+- Döngü en çok 1 saniye döner || The loop turns for 1 second at most
+* Derleyici değişikliği hiç görmeyebilir || The compiler may never see the change
+why: Bu bir data race'tir. Channel, atomic.Bool ya da WaitGroup kullan. || It's a data race. Use a channel, an atomic.Bool or a WaitGroup.
+
+q 3 İki ilişkili değeri (toplam ve adet) atomic ile ayrı ayrı güncellemek neyi bozar? || What goes wrong when two related values (total and count) are each updated with atomic?
+* Okuyan, birini yeni ötekini eski görebilir || A reader may see one new and the other old
+- Atomic değerler toplanamaz || Atomic values can't be added
+- İkinci güncelleme sıfırlanır || The second update is reset
+why: Birlikte değişen veri için mutex ya da bir struct'ı tutan atomic.Pointer kullan. || For data that changes together use a mutex, or an atomic.Pointer to a struct.
+
+q 3 Sık okunan, seyrek değişen ayarları kilitsiz sunmanın yolu nedir? || How do you offer settings, read often and changed seldom, without a lock?
+- Global struct'ın alanlarını değiştirmek || Changing the fields of a global struct
+- Her okumada ayar dosyasını yeniden açmak || Opening the settings file again on each read
+* atomic.Pointer ile yeni kopyayı yerine koymak || Swapping in a new copy with atomic.Pointer
+why: Okuyan her zaman bütün bir ayar görür. Yayınlanan kopya bir daha değiştirilmez. || Readers always see a whole set. A published copy is never changed again.
+
+q 4 -race temiz geçti. Neyi kanıtlar? || -race comes out clean. What does that prove?
+- Programda race olmadığını || That the program has no races
+* Çalışan yollarda race görülmediğini || That none showed on the paths that ran
+- Mantık hatası da olmadığını || That there are no logic errors either
+why: Hiç race olmadan da sıra hatası olabilir: önce denetle, sonra yaz arasında kilidin bırakılması gibi. || You can have ordering mistakes without a data race, such as releasing the lock between a check and a write.
+
+i 2 Atomic ile mutex'i karşılaştır. || Compare atomics with a mutex.
++ Tek değer ve birden çok değer || One value and several values
++ Hız ve okunurluk || Speed and readability
++ Önce mutex || A mutex first
+
+i 3 Happens-before ilişkisini bir örnekle anlat. || Explain happens-before with an example.
++ Channel ya da Unlock-Lock || A channel, or Unlock and Lock
++ Sleep garanti değildir || Sleep is no guarantee
++ go satırından önceki yazmalar || Writes before the go line
+
+i 4 Kilitsiz (lock-free) bir yapı yazmayı ne zaman düşünürsün? || When would you consider a lock-free structure?
++ Profil çekişmeyi gösterirse || When a profile shows contention
++ Önce kilidi bölmek || Splitting the lock first
++ Doğruluğunu kanıtlamanın zorluğu || How hard it is to prove correct

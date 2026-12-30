@@ -1,0 +1,613 @@
+@topic go-handlers | Handler ve routing | Handlers and routing
+doc: blog/routing-enhancements
+doc: https://pkg.go.dev/net/http
+match: http.HandleFunc(, mux.HandleFunc(, mux.Handle(, http.NewServeMux(, http.ListenAndServe(, w.WriteHeader(
+
+q 1 HTTP handler'ın iki parametresi nedir? || What are the two parameters of an HTTP handler?
+- Adres ve port numarası || The address and the port number
+* Cevabı yazan w ve gelen istek r || w for writing the answer and r, the request
+- Veritabanı ve kullanıcı bilgisi || The database and the user's details
+why: func(w http.ResponseWriter, r *http.Request) biçimindedir. || Its form is func(w http.ResponseWriter, r *http.Request).
+
+q 1 mux.HandleFunc("GET /orders/{id}", show) satırında {id} nedir? || What is {id} in mux.HandleFunc("GET /orders/{id}", show)?
+* Adresten okunan değişken parça || A part that varies, read from the address
+- JSON gövdesindeki alanın adı || The name of a field in the JSON body
+- Fonksiyonun yorum satırı || A comment for the function
+why: Handler içinde r.PathValue("id") ile okunur. || Inside the handler you read it with r.PathValue("id").
+
+q 1 http.NewServeMux() ne oluşturur? || What does http.NewServeMux() create?
+- Yeni bir veritabanı bağlantısı || A new database connection
+- Yeni bir tarayıcı penceresi || A new browser window
+* İstekleri handler'lara dağıtan router || A router that sends requests to handlers
+why: Santral gibidir: adrese bakıp doğru kişiye bağlar. || It's like a switchboard: it looks at the address and connects the right person.
+
+q 2 "GET /orders/{id}" ve "GET /orders/new" birlikte kayıtlı. /orders/new hangisine gider? || Both "GET /orders/{id}" and "GET /orders/new" are registered. Where does /orders/new go?
+- Önce kaydedilene || To the one registered first
+* Daha özel olana: /orders/new || To the more specific: /orders/new
+- İkisine birden, sırayla || To both, one after another
+why: Kayıt sırası önemli değildir. Hangisinin özel olduğu belirsizse program açılırken panic verir. || The order doesn't matter. If neither is more specific, it panics at start-up.
+
+q 2 Yalnızca "GET /orders" kayıtlıyken POST /orders gelirse ne olur? || Only "GET /orders" is registered and POST /orders comes in. What happens?
+* 405 ve Allow başlığı döner || A 405 with an Allow header comes back
+- GET handler'ı yine de çalışır || The GET handler runs anyway
+- 500 hatası döner, log yazılır || A 500 comes back and it's logged
+why: ServeMux Go 1.22'den beri metodu da denetler. GET deseni HEAD isteklerini de karşılar. || ServeMux has checked the method too since Go 1.22. A GET pattern also answers HEAD.
+
+q 3 Bu handler istemciye hangi durum kodunu gönderir? || Which status code does this handler send?
+| fmt.Fprint(w, "bulunamadı")
+| w.WriteHeader(http.StatusNotFound)
+- 404 || 404
+- 500 || 500
+* 200 || 200
+why: İlk yazma başlıkları 200 ile gönderir, sonraki WriteHeader boşa gider. Önce kodu, sonra gövdeyi yaz. || The first write sends the headers with 200, and the later WriteHeader is wasted. Set the code first, then write the body.
+
+q 3 "/" deseni neden bilinmeyen adresleri de yakalar? || Why does the pattern "/" also catch unknown addresses?
+- ServeMux'ta 404 desteklenmediği için || Because ServeMux doesn't support 404
+* Sonu / olan desen altındaki her şeyi alır || A pattern ending in / takes everything below it
+- Tarayıcı adresi kendisi kısalttığı için || Because the browser shortens the address
+why: Yalnızca ana sayfa için "GET /{$}" yaz. || For just the home page write "GET /{$}".
+
+q 4 Yeni bir API'de net/http yerine Gin ya da chi seçmek ne zaman mantıklıdır? || When does it make sense to choose Gin or chi over net/http in a new API?
+- net/http büyük trafiği kaldıramadığı için, her zaman || Always, as net/http can't take heavy traffic
+- JSON döndürmek gerektiğinde, çünkü net/http bunu yapamaz || When you return JSON, as net/http can't do that
+* Gruplama gibi bir özellik elle yazılandan fazlasını kazandırınca || When a feature such as grouping saves more than writing it by hand
+why: ServeMux metot ve yol değişkenlerini destekler. chi aynı handler tipini kullandığı için sonradan geçmek kolaydır. || ServeMux handles methods and path variables. chi uses the same handler type, so moving later is easy.
+
+i 2 Bir isteğin handler'a kadar yolunu anlat. || Describe a request's path to the handler.
++ Server, mux, handler || Server, mux, handler
++ Metot ve yol eşleşmesi || Matching method and path
++ Her istek kendi goroutine'inde || Each request in its own goroutine
+
+i 3 Handler'ına veritabanını nasıl verirsin? || How do you give a handler its database?
++ Struct alanı ya da closure || A struct field or a closure
++ Global değişken yok || No global variables
++ Test için interface || An interface for tests
+
+i 4 http.Handler interface'i neden güçlüdür? || Why is the interface http.Handler powerful?
++ Tek metot || One method
++ Middleware ile sarma || Wrapping with middleware
++ Router ve kütüphaneler birbirine uyar || Routers and libraries fit together
+
+@topic go-request | İstek okuma ve doğrulama | Reading and validating requests
+doc: https://pkg.go.dev/net/http
+doc: https://pkg.go.dev/github.com/go-playground/validator/v10
+match: r.PathValue(, r.URL.Query(), r.FormValue(, r.Body, http.MaxBytesReader(, validator.New(, `validate:", r.Header.Get(, r.FormFile(
+
+q 1 /products?page=2 adresinde page nasıl okunur? || How do you read page from /products?page=2?
+- r.PathValue("page") || r.PathValue("page")
+- r.Header.Get("page") || r.Header.Get("page")
+* r.URL.Query().Get("page") || r.URL.Query().Get("page")
+why: Sonuç string'dir. Sayıya çevirmek için strconv.Atoi kullan ve hataya bak. || The result is a string. Use strconv.Atoi for a number and check the error.
+
+q 1 JSON gövdesi genellikle nasıl okunur? || How is a JSON body usually read?
+* json.NewDecoder(r.Body).Decode(&in) || json.NewDecoder(r.Body).Decode(&in)
+- r.Body.ToStruct(&in) || r.Body.ToStruct(&in)
+- json.Marshal(r.Body, &in) || json.Marshal(r.Body, &in)
+why: Hata dönerse 400 ile cevap ver. || If it returns an error, answer with a 400.
+
+q 1 İstekten gelen veriye neden güvenilmez? || Why don't you trust data from a request?
+- Ağda harfler bozulabildiği için || Because letters get damaged on the network
+* Herkes istediği içeriği gönderebildiği için || Because anyone can send whatever they like
+- Go string'leri doğru okuyamadığı için || Because Go can't read strings properly
+why: Tarayıcıdaki form denetimi kolayca atlanır, sunucu yeniden denetlemelidir. || Checks in the browser's form are easily skipped, so the server must check again.
+
+q 2 Go'da Decode, zorunlu alan eksikse ne yapar? || What does Decode do in Go when a required field is missing?
+- "missing field" hatası döndürür || It returns a "missing field" error
+- Alanı istekten yeniden ister || It asks the request for the field again
+* Hata vermez, alan zero value kalır || No error, the field keeps its zero value
+why: Decode yalnızca tipe bakar. Boş isim ya da 0 miktar için kendin denetle. || Decode only looks at types. Check for an empty name or a quantity of 0 yourself.
+
+q 2 Bütün doğrulama hatalarını birlikte döndürmek neden iyidir? || Why is it good to return all validation errors together?
+* Kullanıcı formu bir kerede düzeltir || The user fixes the form in one go
+- Sunucu daha az bellek harcar || The server uses less memory
+- HTTP tek hata göndermeye izin vermez || HTTP doesn't allow sending one error
+why: map[string]string ile alan adı ve mesaj döndürebilirsin. || You can return field names and messages with a map[string]string.
+
+q 3 http.MaxBytesReader(w, r.Body, 1<<20) neyi önler? || What does http.MaxBytesReader(w, r.Body, 1<<20) prevent?
+- Aynı isteğin iki kez gönderilmesini || The same request being sent twice
+* Dev bir gövdeyle belleğin doldurulmasını || Memory being filled by a giant body
+- Cevabın 1 MB'tan büyük olmasını || An answer larger than 1 MB
+why: Sınır aşılınca okuma *http.MaxBytesError verir, 413 ile cevaplanır. || Past the limit reading gives a *http.MaxBytesError, and you answer with a 413.
+
+q 3 İstek struct'ı olarak doğrudan veritabanı modeli kullanılırsa ne olabilir? || What may happen if the database model is used directly as the request struct?
+- JSON paketi modelleri okuyamaz || The JSON package can't read models
+- Veritabanı bağlantısı istemciye gider || The database connection goes to the client
+* İstemci is_admin gibi alanları da doldurur || Clients can fill in fields such as is_admin too
+why: Buna mass assignment denir. İstek için yalnızca izin verilen alanları olan ayrı bir struct yaz. || This is mass assignment. Write a separate struct for the request with only the allowed fields.
+
+q 4 "Stok yeterli mi?" denetimi nerede olmalı? || Where should the check "is there enough stock?" be?
+* İş katmanında, güncellemeyle aynı transaction'da || In the business layer, in one transaction with the update
+- Handler'da, JSON çözülürken, validate tag'i ile || In the handler while decoding JSON, with a validate tag
+- Yalnızca tarayıcıda, kullanıcı miktarı yazarken || Only in the browser as the user types a quantity
+why: Biçim denetimi handler'a, iş kuralı domain'e aittir. Denetleyip sonra yazmak arasında stok değişebilir. || Checks of form belong to the handler, business rules to the domain. Stock may change between checking and writing.
+
+i 2 Bir POST isteğini baştan sona nasıl işlersin? || How do you handle a POST from start to end?
++ Boyut sınırı ve çözme || Size limit and decoding
++ Doğrulama || Validation
++ Servis çağrısı ve 201 || Calling the service and a 201
+
+i 3 validator kütüphanesi ile elle doğrulama arasında nasıl seçersin? || How do you choose between the validator library and checks by hand?
++ Tag'ler kısa ama derlemede denetlenmez || Tags are short but not checked by the compiler
++ Elle yazılan açık ve test edilir || Code by hand is clear and testable
++ Hata mesajları || Error messages
+
+i 4 Genel ve tekrar kullanılabilir bir decode[T] fonksiyonunu nasıl tasarlarsın? || How do you design a general, reusable decode[T] function?
++ Generic ve Validate metodu || Generics and a Validate method
++ Bilinmeyen alan ve fazlalık denetimi || Checks for unknown fields and leftovers
++ Hata türünün HTTP koduna çevrilmesi || Mapping kinds of error to HTTP codes
+
+@topic go-middleware | Middleware | Middleware
+doc: https://pkg.go.dev/net/http
+doc: https://www.alexedwards.net/blog/making-and-using-middleware
+match: next.ServeHTTP(, next http.Handler, http.HandlerFunc(func(, func(http.Handler) http.Handler, http.TimeoutHandler(
+
+q 1 Middleware ne yapar? || What does middleware do?
+- Veritabanı ile diskin arasında durur || It stands between the database and the disk
+- Handler'ı başka bir dile çevirir || It translates the handler to another language
+* Handler'dan önce ve sonra ortak iş yapar || It does shared work before and after the handler
+why: Bina girişindeki güvenlik gibi: herkes önce oradan geçer. || Like security at a building's entrance: everyone passes there first.
+
+q 1 Hangisi middleware için uygun bir iştir? || Which job suits middleware?
+* Her isteğin süresini log'lamak || Logging how long each request takes
+- Sipariş toplamını hesaplamak || Working out an order's total
+- Ürün tablosunu oluşturmak || Creating the products table
+why: Middleware bütün isteklere ortak işler içindir: log, kimlik, CORS. || Middleware is for work shared by all requests: logs, identity, CORS.
+
+q 1 next.ServeHTTP(w, r) çağrılmazsa ne olur? || What happens if next.ServeHTTP(w, r) isn't called?
+- İstek otomatik yeniden denenir || The request is retried automatically
+* Asıl handler hiç çalışmaz || The real handler never runs
+- Go varsayılan sayfayı gösterir || Go shows a default page
+why: Girişi reddederken bu istenir: 401 yazıp return edersin. || That's what you want when refusing entry: write a 401 and return.
+
+q 2 Go'da middleware'in alışılmış imzası hangisidir? || What is the usual signature of middleware in Go?
+- func(r *http.Request) bool || func(r *http.Request) bool
+- func(w, r, next string) error || func(w, r, next string) error
+* func(http.Handler) http.Handler || func(http.Handler) http.Handler
+why: Bir handler alır, onu saran yeni bir handler döndürür. Böylece zincirlenebilir. || It takes a handler and returns a new one wrapped round it. That way they chain.
+
+q 2 logging(auth(mux)) yazıldığında ilk hangisi çalışır? || In logging(auth(mux)), which runs first?
+- auth || auth
+* logging || logging
+- mux || mux
+why: En dıştaki ilk çalışır ve en son biter. Böylece 401 dönen istekler de log'lanır. || The outermost runs first and ends last. So requests that get a 401 are logged too.
+
+q 3 Middleware cevabın durum kodunu log'lamak istiyor. Nasıl öğrenir? || Middleware wants to log the answer's status code. How does it find out?
+* ResponseWriter'ı saran bir tiple kodu yakalar || It catches the code with a type wrapping the ResponseWriter
+- r.StatusCode alanını handler'dan sonra okur || It reads the field r.StatusCode after the handler
+- w.Header().Get("Status") değerine bakar || It looks at the value of w.Header().Get("Status")
+why: WriteHeader'ı saran tip kodu saklar. Unwrap() metodunu da ekle ki http.ResponseController çalışsın. || The type wraps WriteHeader and keeps the code. Add an Unwrap() method too so http.ResponseController works.
+
+q 3 Giriş yapan kullanıcı middleware'den handler'a nasıl taşınır? || How does the signed-in user get from middleware to the handler?
+- Paket düzeyinde currentUser değişkeniyle || With a package-level variable currentUser
+- Cevap başlığına yazılıp oradan okunarak || By writing it to a response header and reading it there
+* r.WithContext ile context'e konarak || By putting it in the context with r.WithContext
+why: Global değişken istekler arasında karışır. Anahtar dışa kapalı bir tip olsun, okumak için UserFrom(ctx) yaz. || A global gets mixed up between requests. Make the key an unexported type and write UserFrom(ctx) to read it.
+
+q 4 Recover middleware'i var ama handler'ın başlattığı goroutine'deki panic sunucuyu düşürdü. Neden? || There's recover middleware, but a panic in a goroutine started by a handler took the server down. Why?
+- Middleware yalnızca GET isteklerinde çalışır || Middleware only runs for GET requests
+* recover yalnızca kendi goroutine'ini korur || recover only guards its own goroutine
+- recover en çok bir kez kullanılabilir || recover can be used only once
+why: net/http'nin kendi recover'ı da öyledir. Başlattığın goroutine'in içine kendi recover'ını koy ya da işi bir worker'a ver. || The same goes for net/http's own recover. Put a recover inside the goroutine you start, or give the job to a worker.
+
+i 2 Bir middleware yazıp anlat. || Write a middleware and explain it.
++ next alır, handler döndürür || Takes next, returns a handler
++ Önce ve sonra || Before and after
++ Erken dönüş || Returning early
+
+i 3 Middleware sırasını nasıl belirlersin? || How do you decide the order of middleware?
++ Recover ve log en dışta || recover and logs outermost
++ CORS kimlikten önce || CORS before authentication
++ Pahalı işler sonda || Costly work last
+
+i 4 Middleware'e ne koymazsın? || What don't you put in middleware?
++ İş kuralları || Business rules
++ Kaynak sahipliği denetimi || Checks of who owns a resource
++ Gizli bağımlılık yaratan context değerleri || Context values that make hidden dependencies
+
+@topic go-api-errors | API hataları ve durum kodları | API errors and status codes
+doc: https://pkg.go.dev/net/http
+doc: https://www.rfc-editor.org/rfc/rfc9457
+match: http.Error(, http.StatusBadRequest, http.StatusNotFound, http.StatusInternalServerError, http.StatusConflict, writeError(, problem+json
+
+q 1 Var olmayan bir sipariş istenince hangi kod döner? || Which code do you return for an order that doesn't exist?
+- 200 || 200
+* 404 || 404
+- 500 || 500
+why: http.StatusNotFound sabitini kullan. || Use the constant http.StatusNotFound.
+
+q 1 http.Error(w, "geçersiz id", 400) satırından sonra ne yazılmalı? || What must come after http.Error(w, "invalid id", 400)?
+* return || return
+- panic || panic
+- w.Close() || w.Close()
+why: http.Error fonksiyonu bitirmez. return yoksa handler devam eder ve ikinci bir cevap yazar. || http.Error doesn't end the function. Without return the handler goes on and writes a second answer.
+
+q 1 Beklenmeyen bir veritabanı hatasında istemciye ne gösterilir? || What do you show the client after an unexpected database error?
+- err.Error() metninin tamamı || The full text of err.Error()
+- 200 ve boş bir sayfa || A 200 with an empty page
+* 500 ve genel bir mesaj || A 500 with a general message
+why: Ayrıntı log'a yazılır. SQL ya da sunucu adı içeren mesaj saldırgana yardım eder. || The details go in the log. A message with SQL or server names helps attackers.
+
+q 2 Handler'ların error döndürmesi neyi kolaylaştırır? || What does it make easier if handlers return an error?
+- net/http'nin hatayı kendisi çevirmesini || net/http turning the error into an answer itself
+* Hata cevabını tek yerde yazmayı || Writing error answers in one place
+- Handler'ın iki kez çalışmasını || Running the handler twice
+why: type appHandler func(w, r) error tipi yazıp ServeHTTP içinde hatayı koda çevirirsin. || You write a type appHandler func(w, r) error and turn the error into a code in ServeHTTP.
+
+q 2 E-posta zaten kayıtlıysa hangi kod uygundur? || Which code fits when an email is already registered?
+- 401 Unauthorized || 401 Unauthorized
+- 503 Service Unavailable || 503 Service Unavailable
+* 409 Conflict || 409 Conflict
+why: PostgreSQL'in 23505 (unique violation) hatası bu koda çevrilir. || PostgreSQL's error 23505 (unique violation) is mapped to this code.
+
+q 3 Servis katmanı doğrudan 404 kodu döndürürse sorun ne olur? || What is wrong if the service layer returns the code 404 itself?
+* Katman HTTP'ye bağlanır, başka yerden kullanılamaz || The layer is tied to HTTP and can't be used elsewhere
+- Go, servislerde sayı döndürmeye izin vermez || Go doesn't let services return numbers
+- 404 kodu yalnızca middleware'de yazılabilir || The code 404 can only be written in middleware
+why: Servis ErrNotFound döndürür. HTTP'de 404'e, gRPC'de NotFound'a, komut satırında mesaja çevrilir. || The service returns ErrNotFound. It becomes a 404 in HTTP, NotFound in gRPC and a message on the command line.
+
+q 3 json.NewEncoder(w).Encode(v) yarıda hata verirse 500 döndürebilir misin? || If json.NewEncoder(w).Encode(v) fails half way, can you still return a 500?
+- Evet, WriteHeader her zaman geçerlidir || Yes, WriteHeader always counts
+* Çoğu zaman hayır, 200 çoktan gitmiştir || Mostly no, the 200 is already sent
+- Evet, istemci son kodu kullanır || Yes, the client uses the last code
+why: Önce belleğe json.Marshal yapıp sonra yazarsan bu sorun kalmaz. || If you json.Marshal to memory first and then write, the problem goes away.
+
+q 4 Mobil uygulama hata mesajındaki metne göre karar veriyor. Ne önerirsin? || A mobile app decides by the text of the error message. What do you suggest?
+- Mesajları bir daha hiç değiştirmemek || Never changing the messages again
+- Bütün hatalar için 400 döndürmek || Returning a 400 for every error
+* Cevaba değişmeyen bir hata kodu eklemek || Adding an error code that doesn't change
+why: RFC 9457'deki type alanı ya da "out_of_stock" gibi bir kod sözleşmedir, metin ise çevrilip değişebilir. || The type field in RFC 9457 or a code such as "out_of_stock" is the contract, while the text may be translated and changed.
+
+i 2 Hata cevaplarının biçimi nasıl olmalı? || What should error answers look like?
++ Aynı yapı her yerde || The same shape everywhere
++ Doğru durum kodu || The right status code
++ Alan hataları || Errors per field
+
+i 3 Domain hatalarını HTTP kodlarına nasıl çevirirsin? || How do you map domain errors to HTTP codes?
++ errors.Is ve As ile tek yerde || In one place with errors.Is and As
++ Bilinmeyen hata 500 || Unknown errors are 500
++ Log ve istek kimliği || Logs and the request id
+
+i 4 İstemciye hangi hatada yeniden denemesini söylersin? || For which errors do you tell clients to try again?
++ 429, 503 ve Retry-After || 429, 503 and Retry-After
++ 4xx tekrar denenmez || Other 4xx aren't retried
++ Idempotency key || Idempotency keys
+
+@topic go-config | Ayarlar ve secret'lar | Settings and secrets
+doc: https://12factor.net/config
+doc: https://pkg.go.dev/os
+match: os.Getenv(, os.LookupEnv(, flag.String(, flag.Parse(), config.Load(, envconfig, .env
+
+q 1 os.Getenv("PORT") ne döndürür? || What does os.Getenv("PORT") return?
+- Bilgisayarın boş bir portunu || A free port on the computer
+- Açık portların listesini || A list of the open ports
+* PORT ortam değişkeninin değerini || The value of the variable PORT
+why: Değişken yoksa boş string döner. || If there's no such variable it returns an empty string.
+
+q 1 Veritabanı şifresi nereye yazılmamalı? || Where must a database password not be written?
+* Git'e eklenen koda || In code that goes into git
+- Secret yöneticisine || In a secret manager
+- Sunucunun ortam değişkenine || In a variable on the server
+why: Git geçmişi unutmaz. Sızan şifre silinmekle kalmaz, değiştirilmelidir. || Git history doesn't forget. A leaked password must be changed, not just deleted.
+
+q 1 Ayarlar neden koddan ayrı tutulur? || Why are settings kept apart from code?
+- Kod daha hızlı derlensin diye || So the code compiles faster
+* Aynı program farklı ortamlarda çalışsın diye || So one program runs in different environments
+- Kullanıcılar kodu okuyabilsin diye || So users can read the code
+why: Test ve canlı ortam aynı dosyayı farklı ayarlarla çalıştırır. || Test and production run the same file with different settings.
+
+q 2 os.LookupEnv, Getenv'den ne fazla söyler? || What does os.LookupEnv tell you beyond Getenv?
+- Değişkenin son değiştiği tarihi || The date the variable last changed
+- Değişkeni oluşturan kullanıcıyı || The user who made the variable
+* Değişkenin tanımlı olup olmadığını || Whether the variable is set at all
+why: v, ok := os.LookupEnv("X") yazılır. Boş değer ile hiç yazılmamış olan böyle ayrılır. || You write v, ok := os.LookupEnv("X"). That tells an empty value from one never set.
+
+q 2 Zorunlu bir ayar eksikse program ne yapmalı? || What should a program do when a required setting is missing?
+* Açılışta net bir mesajla durmalı || Stop at start-up with a clear message
+- İlk istek gelene kadar beklemeli || Wait until the first request comes
+- Boş değerle çalışmaya devam etmeli || Go on with an empty value
+why: Hatayı dağıtım sırasında görmek, gece müşteriden duymaktan iyidir. || Seeing the error while deploying beats hearing of it from a customer at night.
+
+q 3 Kodun her yerinde os.Getenv çağırmak neden kötüdür? || Why is it bad to call os.Getenv all over the code?
+- os.Getenv her çağrıda diski okur || os.Getenv reads the disk on each call
+* Hangi ayarların gerektiği görünmez olur || You can't see which settings are needed
+- Go en çok 10 değişken okuyabilir || Go can read 10 variables at most
+why: main'de tek bir Config struct'ına oku, denetle ve parametre olarak ver. Testler de kolaylaşır. || Read them in main into one Config struct, check it, and pass it on. Tests get easier too.
+
+q 3 Config struct'ını log'a yazmanın riski nedir? || What is the risk of logging the Config struct?
+- Log dosyası bozulur || The log file gets damaged
+- Ayarlar sıfırlanır || The settings are reset
+* Şifreler log'a geçer || Passwords end up in the log
+why: Gizli alanlar için String() ve LogValue() metodu "***" döndüren bir Secret tipi kullan. || For secret fields use a Secret type whose String() and LogValue() return "***".
+
+q 4 Şifre düzenli olarak değişiyor ama servis yalnızca açılışta okuyor. Kesintisiz çözüm hangisi? || A password is rotated regularly, but the service only reads it at start-up. What solves this without downtime?
+* Yeni bağlantıda güncel değeri okumak || Reading the current value for each new connection
+- Şifreyi hiç değiştirmemek || Never changing the password
+- Her sorguda servisi yeniden başlatmak || Restarting the service on every query
+why: pgxpool'daki BeforeConnect bunu yapabilir. Geçişte eski ve yeni şifre bir süre birlikte geçerli olmalıdır. || BeforeConnect in pgxpool can do this. During the change both passwords should be valid for a while.
+
+i 2 Ayarları bir Go servisinde nasıl okursun? || How do you read settings in a Go service?
++ Ortam değişkenleri || Environment variables
++ Config struct'ı || A Config struct
++ Varsayılan ve denetim || Defaults and checks
+
+i 3 Yerel geliştirmede ayarları nasıl yönetirsin? || How do you manage settings for local work?
++ .env git'e girmez || .env stays out of git
++ .env.example || .env.example
++ docker compose || docker compose
+
+i 4 Secret'ları uçtan uca nasıl yönetirsin? || How do you manage secrets end to end?
++ Yönetici servis, kimlikle erişim || A manager service, access by identity
++ Değiştirme planı || A plan for rotation
++ Sızıntı taraması || Scanning for leaks
+
+@topic go-structure | Proje yapısı ve bağımlılıklar | Project structure and dependencies
+doc: doc/modules/layout
+doc: https://go.dev/wiki/CodeReviewComments
+match: cmd/, internal/, func NewService(, func NewServer(, NewServer(, NewService(, func New(, google/wire, func run(
+
+q 1 cmd/api/main.go dosyasında ne bulunur? || What is in the file cmd/api/main.go?
+- Bütün iş kuralları || All the business rules
+- Yalnızca test verileri || Only test data
+* Programın başlangıç kodu || The program's starting code
+why: Birden çok program varsa her biri cmd altında kendi klasörünü alır. || With several programs, each gets its own folder under cmd.
+
+q 1 Dependency injection Go'da en sade haliyle nedir? || What is dependency injection in Go at its simplest?
+* Gerekenleri constructor'a parametre vermek || Passing what's needed to the constructor
+- Her şeyi global değişkende tutmak || Keeping everything in global variables
+- Paketleri internetten indirmek || Downloading packages from the internet
+why: NewOrderService(repo, mailer) gibi. Bir container gerekmez. || As in NewOrderService(repo, mailer). You don't need a container.
+
+q 1 Paketleri neye göre ayırmak Go'da daha yaygındır? || What do people mostly split packages by in Go?
+- Dosyaların satır sayısına göre || By the number of lines in files
+* Yaptıkları işe göre: order, user || By what they do: order, user
+- Yazan kişinin adına göre || By the name of the author
+why: models ve controllers gibi adlar yerine order.Service okunaklıdır. || Rather than names such as models and controllers, order.Service reads well.
+
+q 2 Küçük bir servis için en iyi başlangıç yapısı hangisidir? || What is the best starting structure for a small service?
+- pkg, api, build, deploy ve 20 klasör || pkg, api, build, deploy and 20 folders
+- Her fonksiyon için ayrı bir modül ve depo || A separate module and repository for each function
+* Az sayıda dosya, gerekince bölmek || A few files, split when needed
+why: Go ekibi de basit başlamayı önerir. "Standart düzen" diye bilinen büyük şablon resmî değildir. || The Go team suggests starting simple too. The large template known as the "standard layout" isn't official.
+
+q 2 main fonksiyonundan func run(ctx) error çıkarmanın faydası nedir? || What is the use of moving code from main to func run(ctx) error?
+- Programın daha hızlı açılması || The program starts faster
+* Hata döndürebilmek ve test edebilmek || Being able to return errors and to test it
+- main'in iki kez çalışabilmesi || main can run twice
+why: main yalnızca hatayı yazıp os.Exit(1) der, defer'lar da run içinde çalışmış olur. || main just prints the error and calls os.Exit(1), and the deferred calls have run inside run.
+
+q 3 order paketi user'ı, user da order'ı import ediyor. Derlenmiyor. İyi çözüm hangisi? || Package order imports user, and user imports order. It doesn't compile. What is a good solution?
+* Kullanan tarafta küçük bir interface tanımlamak || Defining a small interface on the using side
+- İki paketi iki ayrı modüle taşımak || Moving the two packages to two modules
+- Import satırlarının sırasını değiştirmek || Changing the order of the import lines
+why: order yalnızca ihtiyacı olan UserFinder'ı tanımlar, bağlantı main'de kurulur. Paketler hep birlikte değişiyorsa birleştirmek de doğrudur. || order defines just the UserFinder it needs, and main joins them up. If they always change together, merging them is right too.
+
+q 3 google/wire gibi araçlar elle bağlamaya göre ne kazandırır? || What do tools such as google/wire give you over wiring by hand?
+- Programın çalışırken bağımlılık değiştirmesini || Changing dependencies while the program runs
+- Interface'lere gerek kalmamasını || No more need for interfaces
+* Uzun kurulum kodunu derlemeden önce üretmeyi || Generating long set-up code before the build
+why: Çoğu serviste main'deki 30 satır yeterlidir. Önce onu yaz, gerçekten zorlaşırsa araca bak. || For most services 30 lines in main are enough. Write those first and look at a tool only if it gets hard.
+
+q 4 50 kişilik ekipte tek Go deposunda sınırlar nasıl korunur? || How do you keep boundaries in one Go repository with 50 people?
+- Her ekibe ayrı bir Go sürümü vererek || By giving each team its own version of Go
+* internal paketleri ve import kurallarını denetleyen linter ile || With internal packages and a linter checking imports
+- Bütün kodu tek bir pakette toplayıp dosyalara bölerek || By putting all the code in one package, split into files
+why: depguard gibi kurallar yanlış bağımlılığı CI'da yakalar. Dışa açılan API'yi küçük tutmak da gerekir. || Rules such as depguard catch wrong dependencies in CI. You also need to keep public APIs small.
+
+i 2 Bir Go servisinin klasörlerini nasıl düzenlersin? || How do you arrange the folders of a Go service?
++ cmd ve internal || cmd and internal
++ İşe göre paketler || Packages by purpose
++ Basit başlamak || Starting simple
+
+i 3 .NET'teki DI container'ından gelen birine Go yaklaşımını anlat. || Explain Go's approach to someone used to the DI container in .NET.
++ Constructor ve main'de bağlama || Constructors, wired in main
++ Ömür yönetimi açıkça || Lifetimes handled openly
++ Interface kullanan tarafta || Interfaces on the using side
+
+i 4 Tek programı birkaç servise bölmeden önce neye bakarsın? || What do you look at before splitting one program into services?
++ Paket sınırları zaten temiz mi || Whether package boundaries are already clean
++ Ayrı ölçekleme ve ekip ihtiyacı || The need to scale or to work apart
++ Ağ ve veri tutarlılığı maliyeti || The cost of networks and consistent data
+
+@topic go-http-client | HTTP istemcisi ve retry | HTTP clients and retries
+doc: https://pkg.go.dev/net/http
+doc: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+match: http.Get(, http.Client{, http.NewRequestWithContext(, resp.Body, client.Do(, http.Transport{, Retry-After, resp.StatusCode
+
+q 1 http.Get(url) sonrasında resp.Body ile ne yapılmalı? || What must you do with resp.Body after http.Get(url)?
+- Silinmeli: delete(resp.Body) || Delete it: delete(resp.Body)
+* Kapatılmalı: defer resp.Body.Close() || Close it: defer resp.Body.Close()
+- Bir şey yapmaya gerek yok || Nothing has to be done
+why: Kapatılmazsa bağlantı yeniden kullanılamaz ve açık kalır. || If not, the connection can't be reused and stays open.
+
+q 1 Sunucu 404 dönerse http.Get'in err değeri ne olur? || What is err from http.Get when the server answers 404?
+- "404 not found" hatası || The error "404 not found"
+- Panic oluşur, err okunamaz || It panics, so err can't be read
+* nil, çünkü cevap gelmiştir || nil, because an answer came
+why: err yalnızca bağlantı kurulamazsa dolar. resp.StatusCode'a ayrıca bak. || err is only set when no answer came. Check resp.StatusCode as well.
+
+q 1 http.DefaultClient'ın varsayılan zaman aşımı nedir? || What is the default timeout of http.DefaultClient?
+* Yoktur, sonsuza kadar bekleyebilir || There's none, it may wait for ever
+- 30 saniye || 30 seconds
+- 5 dakika, sonra panic || 5 minutes, then a panic
+why: Kendi istemcini yaz: &http.Client{Timeout: 10 * time.Second}. || Write a client of your own: &http.Client{Timeout: 10 * time.Second}.
+
+q 2 http.Client her istekte yeniden mi oluşturulmalı? || Should you create a new http.Client for each request?
+- Evet, istemci tek kullanımlıktır || Yes, a client is for one use
+* Hayır, bir tane oluşturulup paylaşılmalı || No, make one and share it
+- Evet, yoksa cevaplar karışır || Yes, or answers get mixed up
+why: Goroutine'ler arasında güvenlidir ve bağlantıları yeniden kullanır. || It's safe across goroutines and reuses connections.
+
+q 2 Kullanıcı vazgeçince dış isteğin de durması için ne kullanılır? || What do you use so an outgoing request stops when the user gives up?
+- http.Get(url, r) || http.Get(url, r)
+- go client.Do(req) || go client.Do(req)
+* http.NewRequestWithContext || http.NewRequestWithContext
+why: r.Context() verilir. İptal olunca client.Do hata ile döner. || You pass r.Context(). When it's cancelled client.Do returns an error.
+
+q 3 Hangi istek hata sonrası güvenle yeniden denenir? || Which request can safely be retried after an error?
+* GET, çünkü tekrarı bir şey değiştirmez || A GET, as repeating it changes nothing
+- Ödeme alan POST, çünkü önemlidir || A POST that takes payment, as it's important
+- 400 dönen her istek, belki geçer || Any that got a 400, as it may pass
+why: POST için idempotency key gerekir. 400 aynı istekle hep 400 döner. || A POST needs an idempotency key. The same request always gets the same 400.
+
+q 3 Yeniden denemelere neden rastgele gecikme (jitter) eklenir? || Why add a random delay (jitter) to retries?
+- Şifreleme anahtarı üretmek için || To produce an encryption key
+* Bütün istemciler aynı anda yüklenmesin diye || So clients don't all come back at once
+- Log satırları sıralı görünsün diye || So log lines appear in order
+why: Bekleme her denemede ikiye katlanır (backoff), jitter de kalabalığı dağıtır. Retry-After varsa ona uy. || The wait doubles each time (backoff), and jitter spreads the crowd. Follow Retry-After if there is one.
+
+q 4 Tek bir sunucuya saniyede 500 istek atan serviste sürekli yeni bağlantı açılıyor. Olası neden? || A service sending 500 requests a second to one host keeps opening new connections. What is the likely cause?
+- HTTP'de bağlantı yeniden kullanılamaz || Connections can't be reused in HTTP
+- Goroutine'ler bağlantı paylaşamaz || Goroutines can't share connections
+* Host başına yalnızca 2 boş bağlantı tutulması || Only 2 idle connections are kept per host
+why: HTTP/1.1'de MaxIdleConnsPerHost varsayılanı 2'dir, Transport'ta büyüt. Gövdeyi sonuna kadar okumamak da aynı sonucu verir. || With HTTP/1.1 MaxIdleConnsPerHost is 2 by default, so raise it on the Transport. Not reading bodies to the end does the same.
+
+i 2 Dış bir API'yi çağırırken nelere dikkat edersin? || What do you watch for when calling an outside API?
++ Zaman aşımı ve context || Timeouts and context
++ Body.Close ve durum kodu || Body.Close and the status code
++ Boyut sınırı || A size limit
+
+i 3 Retry mantığını nasıl yazarsın? || How do you write retry logic?
++ Yalnızca geçici hatalar || Only passing errors
++ Backoff, jitter, üst sınır || Backoff, jitter, a maximum
++ Gövdeyi yeniden kurmak (GetBody) || Rebuilding the body (GetBody)
+
+i 4 Yavaşlayan bir dış servisin seni düşürmesini nasıl önlersin? || How do you keep a slowing outside service from taking you down?
++ Circuit breaker || A circuit breaker
++ Eşzamanlı istek sınırı || A limit on concurrent requests
++ Yedek cevap || A fallback answer
+
+@topic go-deploy | Graceful shutdown ve container | Graceful shutdown and containers
+doc: https://pkg.go.dev/net/http
+doc: https://pkg.go.dev/os/signal
+match: srv.Shutdown(, signal.NotifyContext(, http.Server{, ReadHeaderTimeout, FROM golang, distroless, syscall.SIGTERM, http.ErrServerClosed
+
+q 1 Graceful shutdown ne demektir? || What does graceful shutdown mean?
+- Programın hiç kapanmaması || The program never closes
+* Eldeki istekleri bitirip kapanmak || Closing after finishing current requests
+- Bilgisayarı güvenle kapatmak || Turning the computer off safely
+why: Dükkanın kapısını kapatıp içerideki müşterilerle ilgilenmek gibi. || Like locking the shop door and still serving the customers inside.
+
+q 1 Go programını sunucuya koymak için genelde ne gerekir? || What do you usually need to put a Go program on a server?
+* Yalnızca derlenmiş program dosyası || Just the compiled program file
+- Go'nun kendisi ve kaynak kodun tamamı || Go itself and all the source code
+- Sunucuda bir Go lisansı || A Go licence on the server
+why: Go tek dosya üretir, .NET'teki gibi ayrı bir runtime kurmak gerekmez. || Go makes one file, with no separate runtime to install as in .NET.
+
+q 1 Çok aşamalı (multi-stage) Dockerfile neden kullanılır? || Why use a multi-stage Dockerfile?
+- Programı birkaç kez çalıştırmak için || To run the program several times
+- Go kodunu gizlice şifrelemek için || To encrypt Go code in secret
+* Derleme araçlarını son imajda bırakmamak için || To keep build tools out of the final image
+why: Birinci aşamada derlenir, ikinciye yalnızca program kopyalanır. İmaj 1 GB yerine 20 MB olabilir. || The first stage builds, and only the program is copied to the second. The image may be 20 MB and not 1 GB.
+
+q 2 Kubernetes pod'u kapatırken önce hangi sinyali gönderir? || Which signal does Kubernetes send first when stopping a pod?
+- SIGKILL || SIGKILL
+* SIGTERM || SIGTERM
+- SIGINT || SIGINT
+why: signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM) ile yakalanır. Süre dolarsa (30 sn) SIGKILL gelir. || You catch it with signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM). When time runs out (30 s) SIGKILL comes.
+
+q 2 srv.Shutdown çağrılınca ListenAndServe ne döndürür? || What does ListenAndServe return once srv.Shutdown is called?
+- nil, birkaç saniye sonra || nil, after a few seconds
+- Hiç dönmez, program asılı kalır || It never returns and the program hangs
+* Hemen http.ErrServerClosed || http.ErrServerClosed, at once
+why: Bunu hata sayma. main, Shutdown'ın bitmesini beklemelidir, yoksa istekler yarıda kalır. || Don't count it as an error. main must wait for Shutdown to end, or requests are cut off.
+
+q 3 http.Server'da neden ReadHeaderTimeout ayarlanmalı? || Why should you set ReadHeaderTimeout on an http.Server?
+* Yavaş istemciler bağlantıları sonsuza kadar tutmasın diye || So slow clients can't hold connections for ever
+- Cevaplar tarayıcıda daha hızlı görünsün diye || So answers show faster in the browser
+- Başlıklar alfabetik olarak sıralansın diye || So the headers are sorted alphabetically
+why: Varsayılanı sınırsızdır ve slowloris saldırısına açıktır. IdleTimeout'u da ayarla. || The default is no limit, which is open to slowloris attacks. Set IdleTimeout too.
+
+q 3 CGO_ENABLED=0 ile derlemek ne sağlar? || What does building with CGO_ENABLED=0 give you?
+- Programın yalnızca Windows'ta çalışmasını || A program that only runs on Windows
+* libc'ye bağlı olmayan, scratch'te çalışan program || A program free of libc that runs on scratch
+- Garbage collector'ın kapatılmasını || The garbage collector turned off
+why: scratch imajında CA sertifikaları ve saat dilimi verisi de yoktur, distroless/static bunları içerir. || scratch also has no CA certificates or time zone data, while distroless/static includes them.
+
+q 4 Her dağıtımda birkaç istek 502 alıyor, Shutdown ise doğru yazılmış. En olası neden? || A few requests get a 502 on each deployment, though Shutdown is written properly. What is most likely?
+- Go'nun Shutdown fonksiyonu POST isteklerini beklemez || Go's Shutdown doesn't wait for POST requests
+- Yeni sürümün program dosyası daha büyüktür || The new version's program file is larger
+* Yük dengeleyici kapanan pod'a kısa süre daha istek yollar || The load balancer sends to the closing pod a little longer
+why: SIGTERM'den sonra birkaç saniye bekleyip (preStop ya da readiness'i kapatıp) sonra Shutdown çağır. || After SIGTERM wait a few seconds (with preStop or by failing readiness), then call Shutdown.
+
+i 2 Bir Go servisini container'a nasıl koyarsın? || How do you put a Go service in a container?
++ Multi-stage || Multi-stage
++ root olmayan kullanıcı || A user that isn't root
++ Küçük taban imajı || A small base image
+
+i 3 Kapanış sırasını anlat. || Describe the order of shutting down.
++ Yeni istekleri durdurma || Stopping new requests
++ Eldekileri ve worker'ları bekleme || Waiting for current ones and workers
++ Veritabanını en son kapatma || Closing the database last
+
+i 4 Canlı ve hazır (liveness, readiness) denetimlerini nasıl tasarlarsın? || How do you design liveness and readiness checks?
++ Liveness veritabanına bakmaz || Liveness doesn't look at the database
++ Readiness trafiği keser || Readiness stops traffic
++ Yavaş açılış için startup || Startup checks for slow starts
+
+@topic go-grpc | gRPC | gRPC
+doc: https://grpc.io/docs/languages/go/basics/
+doc: https://protobuf.dev/programming-guides/proto3/
+match: grpc.NewServer(, grpc.NewClient(, status.Error(, codes.NotFound, codes.Internal, protoc, metadata.FromIncomingContext(, grpc.UnaryInterceptor(
+
+q 1 gRPC'de servis ve mesajlar nerede tanımlanır? || Where are services and messages defined in gRPC?
+- go.mod dosyasında || In the file go.mod
+* .proto dosyasında || In a .proto file
+- Bir JSON dosyasında || In a JSON file
+why: Bu dosyadan Go, C# ve başka diller için kod üretilir. || Code for Go, C# and other languages is generated from it.
+
+q 1 gRPC en çok nerede kullanılır? || Where is gRPC used most?
+- Tarayıcıdaki sayfaların tasarımında || In designing pages in the browser
+- Veritabanı tablolarını oluşturmada || In creating database tables
+* Servislerin birbiriyle konuşmasında || When services talk to each other
+why: İkili biçimi küçüktür ve sözleşme tiplidir. Tarayıcı için araya bir vekil gerekir. || Its binary form is small and the contract is typed. Browsers need a proxy in between.
+
+q 1 Üretilmiş .pb.go dosyasını elle değiştirmek neden yanlıştır? || Why is it wrong to edit a generated .pb.go file by hand?
+* Yeniden üretilince değişiklik kaybolur || The change is lost when it's generated again
+- Go bu dosyaları açamaz || Go can't open those files
+- Dosya her saat kendini siler || The file deletes itself every hour
+why: .proto dosyasını değiştirip kodu yeniden üret. || Change the .proto file and generate the code again.
+
+q 2 Bir gRPC metodu errors.New("db down") döndürürse istemci hangi kodu görür? || A gRPC method returns errors.New("db down"). Which code does the client see?
+- OK || OK
+* Unknown || Unknown
+- NotFound || NotFound
+why: Mesaj da istemciye gider. status.Error(codes.Internal, "...") ile kodu ve metni kendin seç. || The message reaches the client too. Choose code and text yourself with status.Error(codes.Internal, "...").
+
+q 2 İstemcinin 2 saniyelik zaman sınırı sunucuya nasıl ulaşır? || How does a client's 2-second limit reach the server?
+- Ulaşmaz, sunucu kendi süresini bekler || It doesn't, the server waits its own time
+- Mesajın içine elle yazılması gerekir || It must be written into the message by hand
+* ctx'in süresi istekle kendiliğinden gider || The ctx's deadline travels with the request
+why: Sunucudaki ctx de aynı sürede biter. Bu yüzden her çağrıya süre koy. || The ctx on the server ends at the same time. So put a deadline on every call.
+
+q 3 Bir .proto alanı silindi. Numarasıyla ne yapılmalı? || A field was removed from a .proto. What should happen to its number?
+* reserved yazılmalı, yeniden kullanılmamalı || Mark it reserved and never use it again
+- Hemen yeni bir alana verilmeli || Give it to a new field at once
+- Bütün numaralar baştan sıralanmalı || Number all the fields again
+why: Veride alan adı değil numarası taşınır. Eski istemci, yeni alanı eski anlamıyla okur. || Data carries the number, not the name. An old client would read the new field with its old meaning.
+
+q 3 5 MB'lık liste dönen çağrı ResourceExhausted veriyor. Neden? || A call returning a 5 MB list gives ResourceExhausted. Why?
+- Sunucunun diski dolmuştur || The server's disk is full
+* Alınan mesaj sınırı varsayılan 4 MB'tır || Received messages are limited to 4 MB by default
+- gRPC liste taşıyamaz || gRPC can't carry lists
+why: Sınırı büyütmek yerine sayfala ya da server streaming kullan. || Rather than raising the limit, use pages or server streaming.
+
+q 4 Kubernetes'te gRPC istekleri 5 pod'dan yalnızca birine gidiyor. Neden? || In Kubernetes gRPC requests go to just one of 5 pods. Why?
+- gRPC en çok bir sunucuyla çalışabilir || gRPC works with one server at most
+- Öteki pod'larda proto dosyası eksiktir || The other pods lack the proto file
+* Tek HTTP/2 bağlantısı açık kalıp hep kullanılır || One HTTP/2 connection stays open and is always used
+why: Service bağlantıyı dağıtır, isteği değil. Headless service ile round_robin ya da L7 vekil (Envoy) kullan. || A Service balances connections, not requests. Use round_robin with a headless service, or an L7 proxy (Envoy).
+
+i 2 gRPC ile REST'i karşılaştır. || Compare gRPC with REST.
++ Sözleşme ve kod üretimi || Contracts and generated code
++ Hız ve boyut || Speed and size
++ Tarayıcı ve elle deneme kolaylığı || Browsers and trying it by hand
+
+i 3 gRPC interceptor'ları ne için kullanırsın? || What do you use gRPC interceptors for?
++ Kimlik, log, metrik || Identity, logs, metrics
++ Panic yakalama || Catching panics
++ Unary ve stream ayrı || Unary and stream are separate
+
+i 4 .proto sözleşmelerini ekipler arasında nasıl yönetirsin? || How do you manage .proto contracts across teams?
++ Ortak depo ve kırılma denetimi (buf) || A shared repository and breaking checks (buf)
++ Paket sürümü: v1, v2 || Versioned packages: v1, v2
++ Yalnızca ekleme || Only adding

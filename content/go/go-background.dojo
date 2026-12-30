@@ -1,0 +1,135 @@
+@topic go-redis | Redis ile cache | Caching with Redis
+doc: https://redis.io/docs/latest/develop/clients/go/
+doc: https://pkg.go.dev/golang.org/x/sync/singleflight
+match: redis.NewClient(, rdb.Get(, rdb.Set(, redis.Nil, singleflight.Group, rdb.SetNX(, rdb.Del(, redis.Options{
+
+q 1 Cache ne işe yarar? || What is a cache for?
+* Sık okunan veriyi hızlı vermek || Serving often-read data fast
+- Verinin tek ve kalıcı kopyasını saklamak || Keeping the only lasting copy of data
+- Şifreleri güvenle saklamak || Storing passwords safely
+why: Sık kullandığın baharatı tezgahta tutmak gibi: dolaba gitmezsin. || Like keeping a spice you use often on the counter: no trip to the cupboard.
+
+q 1 go-redis'te anahtar yoksa Get ne döndürür? || What does Get return in go-redis when the key doesn't exist?
+- Boş string ve nil hata || An empty string and a nil error
+- Bir panic oluşturur || It panics
+* redis.Nil hatası || The error redis.Nil
+why: Bu bir arıza değildir: errors.Is(err, redis.Nil) ise veritabanından oku. || It isn't a failure: if errors.Is(err, redis.Nil), read from the database.
+
+q 1 rdb.Set(ctx, "k", v, 5*time.Minute) içindeki süre nedir? || What is the time in rdb.Set(ctx, "k", v, 5*time.Minute)?
+- Değeri yazmadan önceki bekleme süresi || The wait before the value is written
+* Kaydın kendiliğinden silineceği süre || When the entry deletes itself
+- Bağlantının zaman aşımı || The connection's timeout
+why: Süre 0 ise kayıt hiç silinmez. Cache'te her zaman bir süre ver. || With 0 it's never deleted. In a cache always give a time.
+
+q 2 Cache-aside sırası hangisidir? || What is the order in cache-aside?
+- Önce veritabanını sil, sonra cache'i oku || Delete from the database, then read the cache
+- Her istekte ikisine de baştan yaz || Write to both again on each request
+* Cache'e bak, yoksa veritabanından al ve yaz || Look in the cache, else read the database and store it
+why: Veri değişince cache'teki kayıt silinir. || When the data changes, the cached entry is deleted.
+
+q 2 Kayıt güncellenince cache'e ne yapmak en basit ve güvenli yoldur? || What is the simplest safe thing to do to the cache when a record is updated?
+* Commit'ten sonra anahtarı silmek || Deleting the key after the commit
+- Commit'ten önce yeni değeri yazmak || Writing the new value before the commit
+- Redis'i yeniden başlatmak || Restarting Redis
+why: Önce yazılırsa transaction geri alınınca cache yanlış kalır. Kısa süre de ikinci güvencedir. || If you write first and the transaction rolls back, the cache stays wrong. A short lifetime is a second safeguard.
+
+q 3 Çok istenen bir anahtarın süresi dolunca 500 istek aynı anda veritabanına gidiyor. Go'da ne kullanılır? || A popular key expires, and 500 requests hit the database at once. What do you use in Go?
+- Daha uzun anahtar adları || Longer key names
+* singleflight || singleflight
+- Her istek için yeni goroutine || A new goroutine for each request
+why: Aynı anahtar için tek çağrı yapılır, ötekiler sonucu paylaşır. Süreç başına çalıştığı için 5 pod'da en çok 5 sorgu olur. || One call is made per key and the others share the result. It works per process, so 5 pods make at most 5 queries.
+
+q 3 Redis kapalıyken ürün sayfası ne yapmalı? || What should the product page do while Redis is down?
+- 500 döndürüp beklemeli || Return a 500 and wait
+- Boş ürün göstermeli || Show an empty product
+* Veritabanından okuyup devam etmeli || Read the database and carry on
+why: Cache yardımcıdır. Kısa zaman aşımı koy (go-redis'te okuma varsayılanı 5 saniyedir) ve veritabanının bu yükü taşıyacağını dene. || A cache is a helper. Set a short timeout (reads default to 5 seconds in go-redis) and test that the database can take the load.
+
+q 4 SetNX ile alınan kilidin süresi iş bitmeden doldu. Hangi tehlike doğar? || A lock taken with SetNX expired before the job was done. What is the danger?
+* İki süreç aynı işi yapar ve ilki ötekinin kilidini silebilir || Two processes do the job, and the first may delete the other's lock
+- Redis kilidi süresiz olarak elinde tutar ve kimse giremez || Redis holds the lock for ever and nobody gets in
+- İş yarıda kesilir ve bütün değişiklikler kendiliğinden geri alınır || The job is cut off and all its changes roll back by themselves
+why: Kilide rastgele bir değer yaz ve silerken karşılaştır. Doğruluk şartsa veritabanı kilidi ya da sürüm denetimi kullan. || Write a random value in the lock and compare it when deleting. If correctness matters, use a database lock or a version check.
+
+i 2 Hangi veriyi cache'lersin? || Which data do you cache?
++ Çok okunan, az değişen || Read often, changed seldom
++ Pahalı hesap || Costly to work out
++ Biraz eski olması kabul edilen || Fine to be slightly old
+
+i 3 Süreç içi cache ile Redis'i karşılaştır. || Compare an in-process cache with Redis.
++ Hız ve ağ || Speed and the network
++ Pod'lar arasında tutarlılık || Consistency across pods
++ Bellek sınırı ve çıkarma || Memory limits and eviction
+
+i 4 Cache'in gerçekten yararlı olduğunu nasıl gösterirsin? || How do you show that a cache really helps?
++ İsabet oranı || The hit rate
++ Veritabanı yükü ve p99 || Database load and p99
++ Önce index ve sorgu düzeltmesi || Fixing indexes and queries first
+
+@topic go-jobs | Arka plan işleri ve retry | Background jobs and retries
+doc: https://riverqueue.com/docs
+doc: https://pkg.go.dev/github.com/hibiken/asynq
+match: river.AddWorker(, river.NewClient(, .InsertTx(, river.Job[, asynq.NewTask(, asynq.NewServer(, .Enqueue(, JobArgs, MaxRetry(
+
+q 1 Arka plan işi ne demektir? || What is a background job?
+- Ekranın arka plan resmini değiştirmek || Changing the screen's background picture
+* Kullanıcıyı bekletmeden sonra yapılan iş || Work done later without keeping the user waiting
+- Yalnızca gece çalışan bilgisayar || A computer that only runs at night
+why: Fatura PDF'i ya da e-posta gibi. Cevap hemen döner. || Such as an invoice PDF or an email. The answer returns at once.
+
+q 1 Handler'da go sendMail() yazmanın riski nedir? || What is the risk of go sendMail() in a handler?
+- Mail iki dilde birden gider || The mail goes out in two languages
+- Handler hiç cevap vermez || The handler never answers
+* Program kapanırsa iş kaybolur || The job is lost if the program stops
+why: Goroutine yalnızca bellektedir. Kuyruk ise işi diske yazar. || A goroutine lives only in memory. A queue writes the job to disk.
+
+q 1 İş hata verince kuyruk ne yapar? || What does a queue do when a job fails?
+* Bir süre sonra yeniden dener || It tries again after a while
+- Bütün kuyruğu siler || It deletes the whole queue
+- Kullanıcıya telefon eder || It phones the user
+why: Bekleme her denemede uzar. || The wait grows with each try.
+
+q 2 Aynı iş iki kez çalışabilir. İş nasıl yazılmalı? || A job may run twice. How should it be written?
+- Çok hızlı bitecek kadar kısa || Short enough to end very fast
+* Tekrarı sonucu değiştirmeyecek biçimde || So that repeating it doesn't change the result
+- Her seferinde yeni kayıt ekleyecek biçimde || So that it adds a new record each time
+why: Buna idempotent denir. "Bu fatura gönderildi mi?" kaydına bakmak gibi. || This is called idempotent. For example checking a record: "was this invoice sent?".
+
+q 2 River ile asynq arasındaki temel fark nedir? || What is the basic difference between River and asynq?
+- River ücretli, asynq yalnızca Windows içindir || River is paid, asynq is only for Windows
+- River e-posta, asynq resim işler || River handles emails, asynq images
+* River PostgreSQL'i, asynq Redis'i kullanır || River uses PostgreSQL, asynq uses Redis
+why: Zaten PostgreSQL varsa River yeni bir sunucu istemez. || If you already have PostgreSQL, River needs no new server.
+
+q 3 River'da InsertTx(ctx, tx, args, nil) neyi çözer? || What does InsertTx(ctx, tx, args, nil) solve in River?
+* Kayıt ile iş birlikte onaylanır ya da ikisi de olmaz || The record and the job commit together or not at all
+- İş transaction bitmeden önce hemen başlar || The job starts at once, before the transaction ends
+- İşin sonucu aynı transaction'a geri yazılır || The job's result is written back to that transaction
+why: Sipariş geri alınırsa e-posta işi de yok olur. Redis kuyruğunda bunun için outbox gerekir. || If the order rolls back, the email job goes too. With a Redis queue you'd need an outbox for this.
+
+q 3 İşin argümanına ne konmalı? || What should you put in a job's arguments?
+- Kullanıcının bütün verisi || All of the user's data
+* Kaydın id'si || The record's id
+- Açık veritabanı bağlantısı || An open database connection
+why: İş çalışana kadar veri değişebilir, güncel halini oku. Argümanlar JSON olarak saklanır ve görünür. || Data may change before the job runs, so read it fresh. Arguments are stored as JSON and can be seen.
+
+q 4 Bozuk bir iş 25 kez denenip kuyruğu oyalıyor. En iyi düzen hangisi? || A broken job is tried 25 times and keeps the queue busy. What is the best arrangement?
+- Bütün işler için denemeyi kapatmak || Turning retries off for all jobs
+- Deneme sayısını 1000'e çıkarmak || Raising the number of tries to 1,000
+* Kalıcı hatada işi iptal edip geçici hatada denemek || Cancelling on lasting errors, retrying on passing ones
+why: River'da river.JobCancel(err), asynq'te asynq.SkipRetry kullanılır. Biriken ölü işlere alarm kur. || Use river.JobCancel(err) in River and asynq.SkipRetry in asynq. Set an alert on dead jobs that pile up.
+
+i 2 Hangi işleri kuyruğa atarsın? || Which jobs do you put in a queue?
++ Uzun süren || Those that take long
++ Dış servise bağlı || Those that depend on outside services
++ Yeniden denenebilir || Those that can be retried
+
+i 3 Worker'ları dağıtım sırasında nasıl kapatırsın? || How do you stop workers during a deployment?
++ Yeni iş almayı durdurma || Taking no new jobs
++ Eldekini süreyle bekleme || Waiting for current ones, with a limit
++ Yarım kalan iş yeniden denenir || Unfinished jobs are retried
+
+i 4 Kuyruğu büyük ölçekte nasıl izlersin? || How do you watch a queue at scale?
++ En eski işin yaşı || The age of the oldest job
++ Hata ve deneme oranı || The rate of errors and retries
++ Önceliğe göre ayrı kuyruklar || Separate queues by priority

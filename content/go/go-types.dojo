@@ -1,0 +1,695 @@
+@topic go-structs | Struct ve metotlar | Structs and methods
+doc: doc/effective_go
+doc: ref/spec
+match: struct, String() string, func (s *Store), func (c *Cart), func (o *Order), receiver
+
+q 1 Go'da class'ın yerini ne tutar? || What takes the place of a class in Go?
+* struct ve ona yazılan metotlar || A struct with methods written for it
+- package ve içindeki dosyalar || A package and the files in it
+- interface ve içindeki alanlar || An interface and its fields
+why: Veri struct'ta durur, metotlar dışarıda tanımlanır. Kalıtım yoktur. || Data sits in the struct and methods are defined outside it. There's no inheritance.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| type User struct {
+|     Name string
+|     Age  int
+| }
+|
+| u := User{Name: "Ada"}
+| fmt.Println(u.Age)
+- nil || nil
+* 0 || 0
+- Derleme hatası || A compile error
+why: Yazılmayan alan zero value alır. || A field left out gets its zero value.
+
+q 1 func (u User) Greet() satırındaki (u User) nedir? || What is (u User) in func (u User) Greet()?
+- Fonksiyonun parametresi || The function's parameter
+- Fonksiyonun dönüş tipi || The function's return type
+* Metodun ait olduğu tip || The type the method belongs to
+why: Buna receiver denir. C#'taki this'in görevini açık bir isimle yapar. || It's called the receiver. It does the job of this in C#, with a name of its own.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| type Counter struct{ n int }
+|
+| func (c Counter) Add() { c.n++ }
+|
+| c := Counter{}
+| c.Add()
+| fmt.Println(c.n)
+* 0 || 0
+- 1 || 1
+- nil || nil
+why: Değer receiver'ı bir kopyadır. Değişiklik kalsın istersen (c *Counter) yaz. || A value receiver is a copy. For the change to last write (c *Counter).
+
+q 2 Bir tipin metotlarında receiver nasıl seçilmeli? || How should you choose receivers for a type's methods?
+- Her metot için ayrı karar verilerek || Deciding for each method on its own
+- Her zaman değer receiver'ı kullanılarak || Always using a value receiver
+* Biri pointer ise hepsi pointer yapılarak || If one is a pointer, making them all pointers
+why: Karışık kullanım, hangi tipin interface'i sağladığını belirsizleştirir. Mutex içeren struct'ta pointer şarttır. || Mixing them blurs which type satisfies an interface. A struct with a Mutex needs pointers.
+
+q 3 İki struct == ile ne zaman karşılaştırılabilir? || When can two structs be compared with ==?
+- Hiçbir zaman || Never
+* Bütün alanları karşılaştırılabilirse || When all their fields are comparable
+- Yalnızca ikisi de pointer ise || Only if both are pointers
+why: İçinde slice, map ya da fonksiyon varsa derlenmez. Alan alan karşılaştırır, C#'taki record gibi. || With a slice, map or function inside it doesn't compile. It compares field by field, like a record in C#.
+
+q 3 Constructor olmadığına göre zorunlu alanlar nasıl sağlanır? || There are no constructors, so how do you make sure required fields are set?
+* NewUser(...) (*User, error) fonksiyonuyla || With a function NewUser(...) (*User, error)
+- struct'a init() metodu yazarak || By writing an init() method on the struct
+- Alanlara required etiketi koyarak || By putting a required tag on the fields
+why: Alanlar küçük harfliyse paket dışından yalnızca bu yolla geçerli bir nesne kurulur. || With lower-case fields, that's the only way to build a valid one from outside the package.
+
+q 4 Bu kod neden derlenmez? || Why doesn't this code compile?
+| type Store struct{}
+|
+| func (s *Store) Save() {}
+|
+| type Saver interface{ Save() }
+|
+| var x Saver = Store{}
+| x.Save()
+- Store'un hiç alanı yok || Store has no fields
+- Store'un Saver'ı sağladığı yazılmamış || It doesn't say that Store implements Saver
+* Save, Store'un değil *Store'un metodudur || Save belongs to *Store, not to Store
+why: Değerin metot kümesinde pointer receiver'lı metotlar bulunmaz. &Store{} yaz. || A value's method set doesn't hold methods with pointer receivers. Write &Store{}.
+
+i 2 Değer ve pointer receiver farkını anlat. || Explain value and pointer receivers.
++ Kopya ya da asıl || A copy or the original
++ Mutex ve büyük struct || Mutexes and large structs
++ Tutarlılık || Consistency
+
+i 3 Geçersiz bir struct'ın oluşmasını nasıl zorlaştırırsın? || How do you make an invalid struct hard to build?
++ Küçük harfli alanlar ve New fonksiyonu || Lower-case fields and a New function
++ Kullanışlı zero value || A useful zero value
++ Kendi tipleri: type Email string || Types of its own: type Email string
+
+i 4 Go'da zengin domain modelini nasıl kurarsın? || How do you build a rich domain model in Go?
++ Kurallar metotlarda || Rules in methods
++ JSON ve veritabanı tipleri ayrı || JSON and database types kept apart
++ Paket sınırı gizliliği sağlar || The package boundary gives privacy
+
+@topic go-interfaces | Interface temelleri | Interface basics
+doc: doc/effective_go
+doc: https://go.dev/tour/methods/9
+match: interface, interface{}, fmt.Stringer, Error() string
+
+q 1 Go'da bir tip interface'i nasıl uygular? || How does a type implement an interface in Go?
+- implements yazarak || By writing implements
+* Gereken metotlara sahip olarak || By having the methods it needs
+- Interface'i embed ederek || By embedding the interface
+why: Uygulama örtüktür. Tip, interface'in varlığından haberdar bile olmayabilir. || Implementing is implicit. The type may not even know the interface exists.
+
+q 1 any nedir? || What is any?
+* interface{} tipinin kısa adı || A short name for interface{}
+- Rastgele bir değer || A random value
+- Boş bir struct || An empty struct
+why: Hiç metot istemediği için her değer ona atanabilir. C#'taki object gibi. || It asks for no methods, so any value fits. It's like object in C#.
+
+q 1 fmt.Println, String() string metodu olan bir tipi nasıl yazar? || How does fmt.Println print a type with a String() string method?
+- Yalnızca tipin adını yazar || It prints only the type's name
+- Bellekteki adresini yazar || It prints its address in memory
+* String metodunun döndürdüğünü yazar || It prints what String returns
+why: fmt.Stringer interface'i C#'taki ToString'in görevini yapar. || The interface fmt.Stringer does the job of ToString in C#.
+
+q 2 Bir fonksiyon *os.File yerine io.Reader alırsa ne kazanılır? || What do you gain if a function takes io.Reader and not *os.File?
+- Dosya daha hızlı okunur || Files are read faster
+* Ağdan ya da string'den de okuyabilir || It can also read from networks or strings
+- Dosya kendiliğinden kapanır || The file closes by itself
+why: Testte strings.NewReader("...") vermek yeterlidir. || In a test it's enough to pass strings.NewReader("...").
+
+q 2 var _ Store = (*MemStore)(nil) satırı ne işe yarar? || What is the line var _ Store = (*MemStore)(nil) for?
+- Program açılınca boş bir MemStore oluşturur || It makes an empty MemStore when the program starts
+- MemStore'u bellekten siler || It removes MemStore from memory
+* MemStore'un Store'u sağladığını derlemede denetler || It checks at build time that MemStore fits Store
+why: Metot adı değişirse hata kullanıldığı yerde değil, burada çıkar. || If a method is renamed, the error appears here and not where it's used.
+
+q 3 Interface değişkeni içinde ne tutar? || What does an interface variable hold?
+* Bir tip ve bir değer || A type and a value
+- Yalnızca bir değer || Just a value
+- Yalnızca metot listesi || Just a list of methods
+why: Bu yüzden ikisi de boşsa nil'dir. Tipi belli, değeri nil olan interface ise nil sayılmaz. || So it's nil only if both are empty. With a type and a nil value inside, it doesn't count as nil.
+
+q 3 []string, []any parametresine neden verilemez? || Why can't a []string be passed as a []any?
+- any string tutamaz || any can't hold strings
+- string'ler değişmezdir || Strings can't change
+* Bellek düzenleri farklıdır || Their memory layouts differ
+why: any elemanı tip ve değer taşır. Yeni slice oluşturup tek tek kopyala ya da generic fonksiyon yaz. || An any element carries a type and a value. Copy into a new slice one by one, or write a generic function.
+
+q 4 Bir kütüphane, dışarıya açtığı interface'e yeni bir metot ekledi. Ne olur? || A library adds a method to an interface it exposes. What happens?
+- Eski uygulamalar boş metotla çalışır || Old implementations get an empty method
+* Onu uygulayan herkesin kodu derlenmez || Code of everyone who implements it stops compiling
+- Go eski sürümü kendiliğinden seçer || Go picks the old version by itself
+why: Yeni yeteneği ayrı küçük interface yap ve type assertion ile sor: http.Flusher böyledir. || Put the new ability in a small interface of its own and ask with a type assertion, as http.Flusher does.
+
+i 2 Go'nun örtük interface'ini C#'takiyle karşılaştır. || Compare Go's implicit interfaces with those of C#.
++ implements yazılmaz || No implements
++ Interface kullanan tarafta tanımlanır || Defined on the side that uses them
++ Başkasının tipine de uyar || They fit other people's types too
+
+i 3 any kullanmanın bedeli nedir? || What does using any cost?
++ Tip güvenliği derlemeden çalışmaya kayar || Type safety moves from build time to run time
++ Dönüşüm ve allocation || Conversions and allocations
++ Generics çoğu yerde yeterli || Generics are often enough
+
+i 4 io.Reader neden iyi bir interface örneğidir? || Why is io.Reader a good example of an interface?
++ Tek metot, yüzlerce uygulama || One method, hundreds of implementations
++ İç içe takılabilir: gzip, limit || They can be nested: gzip, limits
++ Belleği çağıran yönetir || The caller manages the memory
+
+@topic go-embedding | Embedding ve composition | Embedding and composition
+doc: doc/effective_go
+doc: ref/spec
+match: embedding, embedded, promoted
+
+q 1 Go'da kalıtım var mıdır? || Does Go have inheritance?
+- Evet, extends ile || Yes, with extends
+* Hayır, tipler birleştirilir || No, types are combined
+- Yalnızca interface'lerde || Only for interfaces
+why: Bir struct başka bir struct'ı içine alır. Buna composition denir. || A struct takes in another struct. That's composition.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| type Animal struct{ Name string }
+|
+| type Dog struct{ Animal }
+|
+| d := Dog{Animal{"Karabaş"}}
+| fmt.Println(d.Name)
+* Karabaş || Karabaş
+- Derleme hatası || A compile error
+- Boş bir satır || An empty line
+why: İsimsiz gömülen struct'ın alanlarına doğrudan ulaşılır. d.Animal.Name de geçerlidir. || Fields of a struct embedded without a name can be reached directly. d.Animal.Name works too.
+
+q 1 type Car struct { engine Engine } yazımında Engine nedir? || What is Engine in type Car struct { engine Engine }?
+- Car'ın üst sınıfı || The parent class of Car
+- Gömülü (embedded) bir tip || An embedded type
+* Adı engine olan sıradan bir alan || An ordinary field named engine
+why: Alanın adı olduğu için gömme sayılmaz. car.engine.Start() yazman gerekir. || It has a field name, so it isn't embedding. You have to write car.engine.Start().
+
+q 2 Gömülü tipin metotlarına ne olur? || What happens to an embedded type's methods?
+- Dışarıdan çağrılamaz olurlar || They can't be called from outside
+* Dıştaki tipin metotları gibi çağrılır || They can be called as if they were the outer type's
+- Dıştaki tipte yeniden yazılmaları gerekir || They have to be written again on the outer type
+why: Bu yüzden dıştaki tip, içtekinin sağladığı interface'leri de sağlar. || So the outer type also satisfies the interfaces the inner one does.
+
+q 2 Dog, Animal'ı gömüyor. func feed(a Animal) fonksiyonuna Dog verilebilir mi? || Dog embeds Animal. Can you pass a Dog to func feed(a Animal)?
+- Evet, Dog bir Animal'dır || Yes, a Dog is an Animal
+- Evet, ama yalnızca pointer ile || Yes, but only through a pointer
+* Hayır, d.Animal vermek gerekir || No, you have to pass d.Animal
+why: Gömme bir tip ilişkisi kurmaz. Ortak davranış için parametreyi interface yap. || Embedding creates no type relation. For shared behaviour make the parameter an interface.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| type Base struct{}
+|
+| func (Base) Name() string { return "base" }
+|
+| func (b Base) Hello() string { return "hi " + b.Name() }
+|
+| type User struct{ Base }
+|
+| func (User) Name() string { return "user" }
+|
+| fmt.Println(User{}.Hello())
+* hi base || hi base
+- hi user || hi user
+- Derleme hatası || A compile error
+why: Base, kendisini saran User'ı bilmez; sanal (virtual) metot yoktur. || Base knows nothing of the User around it; there are no virtual methods.
+
+q 3 Bir struct'a sync.Mutex'i isimsiz gömmenin sakıncası nedir? || What is the drawback of embedding a sync.Mutex in a struct without a name?
+- Mutex çalışmaz || The mutex doesn't work
+* Lock ve Unlock dışarıya açılır || Lock and Unlock become public
+- struct'ın boyutu iki katına çıkar || The struct doubles in size
+why: Paketi kullanan herkes kilidi alabilir. mu sync.Mutex diye küçük harfli alan yaz. || Anyone using the package could take the lock. Write a lower-case field: mu sync.Mutex.
+
+q 4 Testte büyük bir interface'in tek metodu gerekiyor. Kısa yol hangisi? || A test needs one method of a large interface. What is the short way?
+- Bütün metotları panic ile yazmak || Writing all the methods with panic
+- Interface'i test için silmek || Deleting the interface for the test
+* Interface'i sahte struct'a gömmek || Embedding the interface in a fake struct
+why: Yalnızca gereken metodu yazarsın, ötekiler çağrılırsa nil panic verir. Kalıcı çözüm interface'i küçültmektir. || You write just the method you need; calling the others panics on nil. The lasting answer is a smaller interface.
+
+i 2 "Composition over inheritance" ne demektir? || What does "composition over inheritance" mean?
++ Parçaları birleştirmek || Putting parts together
++ Gömme örneği || An example with embedding
++ Derin sınıf ağaçlarının sorunu || The trouble with deep class trees
+
+i 3 C#'taki base class kalıbını Go'da nasıl karşılarsın? || How do you do the base class pattern of C# in Go?
++ Ortak iş için düz fonksiyon || Plain functions for shared work
++ Değişen kısım interface ya da fonksiyon parametresi || The varying part as an interface or function
++ Gömmeyi alan paylaşımı için sınırlı kullanma || Embedding only to share fields
+
+i 4 Dışarıya açık bir tipte gömmenin riskleri neler? || What are the risks of embedding in a public type?
++ Gömülenin bütün metotları API olur || All its methods become your API
++ Yeni sürümde isim çakışması || Name clashes in a new version
++ JSON ve Marshaler sürprizleri || Surprises with JSON and Marshaler
+
+@topic go-generics | Generics | Generics
+doc: doc/tutorial/generics
+doc: blog/when-generics
+match: [T any], [T any, [T comparable], [K comparable, U any], V any], func(T), cmp.Ordered, constraints.
+
+q 1 func First[T any](items []T) T ne sağlar? || What does func First[T any](items []T) T give you?
+* Her eleman tipiyle çalışan tek fonksiyon || One function that works for any element type
+- Yalnızca T adlı struct ile çalışan fonksiyon || A function only for a struct named T
+- Rastgele bir eleman döndüren fonksiyon || A function that returns a random element
+why: T çağrıda belirlenir: []string verirsen string döner. || T is decided at the call: give it a []string and it returns a string.
+
+q 1 First(names) çağrısında T'yi yazmak gerekir mi? || Do you have to write T in the call First(names)?
+- Evet, her zaman First[string](names) || Yes, always First[string](names)
+* Hayır, derleyici argümandan çıkarır || No, the compiler works it out from the argument
+- Hayır, T çalışırken belirlenir || No, T is decided at run time
+why: Çıkaramadığı durumlarda, örneğin T yalnızca dönüş tipindeyse, açıkça yazarsın. || Where it can't, for example when T is only in the result, you write it.
+
+q 1 Köşeli parantez içindeki any neyi söyler? || What does any in the square brackets say?
+- T'nin sayı olması gerektiğini || That T must be a number
+- T'nin rastgele seçileceğini || That T is picked at random
+* T'nin her tip olabileceğini || That T may be any type
+why: Buna constraint (kısıt) denir. comparable yazarsan yalnızca == ile karşılaştırılabilen tipler kabul edilir. || It's called a constraint. With comparable, only types that work with == are accepted.
+
+q 2 Bu fonksiyon neden derlenmez? || Why doesn't this function compile?
+| func Max[T any](a, b T) T {
+|     if a > b { return a }
+|     return b
+| }
+- if içinde return yazılamaz || You can't return inside an if
+* any tipler > ile karşılaştırılamaz || any types can't be compared with >
+- İki parametre aynı tipte olamaz || Two parameters can't share a type
+why: Kısıtı cmp.Ordered yap. Hazır min ve max fonksiyonları da vardır. || Make the constraint cmp.Ordered. There are also built-in min and max functions.
+
+q 2 ~int kısıtı ne demektir? || What does the constraint ~int mean?
+* int ve temeli int olan tipler || int and types based on int
+- int dışındaki bütün tipler || All types except int
+- Yaklaşık tam sayılar || Numbers close to whole
+why: type Age int de kabul edilir. ~ olmadan yalnızca int geçer. || type Age int is accepted too. Without the ~ only int passes.
+
+q 3 Go 1.27 ile generics'e ne eklendi? || What did Go 1.27 add to generics?
+- Kısıt yazma zorunluluğunun kalkması || Constraints are no longer required
+- Interface metotlarında tip parametresi || Type parameters on interface methods
+* Metotların kendi tip parametresi olabilmesi || Methods can have type parameters of their own
+why: func (s Set) Map[U any](...) yazılabilir. Interface metotları hâlâ tip parametresi alamaz. || You can write func (s Set) Map[U any](...). Interface methods still can't have type parameters.
+
+q 3 Generic fonksiyonda T'nin zero value'su nasıl döndürülür? || How do you return the zero value of T in a generic function?
+- return nil || return nil
+* var zero T; return zero || var zero T; return zero
+- return T.Zero() || return T.Zero()
+why: T int olabilir, o zaman nil geçersizdir. *new(T) de aynı işi yapar. || T may be int, where nil isn't valid. *new(T) does the same.
+
+q 4 Fonksiyon yalnızca Read metodunu çağırıyor. Generic mi, interface mi? || A function only calls the Read method. Generics or an interface?
+- Generic: her zaman daha hızlıdır || Generics: they're always faster
+* Interface: davranış yeterlidir || An interface: behaviour is all it needs
+- İkisi birden kullanılmalı || Both should be used together
+why: Generics, tipin girişten çıkışa aynı kalması gerektiğinde ve kaplarda (container) değerlidir. || Generics pay off when a type must stay the same from input to output, and for containers.
+
+i 2 Generics'i ne zaman kullanırsın? || When do you use generics?
++ Slice ve map yardımcıları || Helpers for slices and maps
++ Tip güvenli kaplar || Type-safe containers
++ Aynı kod üçüncü kez yazılınca || When you write the same code a third time
+
+i 3 Go generics'i C#'takiyle karşılaştır. || Compare Go's generics with those of C#.
++ Kısıtlar interface'tir || Constraints are interfaces
++ Varyans yok || No variance
++ GC shape ile kısmi paylaşım || Code partly shared by GC shape
+
+i 4 Generic bir repository yazmak iyi bir fikir mi? || Is a generic repository a good idea?
++ Basit CRUD'da tekrarı azaltır || Cuts repetition for simple CRUD
++ Sorgular farklılaşınca zorlar || Gets in the way when queries differ
++ sqlc gibi kod üretimi alternatifi || Code generation such as sqlc is another way
+
+@topic go-type-assertions | Type assertion ve type switch | Type assertions and type switches
+doc: ref/spec
+doc: https://go.dev/tour/methods/15
+match: .(type), .(string), .(int), .(*, .(map[string]any), switch v :=
+
+q 1 v.(string) ne yapar? || What does v.(string) do?
+- v'yi metne dönüştürür || It converts v to text
+* v'nin içindeki string'i çıkarır || It takes the string out of v
+- v değişkeninin adını döndürür || It returns the name of the variable v
+why: v bir interface olmalıdır. İçinde başka tip varsa dönüşüm yapmaz, panic verir. || v must be an interface. If another type is inside, it doesn't convert but panics.
+
+q 1 s, ok := v.(string) yazımında v bir int ise ne olur? || With s, ok := v.(string), what happens if v holds an int?
+* ok false, s boş string olur || ok is false and s is an empty string
+- Program panic ile durur || The program stops with a panic
+- s sayının metin hali olur || s is the number as text
+why: İki değerli biçim güvenlidir, panic vermez. || The form with two values is safe and doesn't panic.
+
+q 1 switch x := v.(type) ne içindir? || What is switch x := v.(type) for?
+- v'nin tipini değiştirmek || Changing the type of v
+- v'yi sırayla bütün tiplere çevirmek || Converting v to every type in turn
+* v'nin tipine göre farklı kod çalıştırmak || Running different code for the type of v
+why: case string: içinde x artık bir string'dir. || Inside case string: x is a string.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| var v any = 3
+| switch x := v.(type) {
+| case string:
+|     fmt.Println("metin", x)
+| case int, int64:
+|     fmt.Println("sayı", x)
+| }
+- metin 3 || metin 3
+* sayı 3 || sayı 3
+- Hiçbir şey || Nothing
+why: Bir case'te birden çok tip varsa x hâlâ any tipindedir, ona doğrudan ekleme yapamazsın. || With several types in a case x is still an any, so you can't add to it directly.
+
+q 2 JSON, map[string]any içine çözülünce 5 sayısı hangi tipte olur? || When JSON is decoded into a map[string]any, which type does the number 5 get?
+- int || int
+- string || string
+* float64 || float64
+why: m["n"].(int) bu yüzden panic verir. Mümkünse struct'a çöz. || That's why m["n"].(int) panics. Decode into a struct if you can.
+
+q 3 if f, ok := w.(http.Flusher); ok { f.Flush() } kalıbı neyi sorar? || What does the pattern if f, ok := w.(http.Flusher); ok { f.Flush() } ask?
+* Bu değer ek bir yeteneğe de sahip mi? || Does this value also have an extra ability?
+- Bu değer nil mi? || Is this value nil?
+- Bu değer http paketinde mi tanımlı? || Is this value defined in package http?
+why: Assertion somut tipe değil, interface'e de yapılabilir. || An assertion can be to an interface, not just to a concrete type.
+
+q 3 []any{1, "a"} yerine tipli bir yapı seçmek neyi kazandırır? || What do you gain by choosing a typed structure over []any{1, "a"}?
+- Daha fazla eleman saklanabilir || More elements can be stored
+* Yanlış tip derlemede yakalanır || A wrong type is caught at build time
+- Slice kendiliğinden sıralanır || The slice sorts itself
+why: Assertion'lar hatayı çalışma zamanına bırakır. || Assertions leave the mistake for run time.
+
+q 4 Kendi Event interface'in için type switch 12 yerde yazılmış. Yeni bir olay eklenince ne olur? || A type switch on your Event interface is written in 12 places. What happens when you add an event?
+- Go eksik case'ler için derlemeyi durdurur || Go stops the build for the missing cases
+- Eksik case'ler panic ile haber verir || The missing cases report it with a panic
+* Unutulan yerler sessizce atlanır || The places you forget skip it silently
+why: Davranışı interface'e metot olarak koy ya da go-check-sumtype gibi bir denetleyici kullan. default'ta hata döndür. || Put the behaviour in a method on the interface, or use a checker such as go-check-sumtype. Return an error in default.
+
+i 2 Type assertion ile tip dönüşümü arasındaki fark nedir? || How do type assertions and conversions differ?
++ Assertion interface'ten çıkarır || Assertions take out of an interface
++ Dönüşüm yeni değer üretir: float64(n) || Conversions make a new value: float64(n)
++ Biri çalışırken, öteki derlenirken denetlenir || One is checked at run time, the other at build time
+
+i 3 Type switch ne zaman uygun, ne zaman kötü bir işarettir? || When is a type switch right, and when a bad sign?
++ Dışarıdan gelen veri, AST || Outside data, syntax trees
++ Kendi tiplerinde metot daha iyi || For your own types a method is better
++ Tekrar eden switch'ler || Repeated switches
+
+i 4 Go'da "sum type" ihtiyacını nasıl karşılarsın? || How do you cover the need for sum types in Go?
++ Dışa kapalı metotlu interface || An interface with an unexported method
++ Tür alanı ve veri || A kind field with data
++ Linter ile eksiksizlik || Completeness through a linter
+
+@topic go-interface-design | Interface tasarımı ve nil tuzağı | Interface design and the nil trap
+doc: https://go.dev/wiki/CodeReviewComments
+doc: doc/faq
+match: var _, )(nil), Store interface, Repository interface, Service interface, Notifier interface, Repo interface, OrderStore interface, UserStore interface
+
+q 1 Go'da interface'ler genelde nasıl olmalı? || What should interfaces usually be like in Go?
+- Tek ve bütün metotları içeren || A single one with all the methods
+* Küçük, bir ya da iki metotlu || Small, with one or two methods
+- Her struct için bir tane || One for each struct
+why: Küçük interface'i sağlamak ve testte taklit etmek kolaydır. io.Reader tek metottur. || Small ones are easy to satisfy and to fake in tests. io.Reader has a single method.
+
+q 1 Tek metotlu interface'ler nasıl adlandırılır? || How are interfaces with one method named?
+- Başına I konarak: IRead || With an I in front: IRead
+- Sonuna Interface eklenerek || With Interface at the end
+* Sonuna -er eklenerek: Reader || With -er at the end: Reader
+why: Reader, Writer, Stringer gibi. C#'taki I ön eki kullanılmaz. || As in Reader, Writer, Stringer. The I prefix of C# isn't used.
+
+q 1 Interface ne zaman yazılmalı? || When should you write an interface?
+* Gerçekten ikinci bir uygulama gerekince || When a second implementation is really needed
+- Her yeni struct yazılırken onunla birlikte || Along with every new struct you write
+- Projenin en başında, topluca || All together at the project's start
+why: Testteki sahte de ikinci uygulama sayılır. Erken yazılan interface yalnızca kodu dolaştırır. || A fake in a test counts as a second one. Interfaces written early only make code harder to follow.
+
+q 2 "Interface'i kullanan taraf tanımlar" ne demektir? || What does "the consumer defines the interface" mean?
+- Interface yalnızca main'de yazılabilir || Interfaces can only be written in main
+* İhtiyacı olan paket kendi interface'ini yazar || The package that needs it writes its own
+- Kullanıcılar interface'leri seçer || Users choose the interfaces
+why: orders paketi yalnızca çağırdığı metotları ister. postgres paketi ise somut struct'ını döndürür. || Package orders asks only for the methods it calls. Package postgres returns its concrete struct.
+
+q 2 "Interface al, struct döndür" önerisinin nedeni nedir? || What is the reason for "accept interfaces, return structs"?
+- Struct'lar interface'e atanamaz || Structs can't be assigned to interfaces
+- Interface döndüren fonksiyonlar derlenmez || Functions that return an interface don't compile
+* Çağıran esnek kalır, yeni metot eklemek kırmaz || Callers stay flexible, and adding methods breaks nobody
+why: Struct'a metot eklemek uyumludur, interface'e eklemek değildir. || Adding a method to a struct is compatible; adding one to an interface isn't.
+
+q 3 Bu kod ne yazar? || What does this code print?
+| type MyErr struct{}
+|
+| func (*MyErr) Error() string { return "x" }
+|
+| func check() error {
+|     var e *MyErr
+|     return e
+| }
+|
+| fmt.Println(check() == nil)
+- true || true
+* false || false
+- Program panic ile durur || The program stops with a panic
+why: Dönen interface'in tipi *MyErr, değeri nil'dir; tipi dolu olduğu için nil sayılmaz. Hata yoksa doğrudan return nil yaz. || The interface returned has type *MyErr and a nil value; with a type inside it isn't nil. Without an error write return nil.
+
+q 3 orders.Service 14 metotlu bir UserRepository istiyor ama birini kullanıyor. Ne yaparsın? || orders.Service asks for a UserRepository with 14 methods but uses one. What do you do?
+* orders içinde tek metotlu interface tanımlarım || Define an interface with one method in orders
+- Service'e bütün repository'yi global yaparım || Make the whole repository global for Service
+- Kalan 13 metodu testte boş yazarım || Write the other 13 methods empty in tests
+why: type userFinder interface { Find(ctx, id) } yeterlidir ve var olan repository onu zaten sağlar. || type userFinder interface { Find(ctx, id) } is enough, and the existing repository satisfies it already.
+
+q 4 Her struct için aynı metotları taşıyan bir interface ve mock üretiliyor. Maliyeti nedir? || For each struct, an interface with the same methods and a mock are generated. What does that cost?
+- Program birkaç kat yavaş çalışır || The program runs several times slower
+- Go aynı metotları taşıyan iki tipe izin vermez, derleme durur || Go doesn't allow two types with the same methods, so the build stops
+* Okuyan her çağrıda asıl kodu arar, değişiklik üç yere yayılır || Readers hunt for the real code, and changes spread to three places
+why: Sınırda (veritabanı, ağ, saat) interface kullan, içeride somut tip yeterlidir. || Use interfaces at the edges (database, network, clock); concrete types are enough inside.
+
+i 2 Küçük interface'in faydalarını anlat. || Explain the benefits of small interfaces.
++ Kolay uygulanır || Easy to implement
++ Kolay taklit edilir || Easy to fake
++ Birleştirilir: ReadWriter || Can be combined: ReadWriter
+
+i 3 nil interface tuzağını ve önlemini anlat. || Explain the nil interface trap and how to avoid it.
++ Tip ve değer ikilisi || The pair of type and value
++ Somut hata tipi döndürmemek || Not returning concrete error types
++ Doğrudan return nil || A plain return nil
+
+i 4 C#'tan gelen bir ekibe Go'da interface kullanımını nasıl anlatırsın? || How would you explain interfaces in Go to a team from C#?
++ Önce somut kod, sonra soyutlama || Concrete code first, abstraction later
++ DI container gerekmez || No DI container needed
++ Sınırlarda küçük interface || Small interfaces at the edges
+
+@topic go-closures | Closure ve functional options | Closures and functional options
+doc: https://go.dev/tour/moretypes/25
+doc: doc/effective_go
+match: func(o *, Option func, opts ..., func(*Server), return func(
+
+q 1 Go'da bir fonksiyon değişkene atanabilir mi? || Can a function be assigned to a variable in Go?
+* Evet: f := func(n int) int { return n * 2 } || Yes: f := func(n int) int { return n * 2 }
+- Hayır, fonksiyonlar yalnızca çağrılabilir || No, functions can only be called
+- Yalnızca main paketinde || Only in package main
+why: Fonksiyon da bir değerdir; parametre olarak verilebilir ve döndürülebilir. || A function is a value too; you can pass it and return it.
+
+q 1 Bu kod ne yazar? || What does this code print?
+| func counter() func() int {
+|     n := 0
+|     return func() int { n++; return n }
+| }
+|
+| c := counter()
+| c()
+| fmt.Println(c())
+- 1 || 1
+* 2 || 2
+- 0 || 0
+why: Dönen fonksiyon n'i hatırlar. Buna closure denir. || The function returned remembers n. That's a closure.
+
+q 1 slices.SortFunc'a verilen fonksiyon ne yapar? || What does the function given to slices.SortFunc do?
+- Slice'ı ekrana yazar || It prints the slice
+- Slice'tan eleman siler || It removes elements from the slice
+* İki elemanın sırasını söyler || It says how two elements are ordered
+why: Negatif, 0 ya da pozitif döndürür. cmp.Compare(a.Age, b.Age) bunu hazır verir. || It returns a negative number, 0 or a positive one. cmp.Compare(a.Age, b.Age) gives that ready-made.
+
+q 2 http.HandlerFunc(f) ne yapar? || What does http.HandlerFunc(f) do?
+- f'i hemen çağırır || It calls f at once
+* f'i http.Handler interface'ine uydurur || It makes f fit the interface http.Handler
+- f'i yeni bir goroutine'de çalıştırır || It runs f in a new goroutine
+why: Fonksiyon tipine de metot yazılabilir. HandlerFunc'ın ServeHTTP metodu f'i çağırır. || A function type can have methods too. HandlerFunc's ServeHTTP method calls f.
+
+q 2 "Functional options" kalıbı nasıl görünür? || What does the functional options pattern look like?
+* NewServer(addr, WithTimeout(5*time.Second)) || NewServer(addr, WithTimeout(5*time.Second))
+- NewServer(addr, nil, nil, 5, true) || NewServer(addr, nil, nil, 5, true)
+- NewServer(addr).Options.Timeout = 5 || NewServer(addr).Options.Timeout = 5
+why: Her With... fonksiyonu, ayarı değiştiren bir func(*Server) döndürür. || Each With... function returns a func(*Server) that changes a setting.
+
+q 3 Functional options düz bir Options struct'ına göre neyi daha iyi yapar? || What do functional options do better than a plain Options struct?
+- Daha az bellek kullanır || They use less memory
+- Ayarları çalışırken yeniden okur || They reread the settings while running
+* "Verilmedi" ile 0'ı ayırır || They tell "not given" from 0
+why: Varsayılan önce konur, seçenek yalnızca verilirse çalışır. Az ayarı olan iç kodda struct daha sadedir. || Defaults are set first and an option only runs if given. For internal code with few settings a struct is simpler.
+
+q 3 Bir closure'ın yakaladığı değişken nerede yaşar? || Where does a variable captured by a closure live?
+- Her çağrıda yeniden oluşturulur || It's made again on each call
+* Çoğu zaman heap'te, closure kadar uzun || Mostly on the heap, as long as the closure
+- Yalnızca fonksiyon bitene kadar stack'te || On the stack, until the function ends
+why: Değer kopyalanmaz, değişkenin kendisi paylaşılır. Büyük nesneyi yakalamak onu bellekte tutar. || The value isn't copied; the variable itself is shared. Capturing a large object keeps it in memory.
+
+q 4 Bu kodda hangi hata vardır? || What is wrong in this code?
+| total := 0
+| for _, o := range orders {
+|     go func() { total += o.Price }()
+| }
+- o bütün goroutine'lerde aynı siparişi gösterir || o is the same order in all the goroutines
+- Closure dış değişkeni değiştiremez || A closure can't change an outer variable
+* total'a aynı anda yazılır, sonuç da beklenmez || total is written at once, and nobody waits
+why: Bu bir data race'tir. WaitGroup ile bekle, toplamı atomic ya da channel ile al. o ise 1.22'den beri her turda yenidir. || It's a data race. Wait with a WaitGroup and add up with atomic or a channel. Since 1.22 o is new on each turn.
+
+i 2 Closure nedir? Bir örnek ver. || What is a closure? Give an example.
++ Dıştaki değişkeni hatırlayan fonksiyon || A function that remembers outer variables
++ Sayaç, middleware || A counter, middleware
++ Değişken paylaşılır || The variable is shared
+
+i 3 Ayar vermenin yollarını karşılaştır: struct, functional options, builder. || Compare ways to pass settings: a struct, functional options, a builder.
++ Sadelik ve keşfedilebilirlik || Simplicity and being easy to discover
++ Uyumluluk || Compatibility
++ Hata döndürme || Returning errors
+
+i 4 Davranışı fonksiyon parametresiyle mi, interface ile mi alırsın? || Do you take behaviour as a function or as an interface?
++ Tek işlem: fonksiyon || One operation: a function
++ Birkaç ilgili işlem ya da durum: interface || Related operations or state: an interface
++ HandlerFunc ikisini bağlar || HandlerFunc joins the two
+
+@topic go-iterators | Iterator'lar | Iterators
+doc: blog/range-functions
+doc: https://pkg.go.dev/iter
+match: iter.Seq, iter.Seq2, yield func(, slices.Collect(, maps.Keys(, iter.Pull(, slices.Sorted(, !yield(
+
+q 1 for v := range seq yazımında seq bir fonksiyon olabilir mi? || Can seq be a function in for v := range seq?
+- Hayır, yalnızca slice ve map || No, only slices and maps
+* Evet, Go 1.23'ten beri || Yes, since Go 1.23
+- Yalnızca main içinde || Only in main
+why: Böyle fonksiyonlara iterator denir ve değerleri tek tek üretirler. || Such functions are called iterators and make their values one by one.
+
+q 1 slices.Sorted(maps.Keys(m)) ne verir? || What does slices.Sorted(maps.Keys(m)) give?
+* Map'in anahtarlarını sıralı slice olarak || The map's keys as a sorted slice
+- Map'in değerlerini sıralı slice olarak || The map's values as a sorted slice
+- Sıralanmış yeni bir map || A new, sorted map
+why: maps.Keys bir iterator döndürür, Sorted onu toplayıp sıralar. || maps.Keys returns an iterator, and Sorted gathers and sorts it.
+
+q 1 slices.Collect(seq) ne yapar? || What does slices.Collect(seq) do?
+- Belleği temizler || It cleans up memory
+- Iterator'ın sırasını ters çevirir || It reverses the iterator's order
+* Iterator'ın değerlerini slice'a toplar || It gathers the iterator's values into a slice
+why: Sonsuz bir iterator'da kullanırsan hiç bitmez. || On an endless iterator it never finishes.
+
+q 2 Bu kod ne yazar? || What does this code print?
+| func Count(n int) iter.Seq[int] {
+|     return func(yield func(int) bool) {
+|         for i := 1; i <= n; i++ {
+|             if !yield(i) { return }
+|         }
+|     }
+| }
+|
+| for v := range Count(5) {
+|     if v == 3 { break }
+|     fmt.Print(v, " ")
+| }
+- 1 2 3 || 1 2 3
+* 1 2 || 1 2
+- 1 2 3 4 5 || 1 2 3 4 5
+why: break olunca yield false döndürür ve iterator durur. || On break, yield returns false and the iterator stops.
+
+q 2 iter.Seq2[K, V] ne zaman kullanılır? || When do you use iter.Seq2[K, V]?
+- İki slice'ı birleştirmek için || To join two slices
+- Değerleri iki kez üretmek için || To make each value twice
+* Her adımda iki değer vermek için || To give two values at each step
+why: for k, v := range seq biçimini sağlar. İkinci değer hata da olabilir: Seq2[Order, error]. || It gives for k, v := range seq. The second value may be an error too: Seq2[Order, error].
+
+q 3 yield false döndürdükten sonra iterator yield'i yine çağırırsa ne olur? || What happens if an iterator calls yield again after it returned false?
+* Program panic ile durur || The program stops with a panic
+- Değer sessizce atlanır || The value is silently skipped
+- Döngü yeniden başlar || The loop starts again
+why: Bu yüzden her yield'in sonucuna bakılır: if !yield(v) { return }. || That's why you check each yield: if !yield(v) { return }.
+
+q 3 Veritabanı satırlarını iterator olarak sunmanın slice'a göre faydası nedir? || What does offering database rows as an iterator gain over a slice?
+- Sorgu veritabanında daha hızlı çalışır || The query runs faster in the database
+* Bütün satırlar belleğe alınmaz || The rows aren't all taken into memory
+- Hata denetimi gerekmez || You need no error checks
+why: rows.Close iterator'ın içinde defer edilir, böylece break ile çıkılsa da kapanır. || rows.Close is deferred inside the iterator, so it closes even if you leave with break.
+
+q 4 Paketin herkese açık bir listeleme API'si var ve listeler küçük. Hangisi uygundur? || Your package has a public listing API and the lists are small. What fits?
+- Her zaman iter.Seq, yeni olduğu için || Always iter.Seq, because it's new
+- Channel döndürmek || Returning a channel
+* []T döndürmek || Returning a []T
+why: Slice'ın uzunluğu vardır, yeniden gezilir ve anlaşılması kolaydır. Iterator büyük ya da akan veri içindir. Channel yarıda bırakılınca goroutine sızdırabilir. || A slice has a length, can be gone over again and is easy to grasp. Iterators are for large or streaming data. A channel left half way may leak a goroutine.
+
+i 2 Iterator neyi çözer? || What do iterators solve?
++ Tek tek üretilen değerler || Values made one by one
++ Bütün koleksiyonlarda aynı for || The same for loop for all collections
++ Bellek || Memory
+
+i 3 Push ve pull iterator farkını anlat. || Explain push and pull iterators.
++ Push: yield çağrılır || Push: yield is called
++ iter.Pull: next ve stop || iter.Pull: next and stop
++ stop çağrılmazsa sızıntı || A leak if stop isn't called
+
+i 4 Hata verebilen bir iterator'ı nasıl tasarlarsın? || How do you design an iterator that may fail?
++ Seq2[T, error] || Seq2[T, error]
++ Err() metodu olan tip || A type with an Err() method
++ Kullananın hatayı unutma riski || The risk that callers forget the error
+
+@topic go-reflection | Reflection ve kod üretimi | Reflection and code generation
+doc: blog/laws-of-reflection
+doc: blog/generate
+match: reflect.TypeOf(, reflect.ValueOf(, reflect.TypeFor[, //go:generate, unsafe.Pointer, .Tag.Get(, reflect.DeepEqual(
+
+q 1 Reflection ne sağlar? || What does reflection give you?
+- Kodu ayna gibi ters çevirmeyi || Turning code round like a mirror
+- Kodu otomatik çevirmeyi || Translating code automatically
+* Çalışırken tipleri incelemeyi || Looking at types while running
+why: encoding/json, struct'ının alanlarını böyle bulur. || That's how encoding/json finds your struct's fields.
+
+q 1 `json:"name"` struct tag'ini kim okur? || Who reads the struct tag `json:"name"`?
+- Derleyici || The compiler
+* JSON paketi || The JSON package
+- İşletim sistemi || The operating system
+why: Tag yalnızca bir metindir. Yanlış yazılırsa derleme hatası olmaz, go vet uyarır. || A tag is just text. A mistake isn't a compile error, but go vet warns.
+
+q 1 go generate ne yapar? || What does go generate do?
+* //go:generate satırlarındaki komutları çalıştırır || It runs the commands on //go:generate lines
+- Bütün programı baştan yazar || It writes the whole program again
+- Her derlemede kendiliğinden testleri yazar || It writes the tests by itself on each build
+why: Elle çalıştırılır, üretilen dosya git'e eklenir. go build onu çağırmaz. || You run it by hand and commit the generated file. go build doesn't call it.
+
+q 2 Reflection'ın iki bedeli nedir? || What are two costs of reflection?
+- İnternet bağlantısı ve lisans || An internet connection and a licence
+* Yavaşlık ve çalışırken çıkan hatalar || Slowness and errors at run time
+- Daha büyük kaynak dosyalar || Larger source files
+why: Derleyicinin yakalayacağı hata panic'e dönüşür. || A mistake the compiler would catch becomes a panic.
+
+q 2 reflect.DeepEqual(a, b) yerine testte genelde ne önerilir? || What is usually suggested in tests over reflect.DeepEqual(a, b)?
+- a == b, her tip için || a == b, for every type
+- fmt.Sprint(a) == fmt.Sprint(b) || fmt.Sprint(a) == fmt.Sprint(b)
+* cmp.Diff(a, b), farkı da gösterir || cmp.Diff(a, b), which also shows the difference
+why: google/go-cmp yalnızca testler içindir. DeepEqual nil slice ile boş slice'ı da farklı sayar. || google/go-cmp is meant for tests. DeepEqual also treats a nil slice and an empty one as different.
+
+q 3 reflect.ValueOf(x).SetInt(5) neden panic verir? || Why does reflect.ValueOf(x).SetInt(5) panic?
+* x'in kopyası verilmiştir || It was given a copy of x
+- SetInt yalnızca string kabul eder || SetInt only accepts strings
+- reflect salt okunur bir pakettir || reflect is a read-only package
+why: Değiştirmek için reflect.ValueOf(&x).Elem() gerekir. Küçük harfli alanlar da ayarlanamaz. || To change it you need reflect.ValueOf(&x).Elem(). Lower-case fields can't be set either.
+
+q 3 sqlc ve protoc gibi araçlar neden reflection yerine kod üretir? || Why do tools such as sqlc and protoc generate code and not use reflection?
+- Üretilen kod daha kısadır || Generated code is shorter
+- Go'da reflection kaldırılacağı için || Because Go will drop reflection
+* Tipler derlemede denetlenir ve hızlıdır || Types are checked at build time, and it's fast
+why: Bedeli, üretilen kodu güncel tutmaktır. CI'da yeniden üretip fark var mı diye bak. || The price is keeping the generated code current. Generate again in CI and check for differences.
+
+q 4 unsafe.Pointer ile []byte'ı kopyasız string yaptın. Hangi kuralı bozarsan program bozulur? || You turned a []byte into a string without copying, using unsafe. Which rule must you not break?
+- String'i yazdırmamak || Not printing the string
+* Byte'ları sonradan değiştirmemek || Not changing the bytes afterwards
+- String'i fonksiyona vermemek || Not passing the string to functions
+why: String'in değişmediği varsayılır; map anahtarıysa kayıp olur. Önce ölç, çoğu yerde derleyici kopyayı zaten kaldırır. || Strings are taken never to change; as a map key it would get lost. Measure first, as the compiler often drops the copy itself.
+
+i 2 Struct tag nedir? || What is a struct tag?
++ Alanın yanındaki metin || Text next to a field
++ json, db, validate || json, db, validate
++ Reflection ile okunur || Read with reflection
+
+i 3 Reflection, generics ve kod üretimi arasında nasıl seçersin? || How do you choose between reflection, generics and code generation?
++ Aynı işlem, farklı tip: generics || Same work, other types: generics
++ Şemadan kod: üretim || Code from a schema: generation
++ Bilinmeyen tipler: reflection || Unknown types: reflection
+
+i 4 unsafe kullanan bir bağımlılığı nasıl değerlendirirsin? || How do you judge a dependency that uses unsafe?
++ Ölçülmüş kazanç var mı || Is there a measured gain
++ Yeni Go sürümlerinde testler || Tests on new Go versions
++ -race ve checkptr ile çalıştırma || Running with -race and checkptr

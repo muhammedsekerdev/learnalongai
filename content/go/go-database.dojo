@@ -1,0 +1,407 @@
+@topic go-sql | database/sql ile sorgu | Queries with database/sql
+doc: doc/database/querying
+doc: https://pkg.go.dev/database/sql
+match: sql.Open(, .QueryRowContext(, .QueryContext(, .ExecContext(, rows.Next(), rows.Scan(, sql.ErrNoRows, sql.NullString, sql.Null[, rows.Err()
+
+q 1 Tek satır okumak için hangisi kullanılır? || Which one do you use to read a single row?
+- db.ExecContext || db.ExecContext
+* db.QueryRowContext || db.QueryRowContext
+- db.PingContext || db.PingContext
+why: Ardından Scan ile sütunlar değişkenlere yazılır. || Then Scan puts the columns into variables.
+
+q 1 Scan(&u.ID, &u.Name) ne yapar? || What does Scan(&u.ID, &u.Name) do?
+- Tabloyu virüs için tarar || It scans the table for viruses
+- Struct'ı tabloya yazar || It writes the struct to the table
+* Sütun değerlerini alanlara koyar || It puts column values into the fields
+why: Sıra, SELECT'teki sütun sırasıyla aynı olmalıdır. || The order must match the columns in the SELECT.
+
+q 1 PostgreSQL sorgusunda $1 ne demektir? || What does $1 mean in a PostgreSQL query?
+* İlk parametrenin yeri || The place of the first parameter
+- Bir dolarlık fiyat || A price of one dollar
+- İlk sütunun adı || The name of the first column
+why: Değer ayrı gönderilir ve SQL injection'ı önler. || The value is sent separately, which prevents SQL injection.
+
+q 2 Aranan satır yoksa QueryRow(...).Scan ne döndürür? || What does QueryRow(...).Scan return when there's no such row?
+- nil ve boş değerler || nil and empty values
+* sql.ErrNoRows || sql.ErrNoRows
+- Bir panic oluşturur || It panics
+why: errors.Is(err, sql.ErrNoRows) ile tanı ve kendi ErrNotFound'una çevir. || Recognise it with errors.Is(err, sql.ErrNoRows) and turn it into your own ErrNotFound.
+
+q 2 for rows.Next() döngüsünden sonra ne denetlenmeli? || What must you check after the loop for rows.Next()?
+- rows.Count() || rows.Count()
+- rows.Last() || rows.Last()
+* rows.Err() || rows.Err()
+why: Bağlantı yarıda koparsa Next false döner ve liste eksik kalır. Hata yalnızca burada görünür. || If the connection breaks half way, Next returns false and the list is incomplete. Only here do you see the error.
+
+q 3 NULL olan bir sütunu string'e Scan edince ne olur? || What happens when you Scan a NULL column into a string?
+* Hata döner || It returns an error
+- Boş string yazılır || It writes an empty string
+- "NULL" metni yazılır || It writes the text "NULL"
+why: *string ya da sql.Null[string] kullan veya sorguda COALESCE yaz. || Use *string or sql.Null[string], or write COALESCE in the query.
+
+q 3 rows.Close() unutulup döngüden erken çıkılırsa ne olur? || What happens if you leave the loop early and forget rows.Close()?
+- Kalan satırlar tablodan silinir || The remaining rows are deleted from the table
+* Bağlantı havuza dönmez, sonunda sorgular bekler || The connection isn't returned, and in time queries wait
+- Go sonraki satırda derleme hatası verir || Go gives a compile error on the next line
+why: Hata kontrolünden hemen sonra defer rows.Close() yaz. Döngü sonuna kadar giderse kendisi kapanır. || Write defer rows.Close() right after checking the error. If the loop runs to the end it closes itself.
+
+q 4 sql.Open hata vermedi ama ilk sorgu bağlanamıyor. Neden? || sql.Open gave no error, but the first query can't connect. Why?
+- Open bağlantıyı 1 dakika sonra kurar || Open connects after 1 minute
+- Hata yalnızca log dosyasına yazılır || The error only goes to a log file
+* Open bağlanmaz, yalnızca havuzu hazırlar || Open doesn't connect, it just prepares the pool
+why: Açılışta PingContext ile dene. *sql.DB bir bağlantı değil, paylaşılan bir havuzdur: istek başına açılmaz. || Try it at start-up with PingContext. *sql.DB isn't a connection but a shared pool: don't open one per request.
+
+i 2 database/sql ile bir listeyi nasıl okursun? || How do you read a list with database/sql?
++ QueryContext, defer Close || QueryContext, defer Close
++ Next, Scan || Next, Scan
++ rows.Err || rows.Err
+
+i 3 Neden sorgularda ctx kullanırsın? || Why do you use ctx in queries?
++ İstek iptal olunca sorgu durur || Queries stop when the request is cancelled
++ Zaman sınırı || A time limit
++ Havuzda beklemeyi de sınırlar || It also limits waiting for the pool
+
+i 4 Go'da ORM yerine SQL tercih edilmesini nasıl açıklarsın? || How do you explain the preference for SQL over ORMs in Go?
++ Sorgu görünür ve ayarlanabilir || Queries are visible and tunable
++ sqlc gibi araçlar tekrarı azaltır || Tools such as sqlc cut repetition
++ GORM'un hızlı başlangıç kazancı || GORM's gain of a quick start
+
+@topic go-pgx-sqlc | pgx ve sqlc | pgx and sqlc
+doc: https://pkg.go.dev/github.com/jackc/pgx/v5
+doc: https://docs.sqlc.dev/en/latest/
+match: pgx.CollectRows(, pgx.RowToStructByName, pgxpool.New(, pgx.CollectExactlyOneRow(, sqlc.yaml, -- name:, pgconn.PgError, pgx.ErrNoRows, pgxpool.Pool
+
+q 1 pgx nedir? || What is pgx?
+* PostgreSQL için Go sürücüsü || A PostgreSQL driver for Go
+- Go için bir web framework'ü || A web framework for Go
+- PostgreSQL'in yeni sürümü || The new version of PostgreSQL
+why: PostgreSQL'e özel tipleri ve COPY gibi özellikleri destekler. || It supports PostgreSQL's own types and features such as COPY.
+
+q 1 sqlc ne yapar? || What does sqlc do?
+- Go kodunu SQL'e çevirir || It turns Go code into SQL
+- Veritabanını yedekler || It backs up the database
+* SQL sorgularından tipli Go kodu üretir || It generates typed Go code from SQL queries
+why: SQL'i sen yazarsın, Scan satırlarını o yazar. || You write the SQL, and it writes the Scan lines.
+
+q 1 -- name: GetOrder :one satırındaki :one ne demektir? || What does :one mean in -- name: GetOrder :one?
+- Sorgu yalnızca bir kez çalışır || The query runs just once
+* Sorgu tek satır döndürür || The query returns one row
+- Sorgu birinci sıradadır || The query is first in line
+why: :many liste, :exec sonuçsuz çalıştırma demektir. || :many means a list and :exec runs with no result.
+
+q 2 Neden pgx.Conn yerine pgxpool.Pool kullanılır? || Why use pgxpool.Pool rather than a pgx.Conn?
+- Conn yalnızca okuma yapabilir || A Conn can only read
+- Pool sorgu sonuçlarını saklar || A Pool keeps query results
+* Conn aynı anda tek işe hizmet eder || A Conn serves one job at a time
+why: Web sunucusunda birçok goroutine sorgu yapar. Havuz her birine boş bir bağlantı verir. || In a web server many goroutines run queries. The pool gives each a free connection.
+
+q 2 pgx.CollectRows(rows, pgx.RowToStructByName[Order]) ne sağlar? || What does pgx.CollectRows(rows, pgx.RowToStructByName[Order]) give you?
+* Satırları okur, struct listesi yapar ve kapatır || It reads the rows into structs and closes them
+- Satırları veritabanından siler ve sayısını verir || It deletes the rows and gives their number
+- Satırları arka planda, sırasız olarak okur || It reads the rows in the background in no order
+why: Next, Scan, Err ve Close döngüsünü yazmana gerek kalmaz. || You needn't write the loop with Next, Scan, Err and Close.
+
+q 3 "E-posta zaten var" durumu pgx'te nasıl tanınır? || How do you recognise "this email already exists" in pgx?
+- err.Error() içinde "email" arayarak || By looking for "email" in err.Error()
+* errors.As ile *pgconn.PgError alıp 23505'e bakarak || By getting a *pgconn.PgError with errors.As and checking 23505
+- INSERT'ten sonra RowsAffected'ın 2 olmasına bakarak || By checking that RowsAffected is 2 after the INSERT
+why: Mesaj metni dile göre değişebilir, kod değişmez. ConstraintName hangi kural olduğunu söyler. || The text may change with the language, the code doesn't. ConstraintName tells you which rule it was.
+
+q 3 sqlc şema değişince bozulan sorguyu ne zaman gösterir? || When does sqlc show a query broken by a schema change?
+- Kullanıcı sayfayı açtığında || When a user opens the page
+- Veritabanı yeniden başlatıldığında || When the database restarts
+* Kod üretilirken ya da derlenirken || When generating or compiling code
+why: Sorguları migration dosyalarındaki şemaya göre denetler. CI'da sqlc diff çalıştır. || It checks queries against the schema in your migration files. Run sqlc diff in CI.
+
+q 4 pgx, PgBouncer transaction modunda "prepared statement" hatası veriyor. Neden? || pgx gives "prepared statement" errors behind PgBouncer in transaction mode. Why?
+* Hazırlanan sorgu başka bir sunucu bağlantısında kalıyor || The prepared statement stays on another server connection
+- PgBouncer parametreli sorguları desteklemiyor || PgBouncer doesn't support queries with parameters
+- pgx yalnızca tek kullanıcılı veritabanında çalışıyor || pgx only works with single-user databases
+why: pgx sorguları kendiliğinden hazırlayıp saklar. PgBouncer 1.21+ ile max_prepared_statements ayarla ya da QueryExecModeExec seç. || pgx prepares and caches queries by itself. Set max_prepared_statements in PgBouncer 1.21+, or choose QueryExecModeExec.
+
+i 2 pgx ile sqlc birlikte nasıl kullanılır? || How are pgx and sqlc used together?
++ SQL dosyası ve şema || A SQL file and the schema
++ Üretilen Queries tipi || The generated type Queries
++ Havuz ya da transaction ile || With a pool or a transaction
+
+i 3 Dinamik filtreli bir listeyi sqlc ile nasıl yazarsın? || How do you write a list with dynamic filters in sqlc?
++ İsteğe bağlı parametre: narg ve IS NULL || Optional parameters: narg and IS NULL
++ Karmaşıksa elle SQL ya da sorgu kurucu || SQL by hand or a query builder if complex
++ Sıralama için izin listesi || An allow list for sorting
+
+i 4 Veri katmanı için GORM, sqlc ve elle pgx'i nasıl değerlendirirsin? || How do you weigh GORM, sqlc and hand-written pgx for the data layer?
++ Sorgu denetimi ve hız || Control over queries, and speed
++ Ekip bilgisi || What the team knows
++ Derleme zamanı denetimi || Checks at compile time
+
+@topic go-migrations | Migration'lar | Migrations
+doc: https://pressly.github.io/goose/
+doc: https://www.postgresql.org/docs/current/sql-altertable.html
+match: goose.Up(, +goose Up, +goose Down, goose.SetDialect(, goose.NewProvider(, golang-migrate, NO TRANSACTION, CREATE INDEX CONCURRENTLY
+
+q 1 Migration nedir? || What is a migration?
+- Veritabanını başka ülkeye taşımak || Moving the database to another country
+* Şema değişikliğinin sıralı bir dosyası || A numbered file with a schema change
+- Eski kayıtları otomatik silmek || Deleting old records automatically
+why: Herkesin veritabanı aynı adımlarla aynı hale gelir. || Everyone's database reaches the same state by the same steps.
+
+q 1 goose dosyasındaki -- +goose Down bölümü ne içindir? || What is the section -- +goose Down for in a goose file?
+* Değişikliği geri almak için || To undo the change
+- Sunucuyu kapatmak için || To shut the server down
+- Dosyayı indirmek için || To download the file
+why: Up ileri, Down geri götürür. || Up goes forward and Down goes back.
+
+q 1 Canlıda çalışmış bir migration dosyası değiştirilmeli mi? || Should you change a migration file that has already run in production?
+- Evet, goose farkı kendisi uygular || Yes, goose applies the difference
+- Evet, ama yalnızca gece || Yes, but only at night
+* Hayır, yeni bir dosya eklenmeli || No, add a new file
+why: goose dosyanın çalıştığını numarasından bilir ve bir daha çalıştırmaz. || goose knows by its number that the file has run and won't run it again.
+
+q 2 goose hangi migration'ların çalıştığını nereden bilir? || How does goose know which migrations have run?
+- Git geçmişindeki commit'lerden || From commits in the git history
+* Veritabanındaki goose_db_version tablosundan || From the table goose_db_version in the database
+- Dosyaların değişme tarihlerinden || From the dates the files changed
+why: Her ortam kendi durumunu taşır. goose status listeyi gösterir. || Each environment carries its own state. goose status shows the list.
+
+q 2 Migration dosyalarını programın içine koymak için ne kullanılır? || What do you use to put migration files inside the program?
+- go get migrations || go get migrations
+- os.CopyFS || os.CopyFS
+* //go:embed || //go:embed
+why: embed.FS goose'a verilir. Böylece sunucuya tek dosya gider. || You give the embed.FS to goose. Then a single file goes to the server.
+
+q 3 CREATE INDEX CONCURRENTLY içeren migration neden hata verir? || Why does a migration with CREATE INDEX CONCURRENTLY fail?
+* goose dosyayı transaction içinde çalıştırdığı için || Because goose runs the file in a transaction
+- goose index komutlarını tanımadığı için || Because goose doesn't know index commands
+- Index adı en çok 10 harf olabildiği için || Because index names have 10 letters at most
+why: Dosyanın başına -- +goose NO TRANSACTION yaz. Bu dosyada başka iş yapma. || Write -- +goose NO TRANSACTION at the top. Do nothing else in that file.
+
+q 3 5 pod aynı anda açılıp migration çalıştırırsa ne gerekir? || Five pods start at once and all run migrations. What is needed?
+- Her pod için ayrı bir veritabanı || A separate database for each pod
+* Kilit ya da ayrı, tek seferlik bir iş || A lock, or a separate one-off job
+- Migration'ların rastgele sırada çalışması || Running the migrations in random order
+why: goose Provider'ı session locker ile kilitleyebilir. Dağıtım adımında tek iş olarak çalıştırmak daha açıktır. || A goose Provider can lock with a session locker. Running it as one job in the deployment is clearer.
+
+q 4 Kullanılan bir sütunun adını kesintisiz değiştirmek için doğru sıra hangisi? || What is the right order for renaming a column in use without downtime?
+- Kodu durdur, sütunu değiştir, kodu yeniden başlat || Stop the code, rename the column, start it again
+- Tek migration'da RENAME yap, sonra kodu dağıt || RENAME in one migration, then deploy the code
+* Yeni sütunu ekle, ikisine yaz, taşı, sonra eskisini sil || Add the new one, write both, copy, then drop the old
+why: Dağıtım sırasında eski ve yeni kod birlikte çalışır. Bu yönteme expand and contract denir. || During a deployment old and new code run together. This method is called expand and contract.
+
+i 2 Yeni bir tabloyu canlıya nasıl çıkarırsın? || How do you take a new table to production?
++ Migration dosyası || A migration file
++ Yerelde Up ve Down denemesi || Trying Up and Down locally
++ Dağıtımda koddan önce || Before the code in the deployment
+
+i 3 Büyük tabloda hangi değişiklikler tehlikelidir? || Which changes are dangerous on a large table?
++ Uzun kilitler ve lock_timeout || Long locks and lock_timeout
++ Tip değişikliği || Changing a type
++ NOT VALID, sonra VALIDATE || NOT VALID, then VALIDATE
+
+i 4 Milyonlarca satırı nasıl doldurursun (backfill)? || How do you backfill millions of rows?
++ Şemadan ayrı, partilerle || In batches, apart from the schema
++ Kaldığı yerden devam || Able to resume
++ Yük ve replikasyon gecikmesi izleme || Watching load and replication lag
+
+@topic go-transactions | Transaction'lar | Transactions
+doc: doc/database/execute-transactions
+doc: https://pkg.go.dev/github.com/jackc/pgx/v5
+match: .BeginTx(, tx.Commit(, tx.Rollback(, pgx.BeginFunc(, sql.TxOptions, pgx.TxOptions, WithinTx(, sql.LevelSerializable
+
+q 1 Transaction neyi garanti eder? || What does a transaction guarantee?
+- Sorguların daha hızlı çalışmasını || That queries run faster
+- Verinin başka sunucuya kopyalanmasını || That data is copied to another server
+* Hepsi olur ya da hiçbiri olmaz || Everything happens or nothing does
+why: Para bir hesaptan çıkıp ötekine girmeden kalamaz. || Money can't leave one account without reaching the other.
+
+q 1 Değişiklikleri kalıcı yapan hangisidir? || Which one makes the changes permanent?
+* tx.Commit() || tx.Commit()
+- tx.Rollback() || tx.Rollback()
+- tx.Save() || tx.Save()
+why: Commit de hata döndürebilir, denetlemen gerekir. || Commit can return an error too, so you must check it.
+
+q 1 db.BeginTx'ten hemen sonra neden defer tx.Rollback() yazılır? || Why do you write defer tx.Rollback() right after db.BeginTx?
+- Commit'in çalışması buna bağlı olduğu için || Because Commit depends on it
+* Erken çıkışta değişiklikler geri alınsın diye || So changes are undone on an early return
+- Transaction iki kez çalışsın diye || So the transaction runs twice
+why: Commit başarılı olduysa sonraki Rollback yalnızca ErrTxDone döndürür, zarar vermez. || If Commit worked, the later Rollback just returns ErrTxDone and does no harm.
+
+q 2 Transaction açıkken db.ExecContext çağrılırsa ne olur? || What happens if you call db.ExecContext while a transaction is open?
+- Transaction kendiliğinden biter || The transaction ends by itself
+- Komut transaction'a katılır || The command joins the transaction
+* Komut transaction'ın dışında çalışır || The command runs outside the transaction
+why: Başka bir bağlantı kullanır ve geri alınmaz. Transaction içinde hep tx kullan. || It uses another connection and isn't undone. Inside a transaction always use tx.
+
+q 2 pgx.BeginFunc(ctx, pool, fn) ne kolaylık sağlar? || What does pgx.BeginFunc(ctx, pool, fn) make easier?
+* fn hata verirse geri alır, vermezse onaylar || It rolls back if fn fails and commits if not
+- fn'i her hatada sonsuza kadar tekrarlar || It repeats fn for ever on each error
+- fn'i transaction olmadan çalıştırır || It runs fn without a transaction
+why: Commit ve Rollback'i unutmak mümkün olmaz. || You can't forget Commit and Rollback.
+
+q 3 PostgreSQL'de transaction içindeki bir INSERT hata verdi. Sonraki SELECT neden çalışmaz? || An INSERT failed in a PostgreSQL transaction. Why doesn't the next SELECT run?
+- Bağlantı kapatıldığı için || Because the connection was closed
+* Transaction "aborted" durumunda olduğu için || Because the transaction is aborted
+- SELECT transaction'da yasak olduğu için || Because SELECT is banned in transactions
+why: Yalnızca geri almak mümkündür (25P02). Beklenen çakışma için ON CONFLICT ya da savepoint kullan. || All you can do is roll back (25P02). For an expected conflict use ON CONFLICT or a savepoint.
+
+q 3 Transaction içinde ödeme servisine istek atmak neden kötüdür? || Why is it bad to call a payment service inside a transaction?
+- HTTP istekleri transaction'da yasaktır || HTTP requests are banned in transactions
+- Ödeme servisi SQL bilmediği ve hata verdiği için || Because the payment service knows no SQL and fails
+* Kilitler beklerken açık kalır, ödeme de geri alınamaz || Locks stay held while waiting, and a payment can't be rolled back
+why: Önce kaydı "bekliyor" yaz, dışarıyı çağır, sonra güncelle. Ya da outbox kullan. || First save it as "pending", make the call, then update. Or use an outbox.
+
+q 4 Serializable transaction bazen 40001 hatası veriyor. Ne yapmalı? || A serializable transaction sometimes fails with 40001. What should you do?
+* Transaction'ın tamamını baştan denemeli || Retry the whole transaction from the start
+- Yalnızca son sorguyu yeniden çalıştırmalı || Run just the last query again
+- Hatayı yok sayıp Commit etmeli || Ignore the error and Commit
+why: Çakışma normaldir. fn'i sınırlı sayıda, kısa beklemeyle tekrarla ve içinde dış etki (e-posta gibi) bırakma. || Conflicts are normal. Repeat fn a limited number of times with short waits, and keep outside effects such as emails out of it.
+
+i 2 Go'da bir transaction'ı nasıl yazarsın? || How do you write a transaction in Go?
++ BeginTx ve hata || BeginTx and its error
++ defer Rollback || defer Rollback
++ Commit hatası || The error from Commit
+
+i 3 Transaction'ı servis katmanına nasıl taşırsın? || How do you bring transactions to the service layer?
++ WithinTx(ctx, fn) || WithinTx(ctx, fn)
++ Repository'nin DBTX interface'i || A DBTX interface for repositories
++ context'te tx saklamanın eleştirisi || Criticism of keeping tx in the context
+
+i 4 Veritabanına yazıp mesaj göndermeyi nasıl tutarlı yaparsın? || How do you keep a database write and a sent message consistent?
++ Outbox tablosu || An outbox table
++ En az bir kez teslim || At-least-once delivery
++ Idempotent tüketici || An idempotent consumer
+
+@topic go-sql-pool | Bağlantı havuzu | The connection pool
+doc: doc/database/manage-connections
+doc: https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool
+match: SetMaxOpenConns(, SetMaxIdleConns(, SetConnMaxLifetime(, db.Stats(), pool.Stat(), MaxConns, pool_max_conns, pgxpool.ParseConfig(
+
+q 1 Bağlantı havuzu ne işe yarar? || What is a connection pool for?
+- Sorgu sonuçlarını saklar || It stores query results
+* Açık bağlantıları yeniden kullandırır || It lets open connections be reused
+- Bağlantıları şifreler || It encrypts connections
+why: Her sorguda yeni bağlantı kurmak yavaştır. Taksi durağı gibi: hazır bekleyeni alırsın. || Making a new connection for each query is slow. It's like a taxi rank: you take one that's waiting.
+
+q 1 Havuzdaki bütün bağlantılar meşgulse yeni sorgu ne yapar? || What does a new query do when all connections are busy?
+* Boş bağlantı bekler || It waits for a free one
+- Hemen silinir || It's dropped at once
+- Dosyaya yazılır || It's written to a file
+why: ctx'in süresi varsa en çok o kadar bekler. || If the ctx has a deadline, it waits no longer than that.
+
+q 1 database/sql'de açık bağlantı sayısı varsayılan olarak kaçla sınırlıdır? || What is the default limit on open connections in database/sql?
+- 10 || 10
+- 100, sonra hata || 100, then an error
+* Sınırsız || No limit
+why: Ani trafikte veritabanının max_connections sınırı dolabilir. SetMaxOpenConns ile sınırla. || A burst may use up the database's max_connections. Limit it with SetMaxOpenConns.
+
+q 2 SetMaxIdleConns varsayılanı 2 iken yoğun trafikte ne olur? || What happens under heavy traffic with the default of 2 for SetMaxIdleConns?
+- Yalnızca 2 sorgu çalışabilir || Only 2 queries can run
+* Bağlantılar sürekli kapanıp açılır || Connections keep closing and opening
+- Bağlantılar hiç kapanmaz || Connections never close
+why: İşi biten bağlantının fazlası kapatılır. MaxIdle'ı MaxOpen'a yakın tut. || Finished connections beyond that are closed. Keep MaxIdle close to MaxOpen.
+
+q 2 pgxpool'un varsayılan en büyük bağlantı sayısı nedir? || What is the default maximum number of connections in pgxpool?
+- Her zaman 1 || Always 1
+- Sınırsızdır || There's no limit
+* 4 ile çekirdek sayısının büyüğü || The larger of 4 and the number of cores
+why: Adreste pool_max_conns=20 ile değiştirilir. || You change it with pool_max_conns=20 in the address.
+
+q 3 10 pod, her biri 25 bağlantılı havuzla çalışıyor. PostgreSQL sınırı 100. Sorun ne zaman çıkar? || 10 pods each have a pool of 25 connections. PostgreSQL allows 100. When does it go wrong?
+* Trafik artıp havuzlar dolunca || When traffic grows and the pools fill up
+- Hiçbir zaman, havuzlar birbirini görür ve sınırlar || Never, the pools can see and limit each other
+- Yalnızca pod'lar aynı makinedeyse || Only if the pods are on one machine
+why: 10 × 25 = 250 olur. Toplamı hesapla, küçült ya da PgBouncer koy. || 10 × 25 is 250. Work out the total, make it smaller, or add PgBouncer.
+
+q 3 SetConnMaxLifetime neden ayarlanır? || Why do you set SetConnMaxLifetime?
+- Uzun sorguları yarıda kesmek için || To cut long queries off half way
+* Bağlantılar yenilenip yeni sunuculara dağılsın diye || So connections renew and spread to new servers
+- Kullanıcı oturumlarını sonlandırmak için || To end user sessions
+why: Yük dengeleyici ya da failover sonrası eski bağlantılar eski sunucuda kalmaz. || After a failover or behind a load balancer, old connections don't stay on the old server.
+
+q 4 Gecikme arttı, db.Stats().WaitCount hızla büyüyor, veritabanı ise boşta. İlk düşüncen? || Latency is up, db.Stats().WaitCount grows fast, yet the database is idle. What do you think first?
+- Veritabanı sunucusunun diski yetmiyor || The database server's disk is too small
+- SQL sorgularına index eklemek gerekiyor || The SQL queries need an index
+* Bağlantılar uygulamada gereksiz yere uzun tutuluyor || The app holds connections longer than needed
+why: Açık kalan rows, transaction içindeki HTTP isteği ya da çok küçük havuz olabilir. Havuzu büyütmeden önce bunu bul. || It may be unclosed rows, an HTTP call inside a transaction, or a pool that is too small. Find that before enlarging the pool.
+
+i 2 Bağlantı havuzunu nasıl açıklarsın? || How do you explain a connection pool?
++ Yeniden kullanma || Reuse
++ Sınır ve bekleme || A limit and waiting
++ Program başına bir havuz || One pool per program
+
+i 3 Havuz boyutunu nasıl seçersin? || How do you choose a pool's size?
++ Veritabanının sınırı ve pod sayısı || The database's limit and the number of pods
++ Ölçüm: bekleme süresi || Measuring waiting time
++ Küçük havuz çoğu zaman yeterli || A small pool is mostly enough
+
+i 4 PgBouncer'ı ne zaman eklersin, neyi kaybedersin? || When do you add PgBouncer, and what do you lose?
++ Çok sayıda pod ya da serverless || Many pods or serverless
++ Transaction modunda oturum özellikleri || Session features in transaction mode
++ LISTEN, advisory lock, SET || LISTEN, advisory locks, SET
+
+@topic go-sql-locking | Kilitleme ve toplu yazma | Locking and bulk writes
+doc: https://www.postgresql.org/docs/current/explicit-locking.html
+doc: https://pkg.go.dev/github.com/jackc/pgx/v5
+match: FOR UPDATE, SKIP LOCKED, .CopyFrom(, pgx.CopyFromRows(, pgx.Batch, .SendBatch(, RowsAffected(), ON CONFLICT, pg_advisory_lock(, pg_advisory_xact_lock(
+
+q 1 1000 satırı tek tek INSERT etmek neden yavaştır? || Why is it slow to INSERT 1,000 rows one by one?
+* Her satır için ağda gidip gelinir || Each row takes a round trip on the network
+- Tablolar en çok 100 satır alır || Tables take 100 rows at most
+- Go her INSERT'te yeniden derler || Go compiles again for each INSERT
+why: Market alışverişinde her ürün için ayrı ayrı gidip gelmek gibi. || Like going to the shop and back for each item.
+
+q 1 pgx'te en hızlı toplu ekleme yolu hangisidir? || What is the fastest way to insert in bulk with pgx?
+- for döngüsünde Exec || Exec in a for loop
+- fmt.Sprintf ile uzun metin || A long text with fmt.Sprintf
+* CopyFrom || CopyFrom
+why: PostgreSQL'in COPY protokolünü kullanır. || It uses PostgreSQL's COPY protocol.
+
+q 1 İki kişi aynı anda son ürünü alırsa ne ters gidebilir? || What can go wrong when two people buy the last item at once?
+- Veritabanı ikisini de reddeder || The database refuses both
+* Stok eksiye düşebilir || Stock may fall below zero
+- Ürünün fiyatı değişir || The item's price changes
+why: İkisi de stoku 1 okuyup satışı yapabilir. Denetim ve azaltma tek adımda olmalı. || Both may read a stock of 1 and sell. Checking and lowering must be one step.
+
+q 2 UPDATE ... SET stock = stock - 1 WHERE id = $1 AND stock > 0 sonrası neye bakılır? || What do you check after UPDATE ... SET stock = stock - 1 WHERE id = $1 AND stock > 0?
+- LastInsertId() değerine || The value of LastInsertId()
+- Sorgunun süresine || How long the query took
+* RowsAffected() değerine || The value of RowsAffected()
+why: 0 ise stok yoktur. Hata dönmez, denetlemezsen satılmış sanırsın. || If it's 0 there was no stock. There's no error, so unless you check you'll think it was sold.
+
+q 2 SELECT ... FOR UPDATE ne yapar? || What does SELECT ... FOR UPDATE do?
+* Satırı transaction bitene kadar kilitler || It locks the row until the transaction ends
+- Satırı okurken değerini de günceller || It also updates the value while reading the row
+- Tablonun tamamını kopyalar || It copies the whole table
+why: Aynı satırı değiştirmek isteyenler bekler. Transaction dışında bir işe yaramaz. || Others who want to change the row wait. Outside a transaction it's of no use.
+
+q 3 Bir iş kuyruğunda worker'ların aynı işi almaması için ne yazılır? || What do you write so workers don't take the same job from a queue table?
+- ORDER BY random() LIMIT 1 || ORDER BY random() LIMIT 1
+* FOR UPDATE SKIP LOCKED LIMIT 1 || FOR UPDATE SKIP LOCKED LIMIT 1
+- LIMIT 1 ile düz bir SELECT || A plain SELECT with LIMIT 1
+why: Kilitli satırlar atlanır, her worker beklemeden başka bir iş alır. River gibi kuyruklar bunu kullanır. || Locked rows are skipped, so each worker gets another job without waiting. Queues such as River use this.
+
+q 3 version sütunuyla iyimser kilit nasıl çalışır? || How does optimistic locking with a version column work?
+- Satır okunurken herkese kapatılır || The row is closed to everyone while being read
+- Version her gece sıfırlanır || The version is reset each night
+* UPDATE yalnızca okunan version hâlâ aynıysa geçer || The UPDATE only works if the version read is still the same
+why: 0 satır etkilenirse başkası değiştirmiştir: 409 döndür ya da yeniden oku. || If no row is affected, someone else changed it: return a 409 or read again.
+
+q 4 İki servis yolu aynı iki hesabı ters sırada kilitliyor ve 40P01 alıyor. Kalıcı çözüm? || Two code paths lock the same two accounts in opposite order and get 40P01. What is the lasting fix?
+* Satırları her yerde aynı sırada (id'ye göre) kilitlemek || Lock rows in the same order everywhere (by id)
+- deadlock_timeout süresini bir saate çıkarmak || Raise deadlock_timeout to an hour
+- Bütün tabloyu her işlemde baştan kilitlemek || Lock the whole table on every operation
+why: Deadlock iki tarafın birbirini beklemesidir. Sıra aynı olunca döngü oluşmaz, yine de 40P01 için yeniden denemeyi bırak. || A deadlock is two sides waiting for each other. With one order no circle forms, though you should still retry on 40P01.
+
+i 2 Çok satırı hızlı yazmanın yollarını say. || Name ways to write many rows fast.
++ CopyFrom || CopyFrom
++ Çok satırlı INSERT ya da unnest || INSERT with many rows, or unnest
++ Batch || Batch
+
+i 3 İyimser ve kötümser kilit arasında nasıl seçersin? || How do you choose between optimistic and pessimistic locks?
++ Çakışma sıklığı || How often they clash
++ Kullanıcının beklemesi || Whether a user is waiting
++ Transaction'ın kısa kalması || Keeping transactions short
+
+i 4 CopyFrom ile upsert'i nasıl birleştirirsin? || How do you combine CopyFrom with an upsert?
++ Geçici tabloya COPY || COPY into a temporary table
++ INSERT ... SELECT ... ON CONFLICT || INSERT ... SELECT ... ON CONFLICT
++ Parti boyutu ve kilit süresi || Batch size and how long locks last
