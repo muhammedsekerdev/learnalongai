@@ -1,0 +1,61 @@
+{
+  "id": "architecture",
+  "version": "0.1.0",
+  "title": {
+    "tr": "Yazılım Mimarlığı",
+    "en": "Software Architecture"
+  },
+  "target": "Any language or cloud",
+  "checked": "2026-12-30",
+  "docs": "https://learn.microsoft.com/en-us/",
+  "branches": [
+    {
+      "id": "arch-foundations",
+      "tr": "Mimariye giriş",
+      "en": "Architecture basics",
+      "needs": []
+    },
+    {
+      "id": "arch-patterns",
+      "tr": "Tasarım desenleri",
+      "en": "Design patterns",
+      "needs": [
+        "arch-foundations"
+      ]
+    },
+    {
+      "id": "arch-design",
+      "tr": "Sistemi tasarlamak",
+      "en": "Designing the system",
+      "needs": [
+        "arch-patterns",
+        "design/architecture"
+      ]
+    },
+    {
+      "id": "arch-integration",
+      "tr": "Veri ve iletişim",
+      "en": "Data and communication",
+      "needs": [
+        "arch-foundations",
+        "backend-common/rest-api"
+      ]
+    },
+    {
+      "id": "arch-distributed",
+      "tr": "Dağıtık sistemler",
+      "en": "Distributed systems",
+      "needs": [
+        "arch-integration"
+      ]
+    },
+    {
+      "id": "arch-leadership",
+      "tr": "Büyük kararlar",
+      "en": "The big decisions",
+      "needs": [
+        "arch-design"
+      ]
+    }
+  ]
+}

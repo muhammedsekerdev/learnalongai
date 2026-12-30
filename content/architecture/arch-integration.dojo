@@ -1,0 +1,341 @@
+@topic arch-event-driven | Event-driven mimari | Event-driven architecture
+doc: azure/architecture/guide/architecture-styles/event-driven
+doc: azure/architecture/patterns/publisher-subscriber
+match: publish(, subscribe(, EventBus, OrderCreated, IEventHandler, EventHandler, event-driven
+
+q 1 Olay (event) neyi anlatır? || What does an event say?
+- Yapılması istenen bir işi || Something you want done
+* Olmuş bitmiş bir şeyi || Something that has happened
+- Sistemin ayarlarını || The system's settings
+why: "Sipariş oluşturuldu" bir olaydır. "Faturayı gönder" ise bir komuttur. || "Order created" is an event. "Send the invoice" is a command.
+
+q 1 Yayınla-abone ol (pub/sub) yapısında yayınlayan neyi bilmez? || What doesn't the publisher know in publish/subscribe?
+* Olayı kimlerin dinlediğini || Who is listening
+- Ne olduğunu || What happened
+- Olayın ne zaman olduğunu || When it happened
+why: Yeni bir dinleyici, yayınlayanın kodu değişmeden eklenir. || A new listener is added without changing the publisher's code.
+
+q 1 Hangi olay adı daha iyidir? || Which event name is better?
+- SendEmail || SendEmail
+- DoOrderStuff || DoOrderStuff
+* OrderPaid || OrderPaid
+why: Geçmiş zamanlı ve işin diliyle yazılmış ad, ne olduğunu söyler, ne yapılacağını dinleyene bırakır. || A past-tense name in the business's words says what happened and leaves what to do to the listeners.
+
+q 2 Olay tabanlı sistemde aynı olay iki kez gelebilir. Tüketici ne yapmalı? || In an event-driven system an event may arrive twice. What should a consumer do?
+- İkinci gelişte hata verip uygulamayı durdurmalı || Raise an error on the second one and stop the application
+* İşlediği olayın kimliğini saklayıp tekrarı atlamalı || Keep the ids it handled and skip repeats
+- Olayları rastgele sırayla işlemeli || Handle events in random order
+why: Çoğu altyapı "en az bir kez" teslim eder. || Most infrastructure delivers "at least once".
+
+q 2 Olayın içine ne koyarsın? || What do you put in an event?
+- Müşteri tablosunun o andaki bütün satırlarını || All the rows of the customer table at that moment
+- Yalnızca "bir şey oldu" metnini || Just the text "something happened"
+* Kimlik, zaman ve dinleyenlerin ihtiyaç duyduğu alanlar || An id, the time and the fields listeners need
+why: Yalnızca id koyarsan herkes geri dönüp sana sorar; her şeyi koyarsan iç modelin sözleşme olur. || With only an id everyone comes back to ask; with everything, your inner model becomes a contract.
+
+q 3 "Siparişim neden kargoya verilmedi?" sorusuna olay tabanlı sistemde cevap bulmak neden zordur? || Why is "why wasn't my order shipped?" hard to answer in an event-driven system?
+* Akış tek yerde yazılı değildir || The flow isn't written in any one place
+- Olaylar hiçbir zaman kaydedilmez || Events are never recorded
+- Siparişlerin kimliği olmaz || Orders have no id
+why: Correlation id, dağıtık izleme ve akışın durumunu tutan bir süreç gerekir. || You need a correlation id, distributed tracing and a process that keeps the flow's state.
+
+q 3 Olayın bir alanının adını değiştirmen gerekiyor, 5 tüketici var. Güvenli yol hangisi? || You must rename a field in an event with 5 consumers. What is safe?
+- Alanı hemen değiştirip tüketicilere e-posta atmak || Renaming it at once and emailing the consumers
+- Tüketicileri gece kapatmak || Shutting the consumers down at night
+* Yeni alanı ekleyip bir süre ikisini de göndermek || Adding the new field and sending both for a while
+why: Kuyrukta bekleyen eski olaylar da vardır. Şema kaydı (registry) uyumsuz değişikliği engeller. || Old events are still waiting in the queue as well. A schema registry blocks incompatible changes.
+
+q 4 Kullanıcı "öde" dedi ve sonucu hemen görmek istiyor. Bütün akışı olaylarla yapmak neden uygun olmayabilir? || The user pressed "pay" and wants the result at once. Why may doing it all with events be wrong?
+- Olaylar para ve tarih bilgisi taşımaya uygun değildir || Events aren't fit to carry money or dates
+* Anında cevap gereken adım senkron daha basittir || A step that needs an answer now is simpler when synchronous
+- Kullanıcılar olayları göremez || Users can't see events
+why: Ödeme sonucu doğrudan alınır; fiş, puan ve bildirim gibi yan işler olayla yürür. || Get the payment's result directly, and run side jobs such as receipts, points and notices from events.
+
+i 2 Olay ile komut arasındaki farkı anlat. || Explain the difference between an event and a command.
++ Olay geçmiş, komut istek || An event is past, a command is a request
++ Olayın çok, komutun tek alıcısı || Many listeners for an event, one receiver for a command
++ Birer örnek || An example of each
+
+i 3 Choreography ve orchestration'ı karşılaştır. || Compare choreography and orchestration.
++ Birinde herkes olaya tepki verir, diğerinde bir yönetici adımları yürütür || One reacts to events, the other has a coordinator run the steps
++ İzlenebilirlik ve bağlılık || Visibility and coupling
++ Uzun ve kurallı akışta orchestration || Orchestration for long flows with rules
+
+i 4 Olay tabanlı mimariye geçişin risklerini nasıl yönetirsin? || How do you manage the risks of moving to event-driven architecture?
++ Tek bir akışla başlar || Starts with one flow
++ Outbox, tekrar güvenliği, izleme altyapısı || Outbox, idempotency, tracing in place
++ Olay sahipliği ve şema kuralları || Event ownership and schema rules
+
+@topic arch-message-queues | Mesaj kuyrukları | Message queues
+doc: https://www.rabbitmq.com/tutorials
+doc: azure/architecture/patterns/competing-consumers
+doc: https://kafka.apache.org/documentation/
+match: RabbitMQ, Kafka, SQS, ServiceBus, dead letter, basicPublish, BasicPublish, KafkaProducer
+
+q 1 Mesaj kuyruğu ne sağlar? || What does a message queue give you?
+- Verilerin alfabetik sıralanmasını || Data sorted by the alphabet
+- Sayfaların daha güzel görünmesini || Better-looking pages
+* İşin sonradan, başka süreçte yapılmasını || Work done later, in another process
+why: Kullanıcı beklemez; e-posta, rapor, resim küçültme arkada yapılır. || The user doesn't wait; email, reports and resizing images happen behind.
+
+q 1 Alıcı servis 10 dakika kapalı kaldı. Kuyruktaki mesajlara ne olur? || The receiving service is down for 10 minutes. What happens to the messages in the queue?
+* Bekler, servis açılınca işlenir || They wait and are handled when it's back
+- Hepsi hemen silinir || They're all deleted at once
+- Gönderen servise geri döner || They go back to the sender
+why: Kuyruk iki tarafı zaman olarak birbirinden ayırır. || A queue separates the two sides in time.
+
+q 1 Mesajı onaylamak (ack) ne demektir? || What does acknowledging (ack) a message mean?
+- Mesajı bütün servislere kopyalamak || Copying the message to every service
+* "İşledim, silebilirsin" demek || Saying "done, you may delete it"
+- Mesajı okumayı reddetmek || Refusing to read the message
+why: Onaydan önce çökersen mesaj yeniden verilir. || If you crash before the ack, the message is delivered again.
+
+q 2 Dead letter queue ne içindir? || What is a dead letter queue for?
+- Çok eski ama başarılı mesajlar || Very old but successful messages
+- Yalnızca test mesajları || Test messages only
+* Tekrar tekrar başarısız olan mesajlar || Messages that keep failing
+why: Bozuk tek mesaj kuyruğu tıkamaz. Buraya düşenler için alarm kur ve düzeltip yeniden gönder. || One bad message doesn't block the queue. Set an alert on it, then fix and resend.
+
+q 2 Mesajlar birikiyor, tüketici yetişemiyor. İlk çözüm hangisi? || Messages pile up and the consumer can't keep up. What is the first answer?
+* Paralel çalışan tüketici sayısını artırmak || Running more consumers in parallel
+- Kuyruktaki mesajları her saat başı silmek || Deleting the queue's messages every hour
+- Gönderen servisi kapatmak || Turning off the sending service
+why: Önce darboğazın tüketicide mi yoksa kullandığı veritabanında mı olduğuna bak; ikincisiyse artırmak yükü büyütür. || First check whether the bottleneck is the consumer or its database; if the latter, more consumers add load.
+
+q 3 Aynı siparişin olayları sırayla işlenmeli. Kafka'da nasıl sağlanır? || Events of one order must be handled in order. How is that done in Kafka?
+- Her mesaj için ayrı topic açarak || With a topic for each message
+* Sipariş id'sini anahtar yaparak || By using the order id as the key
+- Bütün tüketicileri tek sunucuda çalıştırarak || By running all consumers on one server
+why: Aynı anahtar aynı partition'a gider ve sıra partition içinde korunur. || The same key goes to the same partition, and order is kept inside a partition.
+
+q 3 RabbitMQ ile Kafka arasındaki temel fark nedir? || What is the basic difference between RabbitMQ and Kafka?
+- RabbitMQ yalnızca metin, Kafka yalnızca sayı taşır || RabbitMQ carries only text and Kafka only numbers
+- Kafka'da mesaj okununca hemen silinir || In Kafka a message is deleted once read
+* Kafka saklanan bir log, RabbitMQ ise iş dağıtan bir aracıdır || Kafka is a stored log, RabbitMQ a broker that hands out work
+why: Kafka'da olaylar yeniden okunabilir. RabbitMQ esnek yönlendirme ve tek tek onayda güçlüdür. || In Kafka, events can be read again. RabbitMQ is strong at flexible routing and per-message acks.
+
+q 4 "Tam bir kez (exactly once) teslim istiyoruz" denildi. Doğru yaklaşım hangisi? || "We want exactly-once delivery." What is the right approach?
+* En az bir kez teslim ve tekrara dayanıklı işlem || At-least-once delivery with idempotent handling
+- Yeniden denemeyi tamamen kapatmak || Turning retries off altogether
+- Her mesajı iki kuyruğa birden göndermek || Sending each message to two queues
+why: Ağda onayın kaybolması önlenemez. Kafka'nın transaction'ları kendi içinde geçerlidir, dış sistemi kapsamaz. || You can't prevent lost acks on a network. Kafka's transactions hold inside Kafka and don't cover outside systems.
+
+i 2 Hangi işleri kuyruğa atarsın, hangilerini atmazsın? || Which jobs do you put on a queue, and which not?
++ Uzun süren ve beklenmesi gerekmeyenler || Long ones nobody has to wait for
++ Sonucu hemen gerekenler kuyruğa uygun değil || Not those whose result is needed now
++ Hata ve yeniden deneme || Errors and retries
+
+i 3 Yeniden deneme politikasını nasıl kurarsın? || How do you set up a retry policy?
++ Artan bekleme ve rastgelelik (jitter) || Growing waits with jitter
++ Geçici ve kalıcı hatayı ayırır || Tells passing errors from lasting ones
++ Sınır, dead letter ve alarm || A limit, a dead letter queue and an alert
+
+i 4 Kuyruk bir saatte 2 milyon mesaja ulaştı. Olay sırasında ne yaparsın? || The queue reached 2 million messages in an hour. What do you do during the incident?
++ Nedeni bulur: giriş arttı mı, tüketici mi yavaş || Finds the cause: more coming in, or slow consumers
++ Öncelikli işleri ayırır, tüketiciyi dikkatle artırır || Separates urgent work and scales consumers with care
++ Eskimiş mesajları ne yapacağına karar verir || Decides what to do with stale messages
+
+@topic arch-api-styles | REST, gRPC, GraphQL seçimi | Choosing REST, gRPC or GraphQL
+doc: azure/architecture/microservices/design/interservice-communication
+doc: https://graphql.org/learn/
+doc: https://grpc.io/docs/what-is-grpc/introduction/
+match: gRPC, .proto, rpc, GraphQL, resolver, type Query, MapGrpcService, protobuf
+
+q 1 GraphQL'in ayırt edici özelliği nedir? || What sets GraphQL apart?
+- Yalnızca resim döndürür || It only returns images
+* İstemci istediği alanları seçer || The client picks the fields it wants
+- Veritabanı gerektirmez || It needs no database
+why: Ekran yalnızca ad ve fiyat istiyorsa cevapta yalnızca onlar gelir. || If a screen wants only names and prices, only those come back.
+
+q 1 gRPC veriyi hangi biçimde taşır? || In which format does gRPC carry data?
+- XML || XML
+- HTML (biçimli metin) || HTML (formatted text)
+* Protocol Buffers (ikili) || Protocol Buffers (binary)
+why: Şema .proto dosyasında yazılır, istemci ve sunucu kodu ondan üretilir. || The schema is in a .proto file, and client and server code are generated from it.
+
+q 1 Herkese açık, basit bir API için çoğu zaman hangisi seçilir? || Which is usually chosen for a simple public API?
+* REST || REST
+- gRPC || gRPC
+- Doğrudan veritabanı erişimi || Direct database access
+why: Her dil ve araç HTTP ile JSON'u bilir, tarayıcıda bile denenir, HTTP cache çalışır. || Every language and tool knows HTTP and JSON, you can try it in a browser, and HTTP caching works.
+
+q 2 Dahili servisler arasında çok sayıda, düşük gecikmeli çağrı var. Hangisi güçlü adaydır? || Internal services make many low-latency calls. Which is a strong candidate?
+- GraphQL || GraphQL
+* gRPC || gRPC
+- E-posta || Email
+why: Küçük ikili mesajlar, HTTP/2 ve akış desteği sunar. Şema da iki tarafı uyumlu tutar. || It has small binary messages, HTTP/2 and streaming, and the schema keeps both sides in step.
+
+q 2 Tarayıcıdan gRPC kullanmanın engeli nedir? || What stands in the way of gRPC from a browser?
+- Tarayıcılar metin dışında bir veri alamaz || Browsers can't receive any data except text
+- gRPC yalnızca Windows'ta çalışır || gRPC only runs on Windows
+* Tarayıcı HTTP/2 çerçevelerini doğrudan yönetemez || Browser code can't control HTTP/2 frames directly
+why: gRPC-Web ve bir ara katman gerekir ya da dışarıya REST/JSON sunulur. || You need gRPC-Web with a proxy, or offer REST/JSON to the outside.
+
+q 3 GraphQL sunucusunda 100 sipariş ve müşterileri istenince 101 sorgu çalıştı. Çözüm nedir? || A GraphQL server ran 101 queries for 100 orders with their customers. What is the fix?
+* İstekleri toplayan bir DataLoader || A DataLoader that batches requests
+- Sorgudaki alanları azaltmak || Asking for fewer fields
+- REST'e tamamen dönmek || Going back to REST entirely
+why: Her resolver kendi satırını ayrı çekince N+1 oluşur. DataLoader aynı turdaki id'leri tek sorguda toplar. || When each resolver fetches its own row you get N+1. A DataLoader gathers the ids of one round into one query.
+
+q 3 Herkese açık GraphQL API'de hangi koruma özellikle gerekir? || Which protection does a public GraphQL API especially need?
+- Alan adlarını gizlemek || Hiding field names
+* Sorgu derinliği ve maliyet sınırı || Limits on query depth and cost
+- Yalnızca GET isteğine izin vermek || Allowing GET requests only
+why: İç içe tek bir sorgu bütün veritabanını dolaştırabilir. İstek sayısı sınırı bunu yakalamaz. || One nested query can walk the whole database. A limit on requests won't catch it.
+
+q 4 Mobil, web ve iş ortakları aynı API'yi kullanıyor; ihtiyaçları çok farklı. En dengeli karar hangisi? || Mobile, web and partners use one API with very different needs. What is the most balanced decision?
+- Herkesi gRPC'ye geçirmek || Moving everyone to gRPC
+- Her ekran ve her ortak için yeni bir REST sürümü açmak || A new REST version for each screen and each partner
+* Ortaklara kararlı REST, kendi ekranlarına BFF ya da GraphQL || Stable REST for partners, a BFF or GraphQL for your own screens
+why: Dış sözleşme yavaş değişmeli, iç ekranlar ise hızlı. Tek tarz zorunlu değildir. || The outside contract should change slowly and your own screens fast. You needn't have a single style.
+
+i 2 REST, gRPC ve GraphQL'i birer cümleyle karşılaştır. || Compare REST, gRPC and GraphQL in a sentence each.
++ REST: kaynaklar, HTTP, yaygın || REST: resources, HTTP, common
++ gRPC: şemalı, hızlı, servisler arası || gRPC: schema, fast, between services
++ GraphQL: istemci alan seçer || GraphQL: the client picks fields
+
+i 3 GraphQL'e geçmenin gizli maliyetleri nelerdir? || What are the hidden costs of moving to GraphQL?
++ HTTP cache ve izleme zorlaşır || HTTP caching and monitoring get harder
++ Alan bazında yetki ve sorgu maliyeti || Field-level permissions and query cost
++ N+1 ve şema yönetimi || N+1 and managing the schema
+
+i 4 Şirket genelinde API standardını nasıl belirlersin? || How do you set an API standard across a company?
++ Kullanım türüne göre birkaç onaylı yol || A few approved ways by kind of use
++ Hata, sürüm, kimlik ve adlandırma kuralları || Rules for errors, versions, identity and naming
++ Otomatik şema denetimi ve örnek proje || Automatic schema checks and a sample project
+
+@topic arch-cache | Cache stratejileri | Caching strategies
+doc: azure/architecture/best-practices/caching
+doc: azure/architecture/patterns/cache-aside
+match: Redis, TTL, cache-aside, Memcached, SETEX, invalidate, CDN
+
+q 1 Cache ne işe yarar? || What is a cache for?
+* Sık okunan veriyi hızlı yerde tutmaya || Keeping data that's read often somewhere fast
+- Veriyi kalıcı olarak yedeklemeye || Backing data up for good
+- Yazma işlemlerini engellemeye || Blocking writes
+why: Karşılığında verinin eski olma ihtimalini kabul edersin. || In return you accept that the data may be old.
+
+q 1 TTL neyi belirler? || What does TTL set?
+- Cache'in toplam boyutunu || The cache's total size
+- Cache sunucusunun ne kadar sürede açıldığını || How long the cache server takes to start
+* Kaydın cache'te ne kadar kalacağını || How long an entry stays in the cache
+why: Süre dolunca veri kaynaktan yeniden okunur. || When the time is up, the data is read from the source again.
+
+q 1 Kullanıcıya en yakın cache hangisidir? || Which cache is closest to the user?
+- Veritabanının belleği || The database's memory
+* Tarayıcının cache'i || The browser's cache
+- Redis || Redis
+why: Sonra CDN, uygulama ve veritabanı gelir. Yakın cache daha hızlıdır ama temizlemesi zordur. || Then come the CDN, the application and the database. A closer cache is faster but harder to clear.
+
+q 2 Cache-aside nasıl çalışır? || How does cache-aside work?
+- Veritabanı her değişikliği cache'e kendisi yazar || The database writes each change to the cache itself
+- Uygulama yalnızca cache'e yazar, veritabanına yazmaz || The application writes only to the cache and not the database
+* Önce cache'e bakar, yoksa okuyup cache'e koyar || It looks in the cache first, and on a miss reads and stores
+why: En yaygın yoldur. Yazarken veritabanı güncellenir ve cache kaydı silinir. || It's the most common way. On a write you update the database and delete the cache entry.
+
+q 2 Ürün güncellenince cache kaydını güncellemek yerine silmek neden önerilir? || Why is it advised to delete a cache entry rather than update it when a product changes?
+* Eşzamanlı iki yazma cache'te eskiyi bırakabilir || Two writes at once may leave the old value in the cache
+- Silmek diskte yer açar || Deleting frees disk space
+- Redis var olan bir kaydı güncellemeyi desteklemez || Redis doesn't support updating an existing entry
+why: Silince bir sonraki okuma doğru değeri kaynaktan alır. TTL de emniyet kemeridir. || After a delete, the next read takes the right value from the source. A TTL is your safety belt.
+
+q 3 Popüler bir kaydın süresi doldu ve binlerce istek aynı anda veritabanına gitti. Bunu ne önler? || A popular entry expired and thousands of requests hit the database at once. What prevents this?
+- Cache'i tamamen kapatmak || Turning the cache off
+* Tek isteğin yenilemesi, diğerlerinin beklemesi || One request refreshing while the others wait
+- Bütün kayıtlara tam olarak aynı TTL'i vermek || Giving every entry exactly the same TTL
+why: Buna cache stampede denir. TTL'e rastgelelik eklemek ve eskisini verirken arkada yenilemek de işe yarar. || This is a cache stampede. Random TTLs, and serving the old value while refreshing, help too.
+
+q 3 Kullanıcıya özel sayfa CDN'de saklanınca ne olabilir? || What can happen if a user's own page is stored on a CDN?
+- CDN bu sayfayı otomatik şifreler || The CDN encrypts the page by itself
+- Sayfa yalnızca daha yavaş açılır || The page only opens more slowly
+* Başkasının bilgileri görünebilir || Someone else's details may be shown
+why: Cache-Control: private ya da no-store kullan, ortak anahtara kullanıcı verisi koyma. || Use Cache-Control: private or no-store, and never keep user data under a shared key.
+
+q 4 Cache çökünce veritabanı da yükten çöküyor. Bu neyi gösterir ve ne yapılır? || When the cache goes down, the database falls over too. What does it show, and what do you do?
+* Cache zorunlu hale gelmiş; yük sınırı ve kademeli ısınma gerekir || The cache is now essential: add load limits and a gradual warm-up
+- Cache çok küçük; boyutunu iki katına çıkarmak yeter || The cache is too small: doubling its size is enough
+- Veritabanı gereksiz; veriyi yalnızca cache'te tutmalı || The database isn't needed: keep the data only in the cache
+why: Cache'siz yükü test et. Devre kesici, istek sınırı ve yedekli cache kur. || Test the load without the cache. Set up a circuit breaker, rate limits and a cache with a standby.
+
+i 2 Hangi veriyi cache'lersin, hangisini cache'lemezsin? || Which data do you cache, and which not?
++ Çok okunan, az değişen || Read a lot, changes little
++ Hassas ya da anında doğru olması gerekeni hayır || Not what is private or must be right at once
++ Kabul edilen eskilik süresi || How stale it may be
+
+i 3 Cache geçersizleştirme yollarını karşılaştır. || Compare ways to invalidate a cache.
++ TTL, yazarken silme, olayla silme || TTL, delete on write, delete by event
++ Sürümlü anahtar || Versioned keys
++ Basitlik ile tazelik arasındaki seçim || Simplicity against freshness
+
+i 4 Çok katmanlı cache'te (tarayıcı, CDN, Redis) eski veri şikâyetini nasıl çözersin? || How do you deal with stale data across several caches (browser, CDN, Redis)?
++ Hangi katmanın verdiğini başlıklarla bulur || Finds which layer answered, from the headers
++ Katman sürelerini ve anahtarları gözden geçirir || Reviews times and keys for each layer
++ Sürümlü adres, temizleme (purge) ve ölçüm || Versioned URLs, purging and metrics
+
+@topic arch-data-store-choice | SQL ve NoSQL seçimi | Choosing SQL or NoSQL
+doc: azure/architecture/guide/technology-choices/data-store-overview
+doc: https://www.mongodb.com/docs/manual/data-modeling/
+match: MongoDB, Cassandra, DynamoDB, Elasticsearch, Neo4j, InfluxDB, CosmosClient
+
+q 1 İlişkisel veritabanının güçlü yanı hangisidir? || What is a relational database strong at?
+- Şema olmadan her şeyi saklamak || Storing anything with no schema
+* Tablolar arası ilişki ve transaction || Relations between tables, and transactions
+- Yalnızca resim ve video saklamak || Storing only pictures and videos
+why: Sipariş, ödeme ve stok gibi birbirine bağlı veride doğruluk önemlidir. || Correctness matters for linked data such as orders, payments and stock.
+
+q 1 Anahtar-değer deposu (Redis gibi) en çok neye uygundur? || What does a key-value store (like Redis) suit best?
+- Karmaşık raporlara || Complex reports
+- Çok tablolu JOIN'lere || JOINs over many tables
+* Anahtarla hızlı okumaya || Fast reads by key
+why: Oturum, sayaç ve cache buna örnektir. || Sessions, counters and caches are examples.
+
+q 1 Yeni bir iş uygulamasında kararsızsan genelde hangisiyle başlamak güvenlidir? || If you're unsure in a new business application, what is usually a safe start?
+* İlişkisel veritabanı || A relational database
+- Beş farklı veritabanı || Five different databases
+- Graf veritabanı || A graph database
+why: Sorgu ihtiyacın henüz belli değildir; SQL yeni sorulara esnek cevap verir. || You don't know your queries yet, and SQL answers new questions flexibly.
+
+q 2 Doküman veritabanında veriyi nasıl modellersin? || How do you model data in a document database?
+- Her alanı ayrı belgeye koyarak || Putting each field in its own document
+- Önce üçüncü normal forma getirerek || Bringing it to third normal form first
+* Birlikte okunanı aynı belgede tutarak || Keeping what is read together in one document
+why: Modeli ilişkiler değil sorgular belirler. Sınırsız büyüyen listeyi belgeye gömme. || Queries shape the model, not relations. Don't embed a list that grows without limit.
+
+q 2 Ürünlerde yazım hatasına dayanıklı metin araması istiyorsun. Hangisi uygundur? || You want text search over products that forgives typos. Which fits?
+* Arama motoru (Elasticsearch gibi) || A search engine (like Elasticsearch)
+- Mesaj kuyruğu || A message queue
+- Bütün kolonlarda LIKE '%kelime%' || LIKE '%word%' on every column
+why: Asıl veri ana veritabanında kalır, arama dizini ondan beslenir ve yeniden kurulabilir. || The real data stays in the main database; the search index is fed from it and can be rebuilt.
+
+q 3 "NoSQL daha hızlı" iddiasına en doğru cevap hangisi? || What is the best answer to "NoSQL is faster"?
+- Doğru, SQL her zaman yavaştır || True, SQL is always slow
+* Belirli erişim biçimlerinde, bazı özelliklerden vazgeçerek || For certain access patterns, by giving some features up
+- Yanlış, hiçbir NoSQL veritabanı hiçbir işte hızlı değildir || False, no NoSQL database is fast at anything
+why: Anahtarla okuma ve yatay ölçekte hız kazanırken JOIN, geniş transaction ya da esnek sorgudan verirsin. || You gain on reads by key and horizontal scale, and give up JOINs, broad transactions or flexible queries.
+
+q 3 DynamoDB ya da Cassandra'da tabloyu tasarlamadan önce ne bilinmelidir? || What must you know before designing a table in DynamoDB or Cassandra?
+- Tablonun kaç kolonu olacağı || How many columns it will have
+- Geliştirici sayısı || The number of developers
+* Çalışacak sorguların listesi || The list of queries it will serve
+why: Partition key sorguya göre seçilir. Sonradan gelen farklı bir sorgu yeni tablo ya da index ister. || The partition key follows the query. A different query later needs a new table or index.
+
+q 4 Ekip aynı üründe 6 farklı veritabanı öneriyor, her biri "işine en uygun". Asıl itirazın ne olur? || A team proposes 6 different databases in one product, each "best for its job". What is your main objection?
+* Her biri yedek, izleme ve uzmanlık ister || Each needs backups, monitoring and expertise
+- Bir üründe en çok iki veritabanı olabilir || A product can have two databases at most
+- Farklı veritabanları aynı ağda çalışmaz || Different databases can't share a network
+why: İşletme maliyeti toplanır. PostgreSQL gibi tek sistem JSON, arama ve kuyruk ihtiyacını çoğu ölçekte karşılar. || Running costs add up. One system such as PostgreSQL covers JSON, search and queues at most scales.
+
+i 2 SQL ve NoSQL türlerini örnekleriyle say. || List the kinds of SQL and NoSQL stores with examples.
++ İlişkisel, doküman, anahtar-değer || Relational, document, key-value
++ Kolon ailesi, graf, zaman serisi || Column family, graph, time series
++ Her birine bir kullanım || A use for each
+
+i 3 Bir sohbet uygulamasının mesajlarını nerede saklarsın? || Where do you store a chat application's messages?
++ Erişim: sohbete göre, zamana göre son N mesaj || Access: by chat, the last N by time
++ Hacim ve yazma hızı || Volume and writing speed
++ Seçimini ve vazgeçtiğini söyler || Names the choice and what it gives up
+
+i 4 Çalışan bir sistemin veritabanını değiştirmeyi nasıl planlarsın? || How do you plan to change a running system's database?
++ Önce gerçekten gerekli mi || First, whether it's really needed
++ Çift yazma, geriye doldurma, karşılaştırma || Double writes, backfill, comparison
++ Kademeli okuma geçişi ve geri dönüş || Moving reads in steps, with a way back

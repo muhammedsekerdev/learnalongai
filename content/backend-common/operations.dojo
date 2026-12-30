@@ -1,0 +1,459 @@
+@topic logging-tracing | Loglama ve izleme kimliği | Logging and tracing
+doc: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+doc: https://www.w3.org/TR/trace-context/
+doc: https://opentelemetry.io/docs/concepts/context-propagation/
+doc: https://opentelemetry.io/docs/concepts/signals/
+match: ILogger, LogInformation, LogError, LogWarning, Log::info, Log::error, Log::warning, logger.info, logger.error, logging.getLogger, CorrelationId, traceparent, Activity, OpenTelemetry, Serilog, BeginScope
+
+q 1 Beklenmeyen ve işlemi bozan bir durum hangi seviyede loglanmalı? || At which level should you log something unexpected that broke the operation?
+- Debug || Debug
+* Error || Error
+- Information || Information
+why: Seviyeler filtrelemeyi sağlar. Her şey Error olursa gerçek hatalar kaybolur. || Levels let you filter. If everything is an Error, the real ones get lost.
+
+q 1 Hangisi asla loglanmamalı? || Which one must never be logged?
+* Kullanıcının parolası || The user's password
+- İsteğin adresi || The request's address
+- İşlemin süresi || How long it took
+why: Loglar çok kişi ve araç tarafından okunur. Parola, token ve kart bilgisi hiç yazılmaz. || Many people and tools read logs. Passwords, tokens and card details are never written.
+
+q 1 Correlation ID ne işe yarar? || What is a correlation ID for?
+- İsteğin içeriğini şifreler || It encrypts the request
+- Kullanıcının kimliğini doğrular || It proves who the user is
+* Aynı isteğin loglarını birbirine bağlar || It ties one request's logs together
+why: Beş servisten geçen isteği tek bir kimlikle ararsın. || You search by one id for a request that went through five services.
+
+q 2 Bu iki log satırından hangisi daha kullanışlıdır? || Which of these two log lines is more useful?
+| A: log.info("Sipariş " + id + " işlendi")
+| B: log.info("Order {OrderId} processed", id)
+- A, çünkü tek bir metin olarak yazılır || A, since it's written as one text
+* B, çünkü OrderId alanıyla aranabilir || B, since it can be searched by OrderId
+- İkisi de log aracında aynı görünür || They look the same in a log tool
+why: Structured logging değerleri alan olarak saklar: OrderId = 42 diye filtreleyebilirsin. || Structured logging keeps the values as fields, so you can filter by OrderId = 42.
+
+q 2 Correlation ID'yi servisler arasında nasıl taşırsın? || How do you carry the correlation ID between services?
+- Ortak bir veritabanı tablosuyla || Through a shared database table
+- Her serviste yenisini üreterek || By making a new one in each service
+* HTTP başlığıyla sonraki çağrıya || In an HTTP header on the next call
+why: W3C Trace Context bunun için standart traceparent başlığını tanımlar. Kuyruk mesajlarına da eklenmelidir. || W3C Trace Context defines the standard traceparent header for this. Add it to queue messages too.
+
+q 3 Trace ile log arasındaki fark nedir? || How does a trace differ from a log?
+- Trace sadece hataları, log her şeyi tutar || A trace holds only errors, a log everything
+* Trace isteğin yolunu ve sürelerini gösterir || A trace shows a request's path and timings
+- Log servisler arası, trace tek servistedir || Logs span services, a trace stays in one
+why: Trace span'lardan oluşur; hangi adımın ne kadar sürdüğünü görürsün. Log tek bir olayı anlatır. || A trace is made of spans, so you see how long each step took. A log tells of one event.
+
+q 3 Aynı hata her katmanda yakalanıp loglanıyor ve yeniden fırlatılıyor. Sonucu nedir? || Each layer catches, logs and rethrows the same error. What comes of it?
+* Tek bir hata birçok hata gibi görünür || One error looks like many
+- Hatanın mesajı her katmanda silinir || Each layer wipes the error's message
+- Hata kullanıcıya hiç ulaşmaz || The error never reaches the user
+why: Hatayı bir kez, ele alındığı yerde logla. Aradaki katmanlar gerekiyorsa sadece bilgi ekler. || Log an error once, where it's handled. Layers in between only add detail when needed.
+
+q 4 Log maliyeti çok yükseldi. Teşhisi en az bozan yol hangisi? || Logging costs have shot up. Which way harms diagnosis least?
+- Bütün logları tamamen kapatmak || Turning all logs off
+- Sadece gece saatlerinde loglamak || Logging only at night
+* Başarılıları örnekleyip hataları tutmak || Sampling successes and keeping errors
+why: Başarılı isteklerin küçük bir kısmı yeter. Sayılar için log değil metrik kullan. || A small share of the successful ones is enough. For counts use metrics, not logs.
+
+i 2 Log seviyelerini ne zaman kullandığını örneklerle anlat. || Explain when you use each log level, with examples.
++ Information, Warning ve Error ayrımı || Tells Information, Warning and Error apart
++ Canlıda varsayılan seviyenin Debug olmadığını söyler || Says Debug isn't the default level in production
++ Hassas veriyi loglamaz || Doesn't log sensitive data
+
+# pdf 25
+i 3 Bir istek birçok servisten geçiyor. Correlation ID neyi çözer, nasıl uygularsın? || A request goes through many services. What does a correlation ID solve, and how do you apply it?
++ Bir isteğin bütün loglarını tek kimlikle bulur || Finds all of a request's logs by one id
++ Girişte üretir ya da alır, her çağrıya ve mesaja ekler || Makes or takes it at the edge and adds it to every call and message
++ traceparent ya da OpenTelemetry gibi bir standart kullanır || Uses a standard such as traceparent or OpenTelemetry
+
+# pdf 67
+i 4 Canlı serviste neyi loglayacağını teşhis, gizlilik ve maliyet arasında nasıl dengelersin? || How do you decide what to log in production, between diagnosis, privacy and cost?
++ Olay anında sorulacak sorulardan yola çıkar || Starts from the questions asked during an incident
++ Hassas veriyi yazmaz ya da maskeler, erişim ve saklama süresi koyar || Leaves out or masks sensitive data, and sets access and retention
++ Örnekleme, değiştirilebilir seviye ve metrik ile maliyeti düşürür || Cuts cost with sampling, adjustable levels and metrics
+
+@topic monitoring-alerts | İzleme ve alarmlar | Monitoring and alerts
+doc: https://sre.google/sre-book/monitoring-distributed-systems/
+doc: https://sre.google/workbook/alerting-on-slos/
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/health-endpoint-monitoring
+match: HealthCheck, MapHealthChecks, Metrics, Meter, Counter, Histogram, Prometheus, Grafana, alert, SLO
+
+q 1 Health check endpoint'i ne söyler? || What does a health check endpoint tell?
+* Uygulamanın istek alabilir olduğunu || Whether the app can take requests
+- Uygulamanın hangi dille yazıldığını || Which language the app is written in
+- Uygulamayı kaç kişinin kullandığını || How many people use the app
+why: Load balancer bu cevaba bakarak sağlıksız instance'a trafik göndermez. || A load balancer goes by it and sends no traffic to an unhealthy instance.
+
+q 1 Hangisi bir metriktir? || Which one is a metric?
+- Hatanın stack trace'i || An error's stack trace
+- Dağıtım talimatı || Deployment instructions
+* Dakikadaki istek sayısı || Requests per minute
+why: Metrik zaman içinde ölçülen bir sayıdır. Grafiği çizilir ve üzerine alarm kurulur. || A metric is a number measured over time. You can graph it and set alerts on it.
+
+q 2 Gece nöbetçiyi uyandıracak alarm için en iyi ölçü hangisi? || Which measure is best for an alert that wakes someone at night?
+- CPU bir an yüzde 80'i geçti || CPU went over 80 percent for a moment
+* Ödemelerin yüzde 10'u başarısız || 10 percent of payments are failing
+- Diskte yeni bir log dosyası var || There's a new log file on the disk
+why: Kullanıcının yaşadığı belirtiye alarm kur. Yüksek CPU tek başına kimseyi etkilemeyebilir. || Alert on the symptom users feel. High CPU by itself may affect no one.
+
+q 2 Google SRE'nin dört altın sinyali hangileridir? || What are Google SRE's four golden signals?
+- CPU, bellek, disk, ağ || CPU, memory, disk, network
+- Log, metrik, trace, alarm || Logs, metrics, traces, alerts
+* Gecikme, trafik, hata, doygunluk || Latency, traffic, errors, saturation
+why: Kullanıcıya bakan bir sistemde sadece dört şey ölçebiliyorsan bunları ölç. || If you can measure only four things in a user-facing system, measure these.
+
+q 2 p99 gecikmesi 2 saniye ne demektir? || What does a p99 latency of 2 seconds mean?
+- İsteklerin yüzde 99'u 2 saniyeden uzun sürer || 99 percent of requests take over 2 seconds
+* İsteklerin yaklaşık yüzde 1'i 2 saniyeyi aşar || About 1 percent of requests take over 2 seconds
+- İstekler ortalama olarak 2 saniye sürer || Requests take 2 seconds on average
+why: Ortalama iyi görünürken en yavaş yüzde 1 çok kötü olabilir. p99 bunu gösterir. || The average can look fine while the slowest 1 percent is terrible. p99 shows it.
+
+q 3 Liveness kontrolüne veritabanı bağlantısını eklemek neden risklidir? || Why is it risky to include the database connection in a liveness check?
+* Veritabanı takılınca bütün kopyalar yeniden başlar || When the database hangs, every copy restarts
+- Kontrol veritabanındaki kayıtları siler || The check deletes records in the database
+- Veritabanı aynı anda tek kontrole izin verir || The database allows one check at a time
+why: Yeniden başlatmak veritabanını düzeltmez. Bağımlılıkları readiness kontrolüne koy. || Restarting doesn't fix the database. Put dependencies in the readiness check.
+
+q 3 Ekip günde 50 alarm alıyor ve çoğunu yok sayıyor. İlk adım ne olmalı? || A team gets 50 alerts a day and ignores most. What should come first?
+- Nöbetteki kişi sayısını artırmak || Putting more people on call
+- Alarmların sesini kısmak || Turning the alert sound down
+* Aksiyon gerektirmeyenleri kaldırmak || Removing the ones that need no action
+why: Her çağrı insan müdahalesi gerektirmeli. Gürültü, gerçek alarmın kaçmasına yol açar. || Every page should need a person to act. Noise makes people miss the real one.
+
+q 4 SLO yüzde 99,9 ve 30 günlük hata bütçesinin yarısı bir saatte bitti. Alarm için bu neden iyi bir ölçüdür? || The SLO is 99.9 percent, and half the 30-day error budget went in an hour. Why is that a good thing to alert on?
+- Bütçe bitince servis kendiliğinden kapanır || The service shuts down when the budget is gone
+* Kullanıcı etkisinin ciddiyetini ve hızını gösterir || It shows how badly and how fast users are hit
+- Bütçe sadece planlı bakımları sayar || The budget counts only planned maintenance
+why: Burn rate alarmı kısa süreli küçük hataları geçer, bütçeyi hızla yakan sorunda uyandırır. || A burn rate alert lets small, short errors pass and wakes you when a problem eats the budget fast.
+
+i 2 Bir backend servisinde neleri izlersin? || What do you monitor in a backend service?
++ Gecikme, trafik, hata oranı ve doygunluk || Latency, traffic, error rate and saturation
++ Bağımlılıklar: veritabanı, kuyruk, dış API || Dependencies: database, queue, outside APIs
++ Health check'in ne için olduğunu söyler || Says what a health check is for
+
+# pdf 70
+i 3 Bir alarmı gürültü olmaktan çıkarıp aksiyon alınabilir yapan nedir? || What makes an alert something to act on rather than noise?
++ Kullanıcıyı etkileyen bir belirtiye dayanır || It's based on a symptom that affects users
++ Hemen müdahale gerektirir ve runbook'a bağlanır || It needs action now and links to a runbook
++ Eşik ve süre ayarlıdır, sonuçsuz alarmlar düzenli elenir || Its threshold and duration are tuned, and alerts that lead nowhere are weeded out
+
+i 4 Yeni bir ödeme servisi için SLO'ları ve alarmları nasıl belirlersin? || How do you set the SLOs and alerts for a new payment service?
++ Kullanıcı açısından ölçü seçer: başarı oranı, p99 gecikme || Picks measures from the user's side: success rate, p99 latency
++ Hedefi iş ihtiyacı ve bağımlılıkların sınırıyla belirler || Sets the target from business needs and what the dependencies allow
++ Hata bütçesinin yanma hızına göre alarm kurar || Alerts on how fast the error budget burns
+
+@topic incident-response | Olay yönetimi | Incident response
+doc: https://sre.google/sre-book/managing-incidents/
+doc: https://sre.google/sre-book/postmortem-culture/
+match: runbook, postmortem, incident, on-call, README, docs/
+
+q 1 Runbook nedir? || What is a runbook?
+- Uygulamayı başlatan bir program || A program that starts the app
+* Bir sorunda izlenecek adımların yazısı || Written steps to follow in a problem
+- Çalışanların nöbet saatleri listesi || A list of when people are on call
+why: Gece yarısı servisi tanımayan birinin de güvenle ilerlemesini sağlar. || It lets someone who doesn't know the service proceed safely at midnight.
+
+q 1 Canlıda büyük bir kesinti var. Öncelik nedir? || There's a big outage in production. What comes first?
+* Kullanıcı etkisini durdurmak || Stopping the effect on users
+- Hatayı yapan kişiyi bulmak || Finding who made the mistake
+- Raporun tamamını yazmak || Writing the whole report
+why: Önce kanamayı durdur: geri al, kapat ya da yönlendir. Kök neden sonra gelir. || Stop the bleeding first: roll back, switch off or redirect. The root cause comes later.
+
+q 2 Suçlamayan (blameless) postmortem neye odaklanır? || What does a blameless postmortem focus on?
+- Hatayı yapan kişinin performansına || The performance of the one who erred
+- Olayın kimseye duyurulmamasına || Keeping the incident quiet
+* Hatayı mümkün kılan sisteme || The system that made the mistake possible
+why: İnsanlar suçlanınca bilgiyi saklar. Asıl soru "bu hata neden bu kadar kolaydı?" olmalıdır. || People hide things when blamed. The real question is "why was this mistake so easy?".
+
+q 2 Büyük olayda incident commander'ın görevi nedir? || What does the incident commander do in a big incident?
+- Bütün düzeltmeleri tek başına yapmak || Makes every fix alone
+* Rolleri dağıtıp genel durumu yönetmek || Hands out roles and keeps the overall picture
+- Olayı üst yönetimden gizli tutmak || Keeps the incident from management
+why: Komuta, müdahale ve iletişim ayrılırsa ekip birbirinin işini bozmaz. || With command, repair and communication kept apart, people don't get in each other's way.
+
+q 2 Hangi postmortem maddesi en kullanışlıdır? || Which postmortem action item is the most useful?
+- "Bundan sonra herkes daha dikkatli olacak" || "Everyone will be more careful from now on"
+- "Sistemin genel kalitesi iyileştirilecek" || "The overall quality will be improved"
+* "Ali, 15 Mart'a kadar deploy'a onay adımı ekler" || "Ali adds an approval step to deploys by 15 March"
+why: İyi maddenin sahibi, tarihi ve kontrol edilebilir bir sonucu vardır. || A good item has an owner, a date and a result you can check.
+
+q 3 Olay sırasında yapılan her adımı saatiyle yazmanın en büyük faydası nedir? || What is the main gain of writing down each step with its time during an incident?
+* Neyin denendiği ve etkisi belli olur || It's clear what was tried and what it did
+- Sorun kendiliğinden daha hızlı çözülür || The problem gets solved by itself sooner
+- Ekipte kimin yavaş olduğu ortaya çıkar || It shows who on the team is slow
+why: Devralan aynı adımları tekrarlamaz, postmortem'in zaman çizelgesi de hazır olur. || Whoever takes over doesn't repeat steps, and the postmortem's timeline is ready.
+
+q 3 Runbook'taki riskli bir komutun yanında ne mutlaka yazmalı? || What has to stand beside a risky command in a runbook?
+- Komutu ilk yazan kişinin adı || The name of whoever wrote it
+* Etkisi, geri alma yolu, durma koşulu || Its effect, how to undo it, when to stop
+- Komutun kaç karakter olduğu || How many characters it has
+why: Servisi tanımayan biri, yanlış giden adımı fark edip geri dönebilmelidir. || Someone who doesn't know the service has to notice a step going wrong and be able to go back.
+
+q 4 Postmortem'de "kök neden: insan hatası" yazıyor. Neden yetersizdir? || A postmortem says "root cause: human error". Why isn't that enough?
+- İnsan hatası hiçbir olayda rol oynamaz || Human error never plays a part
+- Raporda en az on neden olmalıdır || A report needs ten causes or more
+* Neyin değişmesi gerektiğini söylemez || It doesn't say what has to change
+why: İnsanlar hep hata yapar. Hatayı durdurmayan kontrol, uyarı ya da araç bulunmalıdır. || People always make mistakes. Look for the check, warning or tool that failed to stop it.
+
+i 2 Nöbetteyken bir alarm geldi. İlk on dakikada ne yaparsın? || You're on call and an alert comes in. What do you do in the first ten minutes?
++ Etkiyi ölçer: kim, ne kadar, ne zamandan beri || Sizes it up: who, how much, since when
++ Runbook'a ve son değişikliklere bakar || Looks at the runbook and recent changes
++ Durumu bildirir, gerekirse yardım çağırır || Reports the state and calls for help if needed
+
+# pdf 62
+i 3 Servisi tanımayan nöbetçi için runbook'ta neler bulunmalı? || What should a runbook hold for someone on call who doesn't know the service?
++ Servisin ne yaptığı, bağımlılıkları, panel ve log bağlantıları || What the service does, its dependencies, links to dashboards and logs
++ Belirtiye göre teşhis adımları ve güvenli komutlar || Diagnosis steps by symptom, and safe commands
++ Riskler, geri alma ve kime ulaşılacağı || The risks, how to undo, and whom to reach
+
+# pdf 72
+i 3 Başka saat dilimindeki bir mühendise olayı nasıl devredersin? || How do you hand an incident over to an engineer in another time zone?
++ Şu anki etki ve durum, zaman çizelgesi || The current effect and state, and a timeline
++ Denenenler, sonuçları ve elenen ihtimaller || What was tried, what came of it, what was ruled out
++ Süren geçici değişiklikler, sıradaki adımlar, kanıt bağlantıları || Temporary changes in place, next steps, links to the evidence
+
+# pdf 66
+i 4 Kimseyi suçlamadan tekrarı önleyen bir postmortem'e neler koyarsın? || What do you put in a postmortem that prevents a repeat without blaming anyone?
++ Etki, zaman çizelgesi, tetikleyen ve katkıda bulunan nedenler || The impact, a timeline, the trigger and contributing causes
++ İyi giden, kötü giden ve şansın yardım ettiği yerler || What went well, what went badly and where luck helped
++ Sahibi ve tarihi olan işler, tamamlanmasının takibi || Actions with an owner and a date, followed through to the end
+
+@topic deployment-rollback | Deploy ve geri alma | Deployment and rollback
+doc: https://sre.google/workbook/canarying-releases/
+doc: https://sre.google/sre-book/release-engineering/
+match: deploy, rollback, canary, feature flag, FeatureManager, migration, Dockerfile, github/workflows, appsettings
+
+q 1 Rollback ne demektir? || What does rollback mean?
+- Sunucuyu yeniden başlatmak || Restarting the server
+- Veritabanını yedeklemek || Backing up the database
+* Çalışan önceki sürüme dönmek || Going back to the last working version
+why: Sorun yeni sürümle başladıysa çoğu zaman en hızlı çözümdür. || When trouble started with the new version, it's often the quickest way out.
+
+q 1 Staging ortamı ne içindir? || What is a staging environment for?
+* Canlıya çıkmadan önce denemek için || Trying things before they go live
+- Müşteri verisini yedeklemek için || Backing up customers' data
+- Eski sürümleri arşivlemek için || Keeping old versions
+why: Canlıya benzer ama kullanıcıları etkilemez. Ne kadar benzerse o kadar çok sorun yakalar. || It's like production but affects no users. The closer it is, the more it catches.
+
+q 2 Canary dağıtımı nasıl çalışır? || How does a canary release work?
+- Yeni sürüm gece herkese birden açılır || The new version goes to everyone at night
+* Yeni sürüm önce trafiğin azına verilir || The new version first gets a little of the traffic
+- Yeni sürüm sadece test ekibine kurulur || Only the test team gets the new version
+why: Metrikler eski sürümle karşılaştırılır. Sorun çıkarsa az kullanıcı etkilenir. || Its metrics are compared with the old version's. If something breaks, few users are hit.
+
+q 2 Feature flag deploy'dan neyi ayırır? || What does a feature flag separate from the deploy?
+- Kodun testini || Testing the code
+- Kodun derlenmesini || Compiling the code
+* Özelliğin açılmasını || Turning the feature on
+why: Kod canlıda kapalı durur. Sorun olursa yeni deploy yapmadan özelliği kapatırsın. || The code is live but off. If it causes trouble, you switch it off without another deploy.
+
+q 3 Deploy'dan 5 dakika sonra ödeme hataları yüzde 20'ye çıktı ve nedeni belli değil. İlk adım ne? || Five minutes after a deploy, payment errors reach 20 percent and no one knows why. What comes first?
+* Geri almak, sonra nedenini araştırmak || Roll back, then look for the cause
+- Nedenini bulana kadar canlıda beklemek || Leave it live until the cause is found
+- Üstüne hemen yeni bir özellik çıkarmak || Ship a new feature on top right away
+why: Etki büyük ve zamanlama deploy'u gösteriyor. Kanıtı loglardan sonra da inceleyebilirsin. || The effect is large and the timing points at the deploy. The logs will still be there afterwards.
+
+q 3 Yeni sürüm bir kolonu sildi. Bu, geri almayı neden zorlaştırır? || The new version dropped a column. Why does that make rolling back harder?
+- Veritabanı geri almayı tamamen yasaklar || The database forbids any rollback
+* Eski kod artık olmayan kolonu arar || The old code looks for a column that's gone
+- Kolon silinince bütün tablo kilitli kalır || The whole table stays locked after a drop
+why: Expand/contract uygula: önce ekle, kodu geçir, kolonu ancak sonraki bir sürümde sil. || Use expand/contract: add first, move the code over, and drop the column only in a later release.
+
+q 3 Hata sadece canlıda çıkıyor, staging'de çıkmıyor. İlk bakılacak farklar hangileri? || An error shows up only in production, not in staging. Which differences do you check first?
+- Kodun yazım stili ve yorumları || The code's style and comments
+- Geliştiricilerin kullandığı editör || The editor the developers use
+* Ayarlar, veri ve trafik miktarı || Settings, data and amount of traffic
+why: Aynı kod farklı ayar, veri hacmi ya da eşzamanlılıkla farklı davranır. || The same code acts differently with other settings, data volume or concurrency.
+
+q 4 Hangi durumda rollback, ileri düzeltmeden (fix forward) daha riskli olabilir? || When can a rollback be riskier than fixing forward?
+- Yeni sürüm yalnızca bir metni değiştirdiyse || When the new version only changed some text
+* Yeni sürüm eskisinin okuyamadığı veri yazdıysa || When the new version wrote data the old one can't read
+- Yeni sürüm canary olarak az trafik alıyorsa || When the new version is a canary with little traffic
+why: Eski kod yeni biçimdeki veriyi bozabilir. Karardan önce veri ve şema değişikliklerine bak. || The old code may damage data in the new format. Look at data and schema changes before you decide.
+
+i 2 Canary ve blue-green dağıtımı anlat. Neyi çözerler? || Explain canary and blue-green deployment. What do they solve?
++ Canary: trafiğin küçük kısmıyla başlar, artırır || Canary: starts with a little traffic and grows
++ Blue-green: iki ortam, trafik tek seferde geçer || Blue-green: two environments, and traffic switches at once
++ İkisi de riski ve geri dönüş süresini azaltır || Both cut risk and the time to go back
+
+# pdf 64
+i 3 Kullanıcılar hata yaşarken geri almaya mı, araştırmaya mı devam edeceğine nasıl karar verirsin? || Users are seeing errors. How do you decide between rolling back and investigating further?
++ Etkinin büyüklüğü ve artıp artmadığı || How big the effect is and whether it's growing
++ Deploy ile zaman ilişkisi ve geri almanın güvenli olması || How the timing fits the deploy, and whether going back is safe
++ Araştırmaya süre sınırı koyar, dolunca geri alır || Puts a time limit on investigating and rolls back when it's up
+
+# pdf 63
+i 4 Deploy'dan hemen sonra başlayan ama staging'de çıkmayan bir hatayı nasıl araştırırsın? || How do you investigate an error that began right after a deploy but won't show in staging?
++ Önce etkiyi durdurur, kanıtları saklar || First stops the effect and keeps the evidence
++ Kod, ayar, veri, trafik ve sürüm farklarını karşılaştırır || Compares code, settings, data, traffic and versions
++ Hipotezi canary, gölge trafik ya da ek logla sınar || Tests a theory with a canary, shadow traffic or extra logs
+
+# pdf 71
+i 4 Staging'de görülmeyen bir sorunun düzeltmesini, müşteri işlemlerini riske atmadan canlıda nasıl doğrularsın? || How do you validate a fix in production for a problem staging can't show, without risking customers' transactions?
++ Feature flag ya da canary ile çok küçük trafik || A feature flag or canary with very little traffic
++ Önceden yazılmış başarı ölçüsü ve durdurma koşulu || Success measures and a stop condition written beforehand
++ Hızlı geri dönüş, idempotent işlem ya da yazmayan gölge çalıştırma || A quick way back, idempotent work, or a shadow run that writes nothing
+
+@topic production-debugging | Canlıda hata ayıklama | Debugging production
+doc: https://sre.google/sre-book/effective-troubleshooting/
+doc: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html
+match: dump, dotnet-dump, dotnet-counters, dotnet-gcdump, 502, 503, LoadBalancer, BackgroundService, HealthCheck, memory
+
+q 1 Canlıda bir hata bildirildi. Araştırmaya nereden başlamak en iyisidir? || An error is reported in production. Where is it best to start?
+- Şüpheli kodu hemen değiştirmekten || By changing suspicious code at once
+* Ne zaman ve kimde başladığını bulmaktan || By finding when and for whom it began
+- Bütün sunucuları kapatıp açmaktan || By restarting every server
+why: Zaman ve kapsam, ihtimallerin çoğunu eler: son deploy mu, tek bölge mi, tek müşteri mi? || Time and scope rule most things out: the last deploy, one region, one customer?
+
+q 1 Memory dump nedir? || What is a memory dump?
+* Sürecin belleğinin o anki kopyası || A copy of a process's memory at that moment
+- Kullanılmayan belleğin silinmesi || Clearing memory that isn't used
+- Sunucudaki belleğin artırılması || Adding memory to the server
+why: İçinde nesneler, thread'ler ve değerler vardır; sonradan incelenebilir. || It holds the objects, threads and values, to look at later.
+
+q 2 On instance'tan sadece biri health check'te kalıyor ve hepsi aynı sürümde. En olası neden hangisi? || One of ten instances fails its health check, and all run the same version. What is most likely?
+- Uygulama kodundaki genel bir hata || A general bug in the app's code
+- Bütün müşterilerin yanlış istek atması || Every customer sending bad requests
+* O instance'ın ayarı ya da ortamı || That instance's settings or environment
+why: Aynı kod dokuzunda çalışıyor. Ortam değişkeni, sertifika, disk ve ağ farkına bak. || The same code works on nine. Look at environment variables, certificates, disk and network.
+
+q 2 Load balancer 502 veriyor ama uygulama loglarında hata yok. Bu ne düşündürür? || The load balancer gives 502s, yet the app's logs show no errors. What does that suggest?
+- Kullanıcıların yanlış adres yazdığını || Users are typing a wrong address
+* Sorunun uygulama ile balancer arasında olduğunu || The trouble is between the app and the balancer
+- Veritabanında eksik indeks olduğunu || The database is missing an index
+why: İstek uygulamaya hiç varmamış ya da bağlantı cevap yolda iken kapanmış olabilir. || The request may never have reached the app, or the connection closed while the answer was on its way.
+
+q 3 Uygulamanın keep-alive süresi, load balancer'ın boşta kalma süresinden kısa. Ne olabilir? || The app's keep-alive time is shorter than the load balancer's idle timeout. What can happen?
+* Kapanan bağlantıya istek gider, ara sıra 502 çıkar || A request goes to a closing connection, giving a 502 now and then
+- Bütün istekler her zaman iki kez işlenir || Every request is always handled twice
+- Bağlantılar hiç kapanmaz ve bellek dolar || Connections never close and memory fills up
+why: Uygulamanın keep-alive süresini balancer'ınkinden uzun tut. || Keep the app's keep-alive time longer than the balancer's idle timeout.
+
+q 3 Bellek kullanımı artıyor. Hangisi gerçek bir sızıntıyı gösterir? || Memory use is growing. Which one points to a real leak?
+- Trafik artınca kullanım da artıyor || Use grows when traffic grows
+- Kullanım testere dişi gibi inip çıkıyor || Use goes up and down like a sawtooth
+* Tam GC sonrası taban sürekli yükseliyor || The floor after full GCs keeps rising
+why: GC belleği hemen geri vermeyebilir, bu normaldir. Toplama sonrası yaşayan nesneler hep artıyorsa sızıntı vardır. || A GC may not give memory back right away, and that's normal. If what survives a collection keeps growing, there's a leak.
+
+q 3 Worker "başarılı" logluyor ama veritabanında kayıt yok. Hangi hata buna yol açar? || A worker logs "success" but there's no record in the database. Which fault leads to that?
+- Worker'ın çok hızlı çalışması || The worker running too fast
+* Commit'ten önce başarı loglanması || Logging success before the commit
+- Mesajların JSON biçiminde olması || The messages being in JSON
+why: Hata yutulmuş ya da transaction geri alınmış olabilir. Başarıyı ancak commit'ten sonra logla ve mesajı onayla. || The error may be swallowed or the transaction rolled back. Log success and acknowledge the message only after the commit.
+
+q 4 Müşteri verisi işleyen servisten dump almadan önce en önemli iki risk hangisi? || What are the two main risks before taking a dump from a service that handles customer data?
+- Kodun değişmesi ve sürümün düşmesi || The code changing and the version going back
+- Logların silinmesi ve saatin kayması || Logs being deleted and the clock drifting
+* Sürecin durması ve hassas verinin sızması || The process pausing and sensitive data leaking
+why: Dump parolaları ve kişisel veriyi içerir, alınırken de süreç duraklayabilir. Trafikten çıkar, şifreli sakla, işin bitince sil. || A dump holds passwords and personal data, and the process may pause meanwhile. Take it out of traffic, store it encrypted and delete it when done.
+
+i 2 Kullanıcı "uygulama çalışmıyor" dedi. Hangi bilgileri toplar, nereye bakarsın? || A user says "the app doesn't work". What do you gather, and where do you look?
++ Zaman, işlem, kullanıcı ve hata mesajı || Time, action, user and error message
++ Loglar, metrikler ve son deploy'lar || Logs, metrics and recent deploys
++ Sorunun tek kişide mi herkeste mi olduğunu ayırır || Tells one person's problem from everyone's
+
+# pdf 75
+i 3 Tek bir instance sürekli health check'te kalıyor. Ayar sorunu mu, kod hatası mı, nasıl ayırırsın? || One instance keeps failing its health check. How do you tell a settings problem from a bug?
++ Sağlıklı instance ile sürüm, ayar ve ortamı karşılaştırır || Compares version, settings and environment with a healthy one
++ Instance'ı yeniler ya da taşır: sorun nereye gidiyor? || Replaces or moves the instance: where does the problem go?
++ Health check'in tam olarak hangi kontrolde kaldığına bakar || Looks at which check exactly is failing
+
+# pdf 65
+i 3 Bellek sürekli artıyor. Bunun sızıntı mı, GC'nin normal davranışı mı olduğunu nasıl anlarsın? || Memory keeps growing. How do you tell a leak from the GC's normal behaviour?
++ Tam GC sonrası yaşayan bellek ile trafiği karşılaştırır || Compares what survives a full GC with the traffic
++ Farklı zamanlarda iki heap kopyası alıp büyüyen tipi bulur || Takes two heap snapshots at different times and finds the type that grows
++ Kökü bulur: static koleksiyon, event, sınırsız cache; unmanaged belleği de düşünür || Finds the root: a static collection, an event, a cache without limits; also considers unmanaged memory
+
+# pdf 73
+i 4 Worker mesajları başarıyla işlediğini söylüyor ama bazı güncellemeler veritabanında yok. Nasıl araştırırsın? || A worker reports success, but some updates aren't in the database. How do you investigate?
++ Tek bir mesajı kimliğiyle uçtan uca izler || Follows one message by its id from end to end
++ Yutulan hata, commit öncesi onay, yanlış veritabanı ve sonradan ezilmeyi eler || Rules out swallowed errors, acknowledging before the commit, a wrong database and later overwrites
++ Mutabakat sorgusu ve etkilenen satır kontrolü ekler, kayıpları yeniden işler || Adds a reconciliation query and a check of affected rows, and replays what was lost
+
+# pdf 69
+i 4 Ara sıra 502 var, uygulama logları ise başarılı gösteriyor. Araştırmayı nasıl yürütürsün? || There are 502s now and then, while the app's logs show success. How do you go about it?
++ Balancer loglarını istek kimliğiyle uygulama loglarına eşler || Matches the balancer's logs to the app's by request id
++ Keep-alive ve timeout uyumu, deploy sırasında kapanma, sağlıksız hedef || Keep-alive and timeouts that don't match, shutdown during deploys, unhealthy targets
++ Dağılıma bakar: belirli instance, saat ya da istek türü || Looks at the spread: a certain instance, time or kind of request
+
+# pdf 74
+i 4 Olay sırasında hassas veri işleyen canlı servisten dump alacaksın. Önce neleri düşünürsün? || You're about to take a dump from a live service with sensitive data. What do you weigh first?
++ Süreç duraklar, disk dolabilir; instance'ı trafikten çıkarır || The process pauses and the disk may fill; takes the instance out of traffic
++ Dump'ta parola ve kişisel veri olur: onay, şifreleme, sınırlı erişim, silme || It holds passwords and personal data: approval, encryption, limited access, deletion
++ Önce daha hafif araçları dener: sayaçlar, trace, GC dump || Tries lighter tools first: counters, a trace, a GC dump
+
+# pdf 77
+i 4 İstekler sadece tek bir bölgedeki müşterilerde ara sıra başarısız, uygulama metrikleri normal. Ne yaparsın? || Requests fail now and then for customers in one region only, and the app's metrics look normal. What do you do?
++ İsteklerin uygulamaya varmıyor olabileceğini söyler; metrik sadece varanı sayar || Says requests may never reach the app: its metrics count only those that do
++ DNS, CDN, bölgesel balancer, ağ yolu ve TLS'i sırayla eler || Rules out DNS, CDN, the regional balancer, the network path and TLS in turn
++ O bölgeden dış ölçüm yapar, trafiği başka bölgeye yönlendirmeyi değerlendirir || Probes from that region and considers sending traffic to another
+
+@topic architecture-docs | Mimari dokümantasyon ve ADR | Architecture docs and ADRs
+doc: https://learn.microsoft.com/en-us/azure/well-architected/architect-role/architecture-decision-record
+doc: https://c4model.com/
+match: adr, ADR, README, docs/, architecture, decision, C4, mermaid
+
+q 1 ADR (architecture decision record) ne kaydeder? || What does an ADR (architecture decision record) record?
+- Uygulamanın günlük hata sayısını || The app's number of errors a day
+- Ekipteki kişilerin izin günlerini || When people on the team are away
+* Bir tasarım kararını ve nedenini || A design decision and its reason
+why: Kod neyin yapıldığını gösterir, neden yapıldığını göstermez. || Code shows what was done, not why.
+
+q 1 Projenin README dosyasında en çok ne aranır? || What do people look for most in a project's README?
+* Ne olduğu ve nasıl çalıştırıldığı || What it is and how to run it
+- Bütün kodun satır satır anlatımı || A line by line account of the code
+- Eski toplantıların tüm notları || The notes of every old meeting
+why: Yeni gelen biri README ile projeyi ayağa kaldırabilmelidir. || Someone new should be able to get the project running from it.
+
+q 2 ADR'de seçilmeyen alternatifleri yazmak neden önemlidir? || Why does an ADR list the options that weren't chosen?
+- Dosya daha uzun ve ciddi görünsün diye || So the file looks longer and more serious
+* Aynı tartışma aylar sonra baştan yapılmasın diye || So the same debate isn't held again months later
+- Alternatifler de ileride kodlansın diye || So the options get built later too
+why: Okuyan "neden X değil?" sorusunun cevabını bulur ve koşullar değiştiyse bunu fark eder. || The reader finds out "why not X?" and notices when conditions have changed.
+
+q 2 Kabul edilmiş bir karar artık değişti. ADR'ye ne yapılır? || An accepted decision has changed. What happens to its ADR?
+- Eski ADR dosyası silinir || The old ADR is deleted
+- Eski ADR'nin metni değiştirilir || The old ADR's text is rewritten
+* Eskisinin yerine geçen yenisi yazılır || A new one is written that replaces it
+why: Eskisi "yerini X aldı" diye işaretlenir. Böylece kararların geçmişi korunur. || The old one is marked "superseded by X". That keeps the history of the decisions.
+
+q 2 C4 modelinde en üst seviye (System Context) neyi gösterir? || What does the top level of the C4 model (System Context) show?
+- Class'ları ve metotlarını || The classes and their methods
+* Sistemi, kullanıcıları, dış sistemleri || The system, its users and outside systems
+- Veritabanındaki tablo ve kolonları || The tables and columns in the database
+why: Context, Container, Component, Code diye yakınlaşırsın. Her seviye farklı bir okuyucu içindir. || You zoom in through Context, Container, Component and Code. Each level is for a different reader.
+
+q 3 Mimari dokümanı kodla aynı repoda tutmanın en büyük faydası nedir? || What is the main gain of keeping architecture docs in the code's repository?
+* Kod değişirken aynı PR'da güncellenir || They're updated in the same PR as the code
+- Dokümanı okumak için yetki gerekmez || No one needs permission to read them
+- Doküman otomatik olarak doğru kalır || They stay correct by themselves
+why: Gözden geçiren kişi eksik doküman güncellemesini de görür. Yine de insan emeği gerekir. || The reviewer also sees a missing docs update. It still takes people's effort.
+
+q 3 Bir ADR'de hangi cümle en çok işe yarar? || Which sentence helps most in an ADR?
+- "En iyi ve modern çözümü seçtik" || "We chose the best and most modern solution"
+- "Ekip bu kararı oy birliğiyle aldı" || "The team decided this unanimously"
+* "Saatte 1M mesaj gerektiği için Kafka seçildi" || "Kafka was chosen because we need 1M messages an hour"
+why: Kararı doğuran koşul yazılırsa, koşul değişince kararın da gözden geçirileceği anlaşılır. || With the condition behind it written down, it's clear the decision needs another look when that changes.
+
+q 4 Hangi bilgi elle yazılmak yerine sistemden üretilmeli? || Which information should be generated from the system rather than written by hand?
+- Bir kararın neden alındığı || Why a decision was made
+* Servislerin güncel bağımlılık listesi || The current list of service dependencies
+- Sistemin iş açısından amacı || What the system is for in the business
+why: Sık değişen gerçekler trace ya da altyapı kodundan üretilirse eskimez. Neden ve amaç ise insandan gelir. || Facts that change often don't go stale when they come from traces or infrastructure code. Reasons and aims come from people.
+
+i 2 Bir servisin dokümantasyonunda neler olmalı? || What should a service's documentation contain?
++ Amacı ve nasıl çalıştırıldığı || What it's for and how to run it
++ Bağımlılıkları ve API sözleşmesi || Its dependencies and API contract
++ Sahibi olan ekip ve ulaşma yolu || The team that owns it and how to reach them
+
+# pdf 68
+i 3 Aylar sonra başka saat dilimindeki birinin kararı anlayabilmesi için ADR'ye ne yazarsın? || What do you write in an ADR so someone in another time zone understands the decision months later?
++ Bağlam: sorun, kısıtlar, o günkü koşullar || The context: the problem, the limits, the conditions of the day
++ Karar ve değerlendirilen alternatifler || The decision and the options considered
++ Sonuçları, bedeli, durumu ve tarihi || Its consequences, its price, its status and date
+
+# pdf 76
+i 4 Birçok ekip bağımlılıkları ve deploy ayarlarını sürekli değiştiriyor. Mimari dokümanı nasıl güvenilir tutarsın? || Many teams keep changing dependencies and deployment settings. How do you keep the architecture docs reliable?
++ Dokümanı kodla aynı yerde tutar, PR kontrolüne ekler || Keeps docs with the code and makes them part of PR review
++ Değişen gerçekleri sistemden üretir, elle yazılanı azaltır || Generates facts that change from the system and writes less by hand
++ Her sayfaya sahip ve gözden geçirme tarihi koyar, olaylarda çıkan hataları düzeltir || Gives each page an owner and a review date, and fixes errors that incidents bring up

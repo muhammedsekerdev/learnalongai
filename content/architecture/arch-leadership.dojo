@@ -1,0 +1,339 @@
+@topic arch-modernization | Eski sistemi dönüştürme | Modernising a legacy system
+doc: azure/architecture/patterns/strangler-fig
+doc: https://martinfowler.com/bliki/StranglerFigApplication.html
+match: legacy, strangler, legacy code, big bang, characterization, deprecated
+
+q 1 Strangler fig yaklaşımı nedir? || What is the strangler fig approach?
+- Eski sistemi bir gecede kapatmak || Shutting the old system down overnight
+* Eskiyi parça parça yenisiyle değiştirmek || Replacing the old one piece by piece
+- Eski sistemin kodunu gizlemek || Hiding the old system's code
+why: Adını, ağacı yavaşça sarıp yerini alan incirden alır. Her adımda çalışan bir sistem vardır. || It's named after a fig that slowly grows round a tree and takes its place. There's a working system at each step.
+
+q 1 Büyük bir sistemi baştan yazmak (big bang) neden risklidir? || Why is rewriting a large system from scratch (big bang) risky?
+* Uzun süre değer çıkmaz, bilinmeyen kurallar unutulur || No value for a long time, and unknown rules are missed
+- Yeni yazılan kod eskisinden her zaman yavaş çalışır || Newly written code always runs slower than the old
+- Aynı sistemin iki kez yazılması lisans kurallarına aykırıdır || Writing a system twice breaks licence rules
+why: Eski sistem de bu sırada değişmeye devam eder ve hedef hep kayar. || The old system also keeps changing meanwhile, so the target moves.
+
+q 1 Testi olmayan eski koda dokunmadan önce ne yapılır? || What do you do before touching old code with no tests?
+- Kod yeni bir dile çevrilir || Turn it into a new language
+- Bütün yorumlar silinir || Delete all the comments
+* Şu anki davranış testle sabitlenir || Pin the current behaviour with tests
+why: Bunlara characterization test denir: doğru olanı değil, bugün olanı yazar. || These are characterization tests: they record what it does today, not what's right.
+
+q 2 Strangler geçişinde istekleri eskiye ya da yeniye kim gönderir? || In a strangler migration, what sends requests to the old or the new system?
+- Kullanıcının kendi seçimi || The user's own choice
+* Öne konan yönlendirme katmanı || A routing layer put in front
+- Veritabanının yedekleme işi || The database's backup job
+why: Proxy ya da gateway, adres veya müşteri grubu bazında yön değiştirir; geri dönmek de kolay olur. || A proxy or gateway switches by address or customer group, which makes going back easy too.
+
+q 2 Dönüşümde ilk hangi parçayı seçersin? || Which part do you pick first?
+- En karmaşık ve en kritik parçayı || The most complex and critical part
+- Yıllardır kimsenin kullanmadığı parçayı || A part nobody has used in years
+* Değerli ama riski yönetilebilir bir parçayı || A valuable part whose risk is manageable
+why: Ekip altyapıyı ve süreci küçük ama gerçek bir işle öğrenir. Kullanılmayanlar taşınmaz, silinir. || The team learns the platform and the process on small but real work. Unused parts are deleted, not moved.
+
+q 3 Geçiş sırasında aynı veriyi hem eski hem yeni sistem kullanıyor. En temiz kural hangisi? || During the move both systems use the same data. What is the cleanest rule?
+* Her verinin tek yazanı olsun, diğeri kopyasını alsın || One writer for each piece of data, the other gets a copy
+- İki sistem de istediği zaman aynı tabloya yazsın || Both systems write to the same table whenever they like
+- İki sistemin verisi yıl sonunda elle birleştirilsin || The two sets of data are merged by hand at year end
+why: Senkronu CDC ya da olaylar taşır, düzenli karşılaştırma da sapmayı yakalar. || CDC or events carry the changes, and regular comparison catches drift.
+
+q 3 Yeni hesap motorunun eskisiyle aynı sonucu verdiğinden nasıl emin olursun? || How do you make sure the new calculation engine gives the same results as the old?
+- Yeni motorun kodunu eskisiyle satır satır karşılaştırarak || By comparing the code line by line with the old
+* İkisini aynı isteklerle çalıştırıp farkları inceleyerek || By running both on the same requests and studying the gaps
+- Kullanıcılardan şikâyet gelip gelmediğini bekleyerek || By waiting to see if users complain
+why: Buna parallel run ya da shadow denir: kullanıcı eskinin cevabını alır, fark kaydedilir. || That's a parallel run, or shadowing: users get the old answer and differences are recorded.
+
+q 4 Dönüşüm iki yıldır sürüyor; %70'i taşındı ve bütçe kesiliyor. En kötü sonuç hangisi olur? || The move has run for two years, 70% is done, and the budget is being cut. Which is the worst outcome?
+- Kalan %30'un değerine göre sıralanıp bir kısmının bırakılması || The remaining 30% being ranked by value and partly dropped
+- Kullanılmayan eski özelliklerin kapatılması || Unused old features being turned off
+* İki sistemin sonsuza kadar birlikte yaşaması || Both systems living side by side for good
+why: İki sistemin bakımı da ödenir. Her parçayı eskisini kapatarak bitir ve ilerlemeyi kapanan parçayla ölç. || You pay to maintain both. Finish each part by closing the old one, and measure progress by what's closed.
+
+i 2 Eski bir kodda değişiklik yaparken nasıl davranırsın? || How do you act when changing old code?
++ Anlamaya çalışır, test yazar || Tries to understand it, writes tests
++ Küçük adımlar || Small steps
++ Dokunduğu yeri biraz iyileştirir || Leaves the place a little better
+
+i 3 Strangler geçişini adımlarıyla anlat. || Walk through a strangler migration.
++ Öne yönlendirme katmanı || A routing layer in front
++ Parça seç, yaz, kademeli geçir || Pick a part, write it, move traffic in steps
++ Eskisini kapat || Close the old one
+
+i 4 Yönetimi yeniden yazmak yerine kademeli dönüşüme nasıl ikna edersin? || How do you persuade management to move in steps rather than rewrite?
++ Erken değer ve düşen risk || Early value and lower risk
++ Ölçülebilir ara hedefler || Measurable milestones
++ Yeniden yazmanın hangi durumda doğru olacağını da söyler || Also says when a rewrite would be right
+
+@topic arch-system-design | Sistem tasarımı ve kapasite hesabı | System design and capacity
+doc: https://sre.google/workbook/non-abstract-design/
+doc: azure/architecture/guide/architecture-styles/event-driven
+match: capacity planning, QPS, RPS, throughput, back-of-the-envelope, system design
+
+q 1 Sistem tasarımı görüşmesinde ilk ne yapılır? || What comes first in a system design interview?
+- Hemen veritabanı seçilir || Pick the database at once
+- Mikroservislerin listesi çizilir || Draw the list of microservices
+* İhtiyaçlar ve ölçek sorulur || Ask about the needs and the scale
+why: Günde 100 kullanıcı ile 100 milyon kullanıcının cevabı aynı değildir. || The answer for 100 users a day isn't the one for 100 million.
+
+q 1 Günde 86.400 istek saniyede ortalama kaç istektir? || How many requests per second is 86,400 a day on average?
+* 1 || 1
+- 24 || 24
+- 60 || 60
+why: Bir günde 86.400 saniye vardır. Hesapta 100 bine yuvarlamak işi kolaylaştırır. || A day has 86,400 seconds. Rounding to 100 thousand makes the sums easier.
+
+q 1 Kapasite neden ortalamaya göre değil zirveye göre hesaplanır? || Why plan capacity for the peak and not the average?
+- Zirve her zaman ortalamadan düşüktür || The peak is always below the average
+* Sistem en yoğun anda da çalışmalıdır || The system must work at the busiest moment too
+- Ortalama değer hiçbir zaman ölçülemez || An average can never be measured
+why: Zirve çoğunlukla ortalamanın birkaç katıdır, kampanyada daha da artar. || The peak is often several times the average, and more during promotions.
+
+q 2 Günde 10 milyon fotoğraf, her biri 2 MB. Yılda yaklaşık ne kadar depolama gerekir? || 10 million photos a day at 2 MB each. About how much storage is that a year?
+- 7 TB || 7 TB
+- 700 TB || 700 TB
+* 7 PB || 7 PB
+why: Günde 20 TB, 365 günde 7.300 TB eder. Kopyalar ve küçük resimler buna eklenir. || 20 TB a day, 7,300 TB in 365 days. Copies and thumbnails come on top.
+
+q 2 Link kısaltma servisinde okuma yazmanın 100 katı. Tasarımda neye ağırlık verirsin? || In a link shortener, reads are 100 times the writes. What do you focus on?
+* Okuma yolunu cache ile hızlandırmaya || Making the read path fast with a cache
+- Yazmaları birden çok bölgeye dağıtmaya || Spreading writes over several regions
+- Her okumada linki yeniden üretmeye || Making the link again on each read
+why: Kısa linkler değişmez, cache'e çok uygundur. Az sayıda popüler link trafiğin çoğunu alır. || Short links don't change, so they suit a cache well. A few popular ones get most of the traffic.
+
+q 3 Bir sunucu 500 istek/sn karşılıyor, zirve 4.000 istek/sn. Kaç sunucu planlarsın? || A server takes 500 requests/s and the peak is 4,000. How many servers do you plan?
+- Tam 8, hesap böyle çıkıyor || Exactly 8, as the sum says
+* 8'den fazla, arıza ve pay için || More than 8, for failures and headroom
+- 4, geri kalanı kuyrukta bekler || 4, and the rest wait in a queue
+why: %60–70 dolulukla çalışmak ve bir bölme kapanınca da yetmek için 12–14 gibi bir sayı çıkar. || To run at 60–70% and still cope if a zone goes down, you get to something like 12 to 14.
+
+q 3 Milyonlarca takipçisi olan hesap gönderi paylaşıyor. Akışı herkese önceden yazmak neden sorunludur? || An account with millions of followers posts. Why is it a problem to write the feed for everyone beforehand?
+- Takipçiler gönderiyi iki kez görmek zorunda kalır || Followers have to see the post twice
+- Gönderi metni takipçi başına değişir || The post's text differs per follower
+* Tek paylaşım milyonlarca yazma doğurur || One post causes millions of writes
+why: Karma çözüm: normal hesaplar yazarken dağıtılır, ünlüler okuma anında birleştirilir. || A mixed answer: spread normal accounts on write, and merge celebrities in on read.
+
+q 4 Tasarımını sundun, "peki bu parça çökerse?" sorusu geldi. En iyi cevap hangisi? || You present a design and are asked "what if this part fails?" What is the best answer?
+* Etkisini, nasıl fark edileceğini ve azaltmayı anlatmak || Explaining the effect, how you'd notice, and how to soften it
+- O parçanın bulutta çalıştığı için hiç çökmeyeceğini söylemek || Saying it never fails because it runs in the cloud
+- Her parçanın yanına üç yedek çizip konuyu kapatmak || Drawing three spares beside every part and moving on
+why: Örneğin öneri servisi çökerse sayfa önerisiz açılır; ödeme çökerse sipariş beklemeye alınır. || For example, without recommendations the page opens without them; without payments the order is held.
+
+i 2 Basit bir link kısaltma servisi tasarla. || Design a simple link shortener.
++ API ve veri modeli || API and data model
++ Benzersiz kısa kod üretimi || Making unique short codes
++ Cache ve yönlendirme || Cache and redirect
+
+i 3 Bir bildirim sistemini (e-posta, SMS, push) tasarla. || Design a notification system (email, SMS, push).
++ Kuyruk ve kanal başına işçi || A queue, and workers per channel
++ Tekrar önleme, tercih, sınır || No repeats, preferences, limits
++ Sağlayıcı hatası ve izleme || Provider failures and monitoring
+
+i 4 Canlı konum paylaşan bir taksi uygulamasını tasarla. || Design a taxi application with live locations.
++ Ölçek hesabı: araç sayısı x güncelleme sıklığı || Scale: number of cars x update rate
++ Coğrafi index ve bellekte güncel konum || A geographic index and current positions in memory
++ Eşleştirme, tutarlılık, bölge bazında bölme, arıza planı || Matching, consistency, splitting by region, a failure plan
+
+@topic arch-disaster-recovery | Felaket kurtarma | Disaster recovery
+doc: azure/well-architected/reliability/disaster-recovery
+doc: https://sre.google/sre-book/embracing-risk/
+match: failover, RTO, RPO, disaster recovery, multi-region, active-passive, active-active
+
+q 1 RTO neyi anlatır? || What does RTO stand for?
+- Kaybedilebilecek en çok veriyi || The most data that may be lost
+* Ayağa kalkmak için kabul edilen süreyi || The time accepted for coming back up
+- Sunucuların toplam fiyatını || The total price of the servers
+why: "En çok 1 saat kapalı kalabiliriz" RTO'dur. Veri kaybı sınırı RPO'dur. || "We may be down for an hour at most" is the RTO. The limit on data loss is the RPO.
+
+q 1 Felaket kurtarma planı ne zaman denenmelidir? || When should a disaster recovery plan be tried out?
+* Düzenli olarak, felaketten önce || Regularly, before any disaster
+- Yalnızca felaket sırasında || Only during the disaster
+- Plan yazıldıktan on yıl sonra || Ten years after it's written
+why: İlk kez felaket anında denenen plan, unutulan bir şifre yüzünden durabilir. || A plan first tried in a real disaster can stall on a forgotten password.
+
+q 1 Active-passive düzen nedir? || What is an active-passive setup?
+- İki bölge de sürekli trafik alır || Both regions take traffic all the time
+- Tek bölge vardır, yedek yoktur || There's one region and no standby
+* Biri çalışır, diğeri hazır bekler || One works while the other stands by
+why: Active-active'de iki bölge de trafik alır; daha hızlı geçer ama veriyi tutarlı tutmak zordur. || In active-active both take traffic: switching is faster, but keeping data consistent is hard.
+
+q 2 RTO 4 saat, RPO 1 saat. En ekonomik uygun seçenek hangisi? || RTO is 4 hours and RPO 1 hour. Which is the cheapest that fits?
+- İki bölgede tam kapasite active-active || Active-active at full capacity in two regions
+* Saatlik kopya ve hazır kurulum betikleri || Hourly copies and ready setup scripts
+- Haftada bir alınan yedek ve elle kurulum || A weekly backup and setup by hand
+why: Hedefi karşılayan en basit çözümü seç. Betikler (IaC) 4 saatte ortamı kurabilmeli ve bu denenmeli. || Pick the simplest answer that meets the target. The scripts (IaC) must build the environment within 4 hours, and that must be tested.
+
+q 2 Uygulama iki bölgede, ama ikisi de aynı kimlik servisine bağlı ve o tek bölgede. Sorun nedir? || The application is in two regions, but both rely on one identity service in a single region. What is wrong?
+- Kimlik servisi iki bölgeden istek kabul edemez || An identity service can't take requests from two regions
+- Bölgeler arasında kullanıcı adları karışır || User names get mixed up between regions
+* Ortak bağımlılık iki bölgeyi birden düşürür || The shared dependency takes both regions down
+why: Kesinti planı bağımlılık haritasıyla başlar: DNS, kimlik, sır kasası, ödeme. || An outage plan starts from a map of dependencies: DNS, identity, secrets, payments.
+
+q 3 Bölge arızasında otomatik geçiş yerine neden bazen insan onayı istenir? || Why is a person's approval sometimes wanted for a regional failover, not automation?
+* Yanlış alarm, gereksiz veri kaybına yol açabilir || A false alarm may cause needless data loss
+- Otomatik geçiş teknik olarak mümkün değildir || Automatic failover isn't technically possible
+- İnsanlar her zaman makinelerden hızlıdır || People are always faster than machines
+why: Asenkron kopyada son işlemler kaybolur ve geri dönmek zordur. Onay tek tuşa insin, adımlar otomatik olsun. || With asynchronous copies the last changes are lost, and going back is hard. Make approval one button and automate the steps.
+
+q 3 Kurtarma sırasında yeni bölge, gelen bütün trafiği karşılayamadı. Bunu ne önlerdi? || During recovery the new region couldn't take all the traffic. What would have prevented this?
+- Eski bölgeyi daha geç kapatmak || Shutting the old region down later
+* Kapasite ayırmak ve kademeli açmak || Reserving capacity and opening in steps
+- Kullanıcılara e-posta göndermek || Emailing the users
+why: Felakette herkes aynı bölgeye koşar, bulutta boş yer kalmayabilir. Önce kritik işlevleri aç. || In a disaster everyone runs to the same region, and the cloud may have no room. Open the critical features first.
+
+q 4 Yönetim bütün sistemler için "sıfır kesinti, sıfır veri kaybı" istiyor. Nasıl yönlendirirsin? || Management wants "no downtime, no data loss" for every system. How do you steer this?
+- Kabul edip bütün sistemleri iki kez satın alırım || Agree, and buy every system twice
+- Reddedip konuyu bir daha açmam || Refuse, and never raise it again
+* Sistemleri önemine göre gruplayıp her gruba hedef koyarım || Group systems by importance and set a target for each
+why: Ödeme için dakikalar, iç rapor için bir gün uygundur. Her hedefin fiyatını yanına yaz. || Minutes suit payments and a day suits internal reports. Put a price beside each target.
+
+i 2 RTO ve RPO'yu bir örnekle anlat. || Explain RTO and RPO with an example.
++ Biri süre, diğeri veri || One is time, the other data
++ Sayılı örnek || An example with numbers
++ Çözümü bu ikisi belirler || These two decide the solution
+
+i 3 Bir felaket tatbikatını nasıl yürütürsün? || How do you run a disaster drill?
++ Senaryo, kapsam ve durdurma koşulu || Scenario, scope and when to stop
++ Rehberi yazanın dışında biri uygular || Someone other than its author follows the guide
++ Ölçer, eksikleri işe çevirir || Measures, and turns gaps into work
+
+i 4 Bulut sağlayıcısının bütünüyle çökmesine hazırlık yapar mısın? || Would you prepare for a whole cloud provider going down?
++ İhtimal, etki ve maliyeti tartar || Weighs likelihood, impact and cost
++ Çoklu bulutun sürekli bedeli || The constant price of multi-cloud
++ Orta yol: dışarıda yedek ve kurulabilir ortam || Middle way: backups elsewhere and an environment you can rebuild
+
+@topic arch-cloud-cost | Bulut ve maliyet | Cloud and cost
+doc: azure/well-architected/cost-optimization/checklist
+doc: azure/architecture/guide/architecture-styles/microservices
+match: terraform, bicep, serverless, AWS Lambda, Azure Functions, spot instance, aws_, azurerm_
+
+q 1 IaaS, PaaS ve SaaS'ta işletme yükü en az olan hangisidir? || Which of IaaS, PaaS and SaaS leaves you the least to run?
+* SaaS || SaaS
+- IaaS || IaaS
+- PaaS || PaaS
+why: IaaS'ta sunucuyu, PaaS'ta yalnızca uygulamanı yönetirsin. SaaS'ta hazır ürünü kullanırsın. || With IaaS you run the server, with PaaS only your application, and with SaaS you use a finished product.
+
+q 1 Serverless (işlev) ne zaman ekonomiktir? || When is serverless (functions) economical?
+- Yük gece gündüz sabit ve yüksekse || When the load is constant and high day and night
+* Yük düzensiz ve çoğu zaman azsa || When the load is irregular and mostly low
+- Uygulama hiç kullanılmıyorsa bile açık kalsın diye || When an unused application should stay on
+why: Yalnızca çalıştığı süreyi ödersin. Sürekli yüksek yükte ayrılmış sunucu daha ucuzdur. || You pay only while it runs. Under constant high load, reserved servers are cheaper.
+
+q 1 Bulut faturası beklenmedik biçimde arttı. İlk ne gerekir? || The cloud bill has risen unexpectedly. What do you need first?
+- Bütün sunucuları kapatmak || Turn off all the servers
+- Başka bir buluta geçmek || Move to another cloud
+* Maliyeti ekip ve servise göre görmek || See the cost by team and service
+why: Kaynaklara etiket koymadan artışın nereden geldiği bulunamaz. Bütçe alarmı da kur. || Without tags on resources you can't find where the rise came from. Set a budget alert too.
+
+q 2 Altyapıyı kodla (IaC) tanımlamanın mimariye faydası nedir? || What does defining infrastructure as code (IaC) do for the architecture?
+- Sunucuların faturası kendiliğinden yarıya iner || The servers' bill halves by itself
+- Uygulama koduna artık gerek kalmaz || Application code is no longer needed
+* Ortamlar aynı ve yeniden kurulabilir olur || Environments are the same and can be rebuilt
+why: Değişiklik gözden geçirilir, elle yapılan "gizli" ayarlar kaybolur. || Changes are reviewed, and hidden settings made by hand disappear.
+
+q 2 Aynı bölgede çalışan servislerin trafiği ucuz, internete çıkan ve bölgeler arası trafik pahalı. Bu neyi etkiler? || Traffic inside a region is cheap, while traffic to the internet and between regions is dear. What does it affect?
+* Verinin ve onu işleyenin nerede duracağını || Where data and what processes it should live
+- Hangi programlama dilinin seçileceğini || Which programming language is chosen
+- Kullanıcı şifrelerinin uzunluğunu || How long users' passwords are
+why: Buna data gravity denir: büyük veriyi taşımak yerine hesabı onun yanına götür. || This is data gravity: take the computing to large data and don't move it.
+
+q 3 Sabit çalışan 20 sunucu var ve en az iki yıl gerekecek. Hangi ödeme biçimi uygundur? || 20 servers run constantly and will be needed for at least two years. Which way of paying fits?
+- Her saat için liste fiyatı ödemek || Paying the list price by the hour
+* Taahhütlü (reserved) kapasite almak || Buying committed (reserved) capacity
+- Hepsini her an kapanabilen spot sunucuya almak || Moving all to spot servers that may stop at any time
+why: Spot, kesintiye dayanıklı toplu işler içindir. Taahhütten önce boyutları doğru seç. || Spot is for batch work that can stand interruption. Get the sizes right before you commit.
+
+q 3 "Bağımlı kalmayalım" diye bulutun hazır servisleri yasaklandı. Gizli maliyet nedir? || Managed services are banned to "avoid lock-in". What is the hidden cost?
+- Bulut sağlayıcısı hesabı kapatabilir || The provider may close the account
+- Uygulama hiçbir bulutta çalışmaz || The application won't run on any cloud
+* Kuyruk ve veritabanını kendin işletirsin || You run the queue and the database yourself
+why: Çıkış ihtimali ve maliyetini, her gün ödenen işletme emeğiyle karşılaştır. || Compare the chance and cost of leaving with the running effort you pay every day.
+
+q 4 Sipariş başına bulut maliyeti neden toplam faturadan daha iyi bir ölçüdür? || Why is cloud cost per order a better measure than the total bill?
+* Büyümeyi israftan ayırır || It tells growth from waste
+- Her zaman daha düşük bir sayıdır || It's always a lower number
+- Vergiden düşülebilir || It can be deducted from tax
+why: Fatura %30 artarken sipariş %60 arttıysa verimlilik iyileşmiştir. || If the bill rose 30% while orders rose 60%, efficiency has improved.
+
+i 2 Bulutun kendi sunucuna göre artı ve eksilerini say. || List the pros and cons of the cloud against your own servers.
++ Hızlı başlangıç, esneklik || Quick start, flexibility
++ Sürekli gider ve bağımlılık || Running cost and lock-in
++ Sorumluluğun paylaşılması || Shared responsibility
+
+i 3 Bir uygulamanın bulut maliyetini nasıl düşürürsün? || How do you cut an application's cloud cost?
++ Görünürlük ve etiketler || Visibility and tags
++ Boşta kalanlar, boyutlar, otomatik ölçek || Idle resources, sizes, autoscaling
++ Depolama katmanları ve taahhüt || Storage tiers and commitments
+
+i 4 Yeni bir üründe container, serverless ve sanal makine arasında nasıl seçersin? || How do you choose between containers, serverless and virtual machines for a new product?
++ Yük biçimi ve soğuk başlangıç || Load shape and cold starts
++ Ekibin işletme becerisi || The team's operating skills
++ Maliyetin ölçekle değişimi, geçiş kolaylığı || How cost changes with scale, and ease of moving
+
+@topic arch-tech-debt | Teknik borç | Technical debt
+doc: https://martinfowler.com/bliki/TechnicalDebt.html
+doc: azure/well-architected/architect-role/architecture-decision-record
+match: TODO, FIXME, HACK, tech debt, refactor, workaround
+
+q 1 Teknik borç nedir? || What is technical debt?
+- Yazılım lisansı için bankadan alınan kredi || A bank loan for software licences
+- Henüz ödenmemiş sunucu faturaları || Server bills not yet paid
+* Kısa yolun sonradan ödenen bedeli || The later price of a shortcut
+why: Faizi, o koda her dokunduğunda kaybettiğin zamandır. || Its interest is the time you lose each time you touch that code.
+
+q 1 Teknik borç her zaman kötü müdür? || Is technical debt always bad?
+* Hayır, bilerek ve planlı alınabilir || No, it can be taken on knowingly, with a plan
+- Evet, hiçbir koşulda kabul edilmez || Yes, it's never acceptable
+- Hayır, borç zamanla kendiliğinden kapanır || No, it pays itself off over time
+why: Fuara yetişmek için alınan borç, geri ödeme planı varsa mantıklı olabilir. || Debt taken to make a trade fair can be sensible if there's a plan to pay it back.
+
+q 1 Hangisi teknik borcun belirtisidir? || Which is a sign of technical debt?
+- Ekibin yeni bir üye alması || The team getting a new member
+* Küçük değişikliklerin gittikçe uzaması || Small changes taking longer and longer
+- Uygulamanın yeni bir dile çevrilmesi || The application being translated
+why: "Bu düğmeyi eklemek neden iki hafta?" sorusunun cevabı çoğunlukla borçtur. || Debt is often the answer to "why does adding this button take two weeks?"
+
+q 2 Hangi borcu önce ödersin? || Which debt do you pay first?
+- En eski olan ama kimsenin dokunmadığı kodu || The oldest code, which nobody touches
+- Okuması en sıkıcı olan modülü || The module that's dullest to read
+* En sık değişen ve en çok hata çıkanı || What changes most and breaks most
+why: Dokunulmayan kötü kodun faizi yoktur. Git geçmişi ve hata kayıtları sıcak noktaları gösterir. || Bad code nobody touches bears no interest. Git history and bug records show the hot spots.
+
+q 2 Borcu görünür yapmanın iyi yolu hangisi? || What is a good way to make debt visible?
+* Etkisiyle birlikte iş listesine yazmak || Putting it in the backlog with its effect
+- Koda tarihsiz TODO yorumları eklemek || Adding undated TODO comments in the code
+- Ekip toplantısında sözlü olarak anmak || Mentioning it in a team meeting
+why: "Her yayında 3 saat elle iş" gibi yazılan borç, özelliklerle birlikte önceliklendirilebilir. || Written as "3 hours of manual work per release", debt can be ranked alongside features.
+
+q 3 Ekip "3 ay durup her şeyi temizleyelim" diyor. Daha sağlam yol hangisi? || The team says "let's stop for 3 months and clean everything up". What is sounder?
+- Kabul edip bütün özellik geliştirmeyi durdurmak || Agreeing, and stopping all feature work
+* Her işle birlikte, dokunulan yeri iyileştirmek || Improving what you touch as part of each job
+- Temizliği tamamen yasaklayıp özelliğe odaklanmak || Banning clean-up and focusing on features
+why: Düzenli bir pay (örneğin %20) ve net hedefli büyük işler birlikte yürür. Üç aylık duruşlar çoğu zaman yarıda kesilir. || A regular share (say 20%) goes along with larger, clearly aimed jobs. Three-month stops are often cut short.
+
+q 3 Kullandığınız framework sürümünün desteği 8 ay sonra bitiyor. Bu neden mimari borçtur? || Support for your framework version ends in 8 months. Why is this architectural debt?
+- Yeni sürümlerin adları daha uzundur || The new versions have longer names
+- Eski sürüm o gün çalışmayı durdurur || The old version stops working that day
+* Güvenlik yaması kesilir, geçiş gittikçe zorlaşır || Security patches end and moving gets harder
+why: Küçük ve sık yükseltme, birkaç büyük sürümü birden atlamaktan ucuzdur. Takvime koy. || Small, frequent upgrades are cheaper than jumping several major versions. Put them in the calendar.
+
+q 4 Yönetime borç ödemek için zaman ayırtmanın en etkili yolu hangisi? || What is the most effective way to get management to give time for paying debt?
+- Kodun güzelliğini örneklerle anlatmak || Explaining the beauty of code with examples
+* Borcun teslim süresine ve kesintiye etkisini göstermek || Showing its effect on delivery time and outages
+- İzin istemeden bütün planı değiştirmek || Changing the whole plan without asking
+why: "Ödeme modülündeki işler iki kat sürüyor, düzeltmek 3 hafta, kazanç ayda 5 gün" gibi konuş. || Talk like this: "Work in payments takes twice as long; the fix is 3 weeks and saves 5 days a month."
+
+i 2 Teknik borcu teknik olmayan birine anlat. || Explain technical debt to someone who isn't technical.
++ Kredi ve faiz benzetmesi || The loan and interest comparison
++ Somut örnek || A concrete example
++ Her borç kötü değildir || Not all debt is bad
+
+i 3 Bilerek teknik borç aldığın bir durumu anlat. || Describe a time you took on technical debt on purpose.
++ Neden ve hangi sınırla || Why, and within what limits
++ Kaydedip geri ödeme koşulunu yazdı || Recorded it, with when to pay it back
++ Sonucu ve dersi || The result and the lesson
+
+i 4 Birkaç ekibin borcunu şirket düzeyinde nasıl yönetirsin? || How do you manage several teams' debt at company level?
++ Ortak ölçüler: teslim süresi, hata oranı || Shared measures: lead time, failure rate
++ Ekip kararı ile ortak platform işlerini ayırır || Separates team decisions from shared platform work
++ Düzenli gözden geçirme ve ayrılan pay || Regular reviews and a set share of time

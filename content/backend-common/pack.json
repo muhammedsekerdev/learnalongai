@@ -1,0 +1,25 @@
+{
+  "id": "backend-common",
+  "version": "0.1.0",
+  "title": {
+    "tr": "Backend ortak konular",
+    "en": "Backend essentials"
+  },
+  "target": "HTTP (RFC 9110), OpenAPI 3.2",
+  "checked": "2026-12-30",
+  "docs": "https://learn.microsoft.com/en-us/",
+  "branches": [
+    {
+      "id": "rest-api",
+      "tr": "REST API tasarımı",
+      "en": "REST API design",
+      "needs": []
+    },
+    {
+      "id": "operations",
+      "tr": "Canlı ortam ve sorun giderme",
+      "en": "Production and troubleshooting",
+      "needs": ["rest-api"]
+    }
+  ]
+}

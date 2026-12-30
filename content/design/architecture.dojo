@@ -1,0 +1,352 @@
+@topic solid | SOLID | SOLID
+doc: dotnet/architecture/modern-web-apps-azure/architectural-principles
+match: NotSupportedException, NotImplementedException, NotImplementedError, UnsupportedOperationException, BadMethodCallException
+
+q 1 SOLID'in S harfi (single responsibility) ne der? || What does the S in SOLID (single responsibility) say?
+- Bir sınıfın içinde yalnızca tek metot olmalı || A class should have only a single method in it
+* Bir sınıfın değişmek için tek nedeni olmalı || A class should have one reason to change
+- Bir projede tek sınıf olmalı || A project should have one class
+why: Fatura hesaplayan sınıf aynı zamanda PDF çiziyorsa iki ayrı nedenle değişir. || A class that works out invoices and also draws PDFs changes for two reasons.
+
+q 1 Hangi sınıf adı tek sorumluluğa en yakın görünüyor? || Which class name looks closest to a single responsibility?
+* InvoiceCalculator || InvoiceCalculator
+- OrderAndMailAndPdfManager || OrderAndMailAndPdfManager
+- Helper || Helper
+why: Adında "ve" gereken ya da adı hiçbir şey söylemeyen sınıf çoğunlukla fazla iş yapar. || A class that needs an "and" in its name, or whose name says nothing, usually does too much.
+
+q 1 Open/closed ilkesi ne önerir? || What does the open/closed principle advise?
+- Kaynak kodu herkese açmayı || Opening the source code to everyone
+- Yazılan sınıfları bir daha hiç değiştirmemeyi || Never changing a class once it's written
+* Yeni davranışı var olan kodu bozmadan eklemeyi || Adding behaviour without breaking existing code
+why: Yeni indirim türünü yeni bir sınıfla eklersin, çalışan hesap koduna dokunmazsın. || You add a new kind of discount as a new class and leave the working code alone.
+
+q 2 Bu kod hangi ilkeyi zorlar? || Which principle does this code strain?
+| function fee(type) {
+|   if (type == "card") return 2
+|   if (type == "transfer") return 0
+|   throw Error("unknown type")
+| }
+- Liskov substitution || Liskov substitution
+* Open/closed || Open/closed
+- Interface segregation || Interface segregation
+why: Her yeni tür bu metodu değiştirir. Tür az ve sabitse yine de sorun değildir. || Each new type changes this method. With few, fixed types that's still fine.
+
+q 2 Dependency inversion için hangisi doğrudur? || Which is true of dependency inversion?
+* İş kodu soyutlamaya bağımlı olur, ayrıntıya değil || Business code depends on an abstraction, not on details
+- Alt sınıf üst sınıfı oluşturur || The subclass creates the parent
+- Bağımlılıklar açılışta ters sırayla yüklenir || Dependencies are loaded in reverse order at startup
+why: OrderService, IOrderStore'u bilir. SQL kullanan sınıf ise bu interface'i uygular. || OrderService knows IOrderStore, and the class that uses SQL implements that interface.
+
+q 3 Dependency inversion ile dependency injection aynı şey midir? || Are dependency inversion and dependency injection the same?
+- Evet, iki ad da aynı şeyi anlatır || Yes, both names mean the same
+- Hayır, ikisi birbirinin tersidir || No, they are opposites
+* Hayır, biri ilke, diğeri teknik || No, one is a principle, the other a technique
+why: Injection, bağımlılığı dışarıdan vermektir. Somut SqlStore'u enjekte edersen injection vardır ama inversion yoktur. || Injection passes the dependency in. Inject a concrete SqlStore and you have injection without inversion.
+
+q 3 ReadOnlyFileStore, IStore.Save içinde "desteklenmiyor" hatası fırlatıyor. Hangi ilkeler bozuluyor? || ReadOnlyFileStore throws a "not supported" error from IStore.Save. Which principles suffer?
+- Single responsibility ve open/closed || Single responsibility and open/closed
+* Liskov ve interface segregation || Liskov and interface segregation
+- Sadece dependency inversion || Only dependency inversion
+why: IStore bekleyen kod Save'e güvenir. IReader ve IWriter diye ayırırsan sorun kalmaz. || Code that expects an IStore relies on Save. Split it into IReader and IWriter and the problem goes.
+
+q 4 SOLID'i her sınıfa en katı haliyle uygulamanın bedeli nedir? || What does applying SOLID at its strictest to every class cost?
+* Çok sayıda küçük parça ve zor izlenen akış || Many small pieces and a flow that is hard to follow
+- Uygulamanın artık test edilememesi || An application that can't be tested any more
+- Derleyicinin ürettiği uyarılar || Warnings from the compiler
+why: İlkeler değişimi ucuzlatmak içindir. Değişmeyen yerde soyutlama sadece yük olur. || The principles make change cheap. Where nothing changes, an abstraction is only weight.
+
+i 2 SOLID ilkelerini birer cümleyle anlat. || Explain each SOLID principle in a sentence.
++ S ve O: tek sorumluluk; değiştirmeden genişletme || S and O: one responsibility; extending without modifying
++ L ve I: alt tip yerine geçebilmeli; küçük interface'ler || L and I: subtypes can stand in; small interfaces
++ D: soyutlamaya bağımlılık || D: depending on abstractions
+
+i 3 Kendi projenden, bir SOLID ilkesinin işine yaradığı bir örnek ver. || Give an example from your own work where a SOLID principle helped.
++ Somut bir sorunla başlar || Starts from a concrete problem
++ Hangi ilkenin nasıl uygulandığını söyler || Says which principle was applied and how
++ Kazancı anlatır: kolay test, kolay değişim gibi || Tells the gain, such as easier tests or changes
+
+i 4 Ekipte biri her şeye interface istiyor, diğeri hiç istemiyor. Nasıl bir kural koyarsın? || One teammate wants interfaces for everything, another for nothing. What rule do you set?
++ Dış sistem, değişen davranış ve test sınırında interface || Interfaces at outside systems, varying behaviour and test boundaries
++ Gerisinde somut sınıf, ihtiyaç doğunca çıkarma || Concrete classes elsewhere, extracting one when the need comes
++ Kararı yazılı hale getirir ve örnekle gösterir || Writes the decision down and shows it with an example
+
+@topic layered-architecture | Katmanlı mimari | Layered architecture
+doc: dotnet/architecture/modern-web-apps-azure/common-web-application-architectures
+match: ControllerBase, OrderService, OrderRepository, OrderController, Dto, layered architecture
+
+q 1 Katmanlı mimari ne demektir? || What does layered architecture mean?
+- Uygulamayı birden çok sunucuya kurmak || Installing the application on several servers
+- Sınıfları iç içe tanımlamak || Defining classes inside each other
+* Kodu yaptığı işe göre gruplara ayırmak || Splitting code into groups by the work it does
+why: Bir restoran gibi düşün: garson siparişi alır, aşçı pişirir, depo malzemeyi verir. Herkes kendi işini yapar. || Think of a restaurant: the waiter takes the order, the cook cooks, the store hands out ingredients. Each does its own job.
+
+q 1 Bir web API'de HTTP isteğini ilk karşılayan katman hangisidir? || Which layer of a web API meets the HTTP request first?
+* Controller (sunum katmanı) || Controller (presentation layer)
+- Service (iş katmanı) || Service (business layer)
+- Repository (veri katmanı) || Repository (data layer)
+why: Yol çoğunlukla şöyledir: controller, service, repository, veritabanı. Cevap aynı yoldan döner. || The usual path is controller, service, repository, database. The answer comes back the same way.
+
+q 1 "Stok yoksa sipariş verilemez" kuralı nereye yazılır? || Where does the rule "no order without stock" go?
+- Controller'a || In the controller
+* Service'e || In the service
+- Yapılandırma dosyasına || In the configuration file
+why: Bu bir iş kuralıdır. Service'te durursa API, arka plan işi ya da başka bir ekran aynı kuralı kullanır. || It's a business rule. In the service, the API, a background job or another screen all use the same rule.
+
+q 1 Siparişi veritabanından okuyan kod hangi katmana aittir? || Which layer does the code that reads an order from the database belong to?
+- Sunum katmanı || Presentation layer
+- İş katmanı || Business layer
+* Veri erişim katmanı || Data access layer
+why: SQL ya da ORM sorgusu orada durur. Diğer katmanlar "siparişi getir" der, nasıl geldiğini bilmez. || The SQL or ORM query sits there. Other layers say "get the order" without knowing how.
+
+q 2 Bu controller'da hangi satır yanlış yerdedir? || Which part of this controller is in the wrong place?
+| // POST /orders
+| create(request) {
+|   order = request.body
+|   if (order.total > 1000) order.total *= 0.9
+|   service.create(order)
+|   return response(201)
+| }
+* İndirim hesabı || The discount
+- Servis çağrısı || The call to the service
+- 201 cevabı || The 201 response
+why: İndirim iş kuralıdır, service'e taşınmalı. Controller isteği alır, servisi çağırır, HTTP cevabını seçer. || The discount is a business rule and belongs in the service. A controller takes the request, calls the service and picks the HTTP answer.
+
+q 2 Service metodu neden HTTP cevabı (örneğin 404) döndürmemeli? || Why shouldn't a service method return an HTTP response, such as a 404?
+- Service sınıfları hiçbir zaman değer döndüremez || Service classes can never return a value
+* Service HTTP'den haberdar olmamalı || The service shouldn't know about HTTP
+- 404 yalnızca GET isteklerinde vardır || 404 only exists for GET requests
+why: Aynı servisi bir arka plan işi de çağırabilir, orada HTTP yoktur. Sonucu döndür, 404'ü controller seçsin. || A background job may call the same service, with no HTTP there. Return the result and let the controller choose 404.
+
+q 3 Entity yerine DTO döndürmenin asıl nedeni nedir? || What is the main reason to return a DTO rather than the entity?
+- DTO veritabanına daha hızlı yazılır || A DTO is written to the database faster
+- Entity'ler hiçbir şekilde JSON'a çevrilemez || Entities can't be turned into JSON in any way
+* API sözleşmesini tablodan ayırmak || To keep the API's contract apart from the table
+why: Kolon eklenince API değişmez, şifre özeti gibi alanlar da yanlışlıkla dışarı çıkmaz. || A new column doesn't change the API, and fields such as the password hash don't get out by mistake.
+
+q 4 Klasik üç katmanda (UI, iş, veri) derleme bağımlılığının zayıf yanı nedir? || What is the weak side of compile-time dependencies in the classic three layers (UI, business, data)?
+- UI katmanı hiçbir şeye bağlı değildir || The UI layer depends on nothing
+* En önemli kod olan iş katmanı veri katmanına bağlıdır || The business layer, the most important code, depends on the data layer
+- Üç katmanın her biri mutlaka ayrı bir sunucu gerektirir || Each of the three layers must have a server of its own
+why: Veri erişimi değişince iş kodu da etkilenir. Clean Architecture bu oku ters çevirir. || When data access changes, business code feels it. Clean Architecture turns that arrow around.
+
+i 2 Controller, service ve repository ne iş yapar? Bir sipariş örneğiyle anlat. || What do a controller, a service and a repository do? Explain with an order.
++ Controller: isteği alır, HTTP cevabını döner || Controller: takes the request and returns the HTTP answer
++ Service: stok ve indirim gibi kuralları uygular || Service: applies rules such as stock and discounts
++ Repository: siparişi okur ve kaydeder || Repository: reads and saves the order
+
+i 3 Katmanlı mimarinin faydaları ve maliyeti nedir? Küçük bir projede kullanır mısın? || What are the gains and costs of layered architecture? Would you use it in a small project?
++ Değişiklik ve test kolaylaşır, kodun yeri bellidir || Changes and tests get easier, and code has a known place
++ Küçük işler için fazladan sınıf ve aktarma kodu getirir || Small jobs get extra classes and code that only passes things on
++ Projenin boyutuna ve ömrüne göre karar verir || Decides by the project's size and lifetime
+
+# pdf 49
+i 4 İş mantığı ile veritabanı erişimi iç içe geçmiş büyük bir servisi, davranışını bozmadan nasıl düzenlersin? || How do you clean up a large service that mixes business logic with database access, without breaking its behaviour?
++ Önce şu anki davranışı testlerle sabitler || First pins down the current behaviour with tests
++ Küçük adımlarla ilerler: veri erişimini, sonra kuralları ayırır || Goes in small steps: separates data access, then the rules
++ Her adımı ayrı yayınlar, izler ve geri alabilir || Releases each step on its own, watches it and can go back
+
+@topic clean-architecture | Clean Architecture | Clean Architecture
+doc: dotnet/architecture/modern-web-apps-azure/common-web-application-architectures
+match: Domain, Infrastructure, UseCase, Entities, UseCases
+
+q 1 Clean Architecture'da merkezde ne vardır? || What is at the centre of Clean Architecture?
+* İş kuralları ve entity'ler || Business rules and entities
+- Veritabanı ve tabloları || The database and its tables
+- Web arayüzü || The web interface
+why: Veritabanı ve arayüz değişebilir ayrıntılardır, uygulamanın asıl değeri kurallarıdır. || The database and the interface are details that can change; the rules are what the application is worth.
+
+q 1 Bağımlılıklar hangi yöne bakar? || Which way do dependencies point?
+- İçeriden dışarıya || From the inside out
+* Dışarıdan içeriye || From the outside in
+- Her iki yöne || Both ways
+why: Dış katman (web, veritabanı) içi bilir. İçteki kod dıştakinin adını bile bilmez. || The outer layer (web, database) knows the inner one. Inner code doesn't even know the outer one's name.
+
+q 2 OrderRepository interface'i ve onu ORM ile uygulayan sınıf nerede durur? || Where do the OrderRepository interface and the class that implements it with an ORM go?
+- İkisi de Infrastructure'da || Both in Infrastructure
+- İkisi de web projesinde || Both in the web project
+* Interface içeride, uygulama Infrastructure'da || The interface inside, the implementation in Infrastructure
+why: İç katman ihtiyacını interface ile söyler, dış katman onu karşılar. Oku ters çeviren budur. || The inner layer states its need as an interface and the outer one meets it. That turns the arrow around.
+
+q 2 Domain katmanında hangi bağımlılığı görmek seni şaşırtmalı? || Which dependency should surprise you in the Domain layer?
+* Veritabanı sürücüsü || A database driver
+- Hiç bağımlılık olmaması || No dependencies at all
+- Kendi ortak tiplerinin paketi || A package of your own shared types
+why: Veritabanı bir altyapı ayrıntısıdır. Domain'e girerse iş kuralları ona bağlanır. || The database is an infrastructure detail. In Domain it would tie the business rules to it.
+
+q 2 Interface'i uygulamasına bağlayan DI kaydı genelde nerede yapılır? || Where is the interface usually tied to its implementation in DI?
+- Domain'deki entity sınıflarının içinde || Inside the entity classes in Domain
+* Uygulamanın giriş noktasında || At the application's entry point
+- Her use case'in içinde || Inside each use case
+why: Buna composition root denir. Parçaların birleştiği tek yer orasıdır. || That's the composition root, the one place where the parts are put together.
+
+q 3 Katmanlı mimari ile Clean Architecture arasındaki temel fark nedir? || What is the basic difference between layered and Clean Architecture?
+- Clean Architecture'da controller yoktur || Clean Architecture has no controllers
+- Katmanlı mimaride hiçbir test yazılamaz || Layered architecture can't be tested at all
+* İş kodu artık veri erişimine bağımlı değildir || Business code no longer depends on data access
+why: Klasik katmanlarda iş katmanı veri katmanını tanır. Clean'de veri katmanı işin interface'ini uygular. || In classic layers business knows the data layer. In Clean the data layer implements the business side's interface.
+
+q 3 Bu entity'nin zayıf yanı nedir? || What is weak about this entity?
+| class Order {
+|   status  // anyone can set it
+|   total   // anyone can set it
+| }
+* Kural taşımıyor, herkes geçersiz duruma getirebilir || It holds no rules, and anyone can make it invalid
+- Id alanı tanımlanmadığı için hiç derlenmez || It doesn't compile, as no Id field is declared
+- ORM'ler alanı olan sınıfları desteklemez || ORMs don't support classes with fields
+why: Buna anemic model denir. Pay() ve Cancel() gibi metotlarla kuralı entity'nin içine koyabilirsin. || That's an anemic model. Methods such as Pay() and Cancel() put the rules inside the entity.
+
+q 4 Üç ekranlı, kuralsız bir CRUD uygulaması için dört projeli Clean Architecture nasıl bir seçimdir? || What kind of choice is a four-project Clean Architecture for a CRUD application with three screens and no rules?
+- Her projede doğru başlangıçtır || It's the right start for every project
+* Çoğunlukla gereksiz karmaşıklıktır || It's mostly needless complexity
+- Teknik olarak imkansızdır || It's technically impossible
+why: Korunacak iş kuralı yoksa ayrımın kazancı da yoktur. Tek projeyle başlayıp büyüdükçe ayırabilirsin. || With no business rules to protect there's little to gain. Start with one project and split it as it grows.
+
+i 2 Clean Architecture'ın temel fikrini anlat. || Explain the basic idea of Clean Architecture.
++ İş kuralları merkezdedir || Business rules are at the centre
++ Bağımlılıklar içeri doğrudur || Dependencies point inwards
++ Veritabanı ve web değiştirilebilir ayrıntılardır || The database and the web are details you can change
+
+i 3 İç katman veritabanını bilmiyorsa siparişi nasıl kaydediyor? || If the inner layer doesn't know the database, how does it save an order?
++ İçeride tanımlı bir interface'i çağırır || It calls an interface defined inside
++ Infrastructure bu interface'i uygular || Infrastructure implements that interface
++ DI, çalışma anında uygulamayı verir || DI supplies the implementation at run time
+
+i 4 Clean Architecture ile vertical slice arasında nasıl karar verirsin? || How do you decide between Clean Architecture and vertical slices?
++ Clean: ortak ve zengin iş kuralları varsa güçlüdür || Clean: strong when there are rich, shared business rules
++ Vertical slice: her özelliği tek yerde tutar, bağımsız değişim kolaydır || Vertical slices: each feature in one place, easy to change alone
++ Ekip, kuralların karmaşıklığı ve değişim sıklığına bakar; karma kullanımı bilir || Looks at the team, the rules' complexity and how often things change, and knows they can be mixed
+
+@topic repository-unit-of-work | Repository ve Unit of Work | Repository and unit of work
+doc: dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/infrastructure-persistence-layer-design
+doc: https://martinfowler.com/eaaCatalog/repository.html
+match: IRepository, Repository, IUnitOfWork, UnitOfWork, getRepository, EntityManager
+
+q 1 Repository ne işe yarar? || What is a repository for?
+- Kullanıcı arayüzünü ekrana çizmeye || Drawing the user interface on the screen
+- Şifreleri saklamaya || Storing passwords
+* Veri erişim kodunu tek yerde toplamaya || Keeping data access code in one place
+why: Service "siparişi getir" der; sorgunun nasıl yazıldığını repository bilir. || The service says "get the order", and the repository knows how the query is written.
+
+q 1 Unit of Work ne sağlar? || What does a unit of work give you?
+* Birden çok değişikliğin birlikte kaydedilmesini || Several changes saved together
+- Her değişikliğin hemen kaydedilmesini || Each change saved at once
+- Çalışma saatlerinin takibini || Tracking of working hours
+why: Sipariş eklenip stok düşülemezse ikisi de kaydedilmez. || If the order goes in but the stock can't be reduced, neither is saved.
+
+q 2 Her repository metodu kendi içinde commit yaparsa ne kaybedersin? || What do you lose if each repository method commits by itself?
+- Verileri okuyabilmeyi || Being able to read data
+- Şema migration'larını kullanabilmeyi || Being able to use schema migrations
+* İki işlemi birlikte geri alabilmeyi || Being able to undo two operations together
+why: Sipariş kaydedilir, stok güncellemesi hata verirse yarım kalır. İş bitince bir kez commit et. || The order is saved, and if the stock update fails the work is left half done. Commit once at the end.
+
+q 2 Hangi repository metodu amacını daha iyi anlatır? || Which repository method states its purpose better?
+* getUnpaidOrders(customerId) || getUnpaidOrders(customerId)
+- getData(filter1, filter2, x) || getData(filter1, filter2, x)
+- execute(sql) || execute(sql)
+why: İşin diliyle adlandırılan metot okunur, testte taklidi de kolaydır. || A method named in the language of the business reads well and is easy to fake in a test.
+
+q 2 Çoğu ORM'in oturumu (session, context) hangi deseni zaten uygular? || Which pattern does the session (or context) of most ORMs already implement?
+- Observer || Observer
+- Singleton || Singleton
+* Unit of Work || Unit of work
+why: Değişiklikleri biriktirir ve hepsini tek transaction'da yazar. || It collects the changes and writes them all in one transaction.
+
+q 3 Repository'nin henüz çalışmamış bir sorgu (query builder) döndürmesinin sakıncası nedir? || What is the drawback of a repository that returns a query not yet run (a query builder)?
+- Böyle bir sorgu hiç çalıştırılamaz || Such a query can never be run
+* Sorgu mantığı yine üst katmanlara dağılır || Query logic spreads to the upper layers again
+- Kayıtlar veritabanından her zaman iki kez okunur || Records are always read from the database twice
+why: Çağıran her yere yeni koşul ekler, hangi sorgunun nerede çalıştığı belirsizleşir. || Callers add conditions everywhere, and it gets unclear which query runs where.
+
+q 3 DDD'de repository hangi düzeyde tanımlanır? || At which level is a repository defined in DDD?
+- Her tablo için bir tane || One for each table
+- Her ekran için bir tane || One for each screen
+* Her aggregate root için bir tane || One for each aggregate root
+why: OrderLine tek başına kaydedilmez; Order üzerinden değişir ki kurallar korunsun. || An OrderLine isn't saved alone; it changes through the Order, so the rules hold.
+
+q 4 ORM kullanan bir projede her tablo için genel (generic) bir repository yazmanın en zayıf yanı nedir? || What is weakest about a generic repository for every table in a project that uses an ORM?
+- ORM ile interface birlikte kullanılamaz || Interfaces can't be used together with an ORM
+* ORM'in yaptığını tekrar sarar, işin dilini konuşmaz || It wraps what the ORM does and doesn't speak the business's language
+- Veritabanı aynı anda tek repository'ye izin verir || The database allows only one repository at a time
+why: getUnpaidOrders gibi anlamlı metotlar ya da test sınırı getiriyorsa ek katman değerlidir. || The extra layer is worth it when it brings meaningful methods like getUnpaidOrders, or a test boundary.
+
+i 2 Repository deseni nedir, neden kullanılır? || What is the repository pattern, and why is it used?
++ Veri erişimini iş kodundan ayırır || It separates data access from business code
++ Sorgular tek yerde durur, tekrar azalır || Queries are in one place and repeat less
++ Testte sahtesi verilebilir || A fake can take its place in tests
+
+i 3 ORM kullanırken ayrıca repository yazar mısın? || Would you write repositories when you already use an ORM?
++ ORM'in bu desenlerin çoğunu zaten sağladığını bilir || Knows the ORM already provides most of these patterns
++ Yazmak için neden sayar: karmaşık sorgular, test sınırı, DDD || Names reasons to: complex queries, a test boundary, DDD
++ Yazmamak için neden sayar: ek kod, gizlenen özellikler || Names reasons not to: more code, hidden features
+
+i 4 Bir iş hem veritabanına yazıyor hem mesaj kuyruğuna olay gönderiyor. Unit of Work yeterli mi? || A job writes to the database and sends an event to a message queue. Is a unit of work enough?
++ Hayır, transaction kuyruğu kapsamaz || No, the transaction doesn't cover the queue
++ Outbox: olayı aynı transaction'da tabloya yazar || Outbox: writes the event to a table in the same transaction
++ Ayrı bir süreç gönderir, alıcı tekrarlara dayanıklı olmalıdır || A separate process sends it, and the receiver has to cope with repeats
+
+@topic cqrs | CQRS | CQRS
+doc: azure/architecture/patterns/cqrs
+match: IRequest, IRequestHandler, MediatR, CommandHandler, QueryHandler, CreateOrderCommand, CommandBus, QueryBus
+
+q 1 CQRS'te command ne yapar? || What does a command do in CQRS?
+- Veri okur || Reads data
+* Veri değiştirir || Changes data
+- Veritabanını yedekler || Backs up the database
+why: Command değiştirir (sipariş oluştur), query okur (siparişleri listele). || A command changes (create an order); a query reads (list the orders).
+
+q 1 Hangisi bir query'dir? || Which one is a query?
+* GetOrderById || GetOrderById
+- CancelOrder || CancelOrder
+- CreateOrder || CreateOrder
+why: Query sistemin durumunu değiştirmez. Aynı query'yi on kez çalıştırmak zararsızdır. || A query doesn't change the system's state. Running the same one ten times does no harm.
+
+q 2 Okuma ve yazma için ayrı model kullanmanın basit bir faydası nedir? || What is a simple gain of separate models for reading and writing?
+- Veritabanına gerek kalmaz || You no longer need a database
+- Kullanıcıların giriş yapması artık gerekmez || Users no longer have to sign in
+* Liste ekranı sadece gereken alanları çeker || A list screen fetches only the fields it needs
+why: Okuma tarafı DTO'ya doğrudan select yapar, yazma tarafı kurallı entity ile çalışır. || The read side selects straight into a DTO, and the write side works with entities that have rules.
+
+q 2 CQRS kullanmak için iki ayrı veritabanı şart mıdır? || Does CQRS require two separate databases?
+- Evet, her zaman || Yes, always
+* Hayır, tek veritabanı yeter || No, one database is enough
+- Yalnızca bulutta || Only in the cloud
+why: En basit hali, aynı veritabanı üzerinde ayrı command ve query sınıflarıdır. || Its simplest form is separate command and query classes over the same database.
+
+q 2 CreateOrder command'ı için uygun dönüş değeri hangisi? || Which return value fits a CreateOrder command?
+* Oluşan siparişin Id'si || The new order's Id
+- Müşterinin bütün siparişleri || All of the customer's orders
+- Ürün kataloğunun son hali || The latest product catalogue
+why: Command işi yapar ve en fazla küçük bir sonuç döner. Liste gerekiyorsa ayrı bir query çalıştır. || A command does the work and returns a small result at most. For a list, run a separate query.
+
+q 3 Okuma ve yazma veritabanları ayrıysa kullanıcı neyle karşılaşabilir? || What may a user run into when the read and write databases are separate?
+- Kaydettiği veri kalıcı olarak silinir || The saved data is deleted for good
+- Aynı kayıt veritabanında iki kez oluşur || The same record is created twice in the database
+* Az önce kaydettiğini bir süre göremeyebilir || They may not see what they just saved for a while
+why: Buna eventual consistency denir. Okuma tarafı olaylarla kısa bir gecikmeyle güncellenir. || That's eventual consistency. The read side is updated through events, a little later.
+
+q 3 CQRS ile mediator kütüphaneleri (MediatR gibi) için hangisi doğru? || Which is true of CQRS and mediator libraries (such as MediatR)?
+- Mediator olmadan CQRS yapılamaz || CQRS can't be done without a mediator
+* Mediator bir araçtır, CQRS onsuz da yapılır || A mediator is a tool, and CQRS works without it
+- İkisi aynı şeyin iki adıdır || They're two names for the same thing
+why: Command ve query sınıflarını doğrudan çağırmak da CQRS'tir. || Calling command and query classes directly is CQRS too.
+
+q 4 Hangi sistem için ayrı okuma ve yazma deposu en az anlamlıdır? || For which system do separate read and write stores make the least sense?
+* Az kullanıcılı, basit kurallı bir ayar ekranı || A settings screen with few users and simple rules
+- Okuması yazmasından yüz kat fazla bir katalog || A catalogue read a hundred times more than written
+- Karmaşık kurallı ve çok raporlu bir sipariş sistemi || An order system with complex rules and many reports
+why: Senkronizasyon ve gecikme maliyeti, basit CRUD'da hiçbir kazanç getirmez. || The cost of syncing and delay brings nothing to simple CRUD.
+
+i 2 CQRS nedir? Command ile query'ye birer örnek ver. || What is CQRS? Give an example of a command and a query.
++ Okuma ve yazma işlemlerini ayırır || It separates reads from writes
++ Command örneği: sipariş oluşturmak || A command example: creating an order
++ Query örneği: siparişleri listelemek || A query example: listing orders
+
+i 3 CQRS'in getirdiği kazanç ve maliyet nedir? || What does CQRS bring, and what does it cost?
++ Okuma ve yazma ayrı ayrı iyileştirilebilir || Reads and writes can be improved separately
++ Daha çok sınıf ve karmaşıklık getirir || It brings more classes and complexity
++ Basit CRUD için önermez || Doesn't suggest it for simple CRUD
+
+i 4 Ayrı okuma modeli olan bir sistemde kullanıcı kaydettiği siparişi listede göremiyor. Nasıl ele alırsın? || In a system with a separate read model a user can't see the order they just saved. How do you handle it?
++ Gecikmenin beklenen mi yoksa takılmış bir güncelleme mi olduğunu ölçer || Measures whether it's the expected delay or a stuck update
++ Kaydın hemen ardından yazma tarafından okur ya da arayüzde bekliyor gösterir || Reads from the write side right after saving, or shows it as pending
++ Güncelleme hatalarını tekrar dener, okuma modeli yeniden kurulabilir || Retries failed updates, and the read model can be rebuilt

@@ -1,0 +1,475 @@
+@topic arch-cap-consistency | CAP ve tutarlılık | CAP and consistency
+doc: azure/architecture/guide/technology-choices/data-store-overview
+doc: https://martinfowler.com/articles/patterns-of-distributed-systems/
+match: eventual consistency, quorum, ConsistencyLevel, CAP, linearizable, ReadConcern, WriteConcern
+
+q 1 Eventual consistency ne demektir? || What does eventual consistency mean?
+- Veriler hiçbir zaman aynı olmaz || The data never becomes the same
+* Kopyalar bir süre sonra aynı olur || The copies become the same after a while
+- Veriler her an her yerde aynıdır || The data is the same everywhere at every moment
+why: Bir fotoğrafı paylaşınca arkadaşının birkaç saniye sonra görmesi gibidir. || It's like sharing a photo and a friend seeing it a few seconds later.
+
+q 1 CAP'teki P (partition tolerance) neyi anlatır? || What does the P in CAP (partition tolerance) mean?
+* Ağ kopsa da çalışmaya devam etmeyi || Going on working when the network is cut
+- Tabloların diskte parçalara bölünmesini || Tables being split into parts on disk
+- Programın birden çok işlemci kullanmasını || A program using more than one processor
+why: Dağıtık bir sistemde ağ kopması er geç yaşanır, bu yüzden P'den vazgeçilemez. || In a distributed system the network will be cut sooner or later, so you can't give up P.
+
+q 1 Ağ koptuğunda CAP hangi ikisi arasında seçim yaptırır? || When the network is cut, which two does CAP make you choose between?
+- Hız ile düşük maliyet arasında || Speed and low cost
+- Güvenlik ile kullanım kolaylığı arasında || Security and ease of use
+* Tutarlılık ile erişilebilirlik arasında || Consistency and availability
+why: Ya eski veri riskiyle cevap verirsin ya da doğru cevabı veremediğin için hata dönersin. || You either answer and risk stale data, or return an error because you can't be sure.
+
+q 2 Hangi veri için kısa süreli eskilik en kolay kabul edilir? || For which data is brief staleness easiest to accept?
+- Hesaptan çekilebilecek para tutarı || The amount that can be withdrawn from an account
+* Bir gönderinin beğeni sayısı || The number of likes on a post
+- Son kalan koltuğun satılıp satılmadığı || Whether the last seat has been sold
+why: Seçim sistem için değil, veri ve işlem bazında yapılır. || The choice is made per piece of data and operation, not for the whole system.
+
+q 2 3 kopyada yazma 2, okuma 2 kopyadan onay bekliyor. Bu neyi sağlar? || With 3 copies, writes wait for 2 and reads for 2. What does this give?
+- Yazmaların hiçbir zaman başarısız olmamasını || Writes that never fail
+- Okumaların tek kopyadan okumak kadar hızlı olmasını || Reads as fast as from a single copy
+* Okumanın son yazmayı gören bir kopyaya denk gelmesini || A read that meets a copy with the latest write
+why: 2 + 2 > 3 olduğu için iki küme en az bir kopyada kesişir. Buna quorum denir. || As 2 + 2 > 3, the two sets share at least one copy. This is called a quorum.
+
+q 3 PACELC, CAP'e neyi ekler? || What does PACELC add to CAP?
+* Ağ sağlamken de gecikme ile tutarlılık arasında seçim olduğunu || That you choose between latency and consistency even with a healthy network
+- Ağ kopmalarının uygun donanımla tamamen önlenebileceğini || That network cuts can be fully prevented with the right hardware
+- Tutarlılığın yalnızca ilişkisel veritabanlarında mümkün olduğunu || That consistency is only possible in relational databases
+why: Uzak bölgedeki kopyadan onay beklemek her yazmaya onlarca milisaniye ekler. || Waiting for a copy in a distant region adds tens of milliseconds to each write.
+
+q 3 Kullanıcı yorumunu yazıyor, sayfa yenilenince göremiyor. Bütün sistemi güçlü tutarlı yapmadan çözüm? || A user posts a comment and can't see it after a refresh. What fixes it without making the whole system strongly consistent?
+- Yorumların bir saat sonra yayınlanacağını yazmak || Saying that comments are published an hour later
+* Kendi yazdığını okuma garantisi vermek || Giving a read-your-own-writes guarantee
+- Bütün okuma kopyalarını kapatıp tek sunucuya dönmek || Turning off all read copies and going back to one server
+why: Kısa süre ana kopyadan okutur ya da yazmanın sürümünü isteğe ekleyip ona yetişmiş kopya seçersin. || Read from the main copy for a short while, or send the write's version along and pick a copy that has caught up.
+
+q 4 İki bölgede de yazma kabul eden (multi-leader) bir sistem isteniyor. İlk netleştirilecek konu hangisi? || A system that accepts writes in two regions (multi-leader) is wanted. What must be settled first?
+- Bölgelerdeki sunucuların aynı marka olup olmayacağı || Whether servers in both regions are the same brand
+- İzleme ekranının hangi bölgede gösterileceği || In which region the monitoring screen is shown
+* Aynı kaydın iki yerde değişmesinin nasıl çözüleceği || How changes to one record in both places are resolved
+why: Son yazan kazanırsa veri sessizce kaybolur. Çoğu zaman her kaydın bir ana bölgesi olması daha basittir. || With last write wins, data vanishes quietly. It's often simpler for each record to have a home region.
+
+i 2 Strong ve eventual consistency'yi günlük örneklerle anlat. || Explain strong and eventual consistency with everyday examples.
++ Banka bakiyesi ve beğeni sayısı || A bank balance and a like count
++ Bekleme ile eskilik arasındaki seçim || Waiting against staleness
++ İşe göre karar || Decided by the job
+
+i 3 "Bizim sistem CA" diyen birine ne dersin? || What do you say to someone who claims "our system is CA"?
++ Dağıtık sistemde ağ kopması seçenek değildir || In a distributed system, network cuts aren't optional
++ Tek düğümde CAP'in anlamı kalmaz || With one node CAP has no meaning
++ Kopma anındaki davranışı sorar || Asks what happens during a cut
+
+i 4 Tutarlılık gereksinimini iş tarafıyla nasıl konuşursun? || How do you discuss consistency with the business?
++ Teknik terim yerine senaryo: "iki kişi son koltuğu alırsa?" || Scenarios, not terms: "what if two people buy the last seat?"
++ Yanlışın maliyeti ve telafisi || What a mistake costs and how it's put right
++ İşlem bazında karar yazar || Writes a decision per operation
+
+@topic arch-saga-outbox | Saga ve outbox | Saga and outbox
+doc: azure/architecture/patterns/saga
+doc: https://microservices.io/patterns/data/transactional-outbox.html
+match: Saga, saga pattern, outbox pattern, Outbox, compensate, OutboxMessage, StateMachine, compensation
+
+q 1 Saga neyi yönetir? || What does a saga manage?
+- Tek tablodaki index'leri || The indexes on one table
+- Kullanıcı arayüzündeki animasyonları || Animations in the user interface
+* Birden çok servise yayılan bir işi || A piece of work spread over several services
+why: Tatil rezervasyonu gibi: uçak, otel ve araç ayrı ayrı ayrılır. || Like booking a holiday: the flight, hotel and car are booked separately.
+
+q 1 Saga'da bir adım başarısız olursa ne yapılır? || What happens when a step of a saga fails?
+* Önceki adımlar telafi edilir || The earlier steps are compensated
+- Bütün servislerin veritabanı silinir || Every service's database is wiped
+- Hata yok sayılıp sonraki adıma geçilir || The error is ignored and the next step runs
+why: Ödeme alındıysa iade edilir, ayrılan stok geri bırakılır. || A payment taken is refunded, and reserved stock is released.
+
+q 1 Outbox deseni hangi sorunu çözer? || Which problem does the outbox pattern solve?
+- Veritabanının diskte çok yer kaplamasını || The database taking up too much disk
+* Kayıt yazılıp olayın gönderilememesini || A record being saved but its event never sent
+- Kullanıcının e-posta kutusunun dolmasını || The user's mailbox filling up
+why: Olay, kayıtla aynı transaction'da bir tabloya yazılır; ayrı bir süreç onu gönderir. || The event goes in a table in the same transaction as the record, and a separate process sends it.
+
+q 2 Telafi (compensation) neden "geri alma" ile aynı şey değildir? || Why isn't compensation the same as a rollback?
+- Telafi yalnızca gece saatlerinde çalıştırılabilir || Compensation can only be run at night
+- Telafi her zaman veritabanı yedeğinden yapılır || Compensation is always done from a backup
+* Olan olmuştur, yeni bir işlemle düzeltilir || It has happened, and a new operation puts it right
+why: Gönderilen e-posta geri çekilemez, düzeltme e-postası atılır. İade de hesapta ayrı bir satırdır. || A sent email can't be taken back, so you send a correction. A refund is a line of its own too.
+
+q 2 Outbox kullanırken alıcı neden yine de tekrarları düşünmelidir? || Why must the receiver still expect repeats with an outbox?
+* Gönderip işaretleyemeden çökerse tekrar gönderilir || If the sender crashes before marking it sent, it goes again
+- Outbox her mesajı bilerek iki kez gönderir || An outbox sends each message twice on purpose
+- Tablodaki satırların kimliği olmaz || Rows in the table have no id
+why: Outbox kaybı önler, tekrarı önlemez. Olay id'siyle ayıklanır. || An outbox prevents loss, not repeats. The event's id is used to weed them out.
+
+q 3 Sipariş akışı 7 servisten geçiyor ve kimse nerede takıldığını bilmiyor. Hangi saga türü yardım eder? || An order flows through 7 services and nobody knows where it gets stuck. Which kind of saga helps?
+- Choreography: her servis olayları kendisi dinler || Choreography: each service listens for events
+* Orchestration: bir yönetici akışın durumunu tutar || Orchestration: a coordinator holds the flow's state
+- Two-phase commit: bütün servisler aynı anda kilitlenir || Two-phase commit: all services lock at once
+why: Durum tek yerde görünür, zaman aşımı ve telafi de orada yönetilir. || The state is visible in one place, and timeouts and compensation are handled there.
+
+q 3 Saga sürerken başka bir istek yarım durumu görebilir. Bunu ne azaltır? || Another request may see the half-done state of a saga. What reduces this?
+- Bütün okumaları saga bitene kadar kapatmak || Turning off all reads until the saga ends
+- Adımların sırasını her seferinde değiştirmek || Changing the order of the steps each time
+* Kayda "beklemede" durumu koymak || Giving the record a "pending" state
+why: Saga'da isolation yoktur. Durum alanı (semantic lock) diğer işlemlere "henüz kesin değil" der. || A saga has no isolation. The state field (a semantic lock) tells others "not settled yet".
+
+q 4 İki servis hep birlikte saga ile güncelleniyor ve telafi kuralları çok karmaşık. Hangi soruyu sorarsın? || Two services are always updated together through a saga, with very complex compensation. What do you ask?
+* Bu iki servis aslında tek servis mi olmalı? || Should these two really be one service?
+- Saga'ya kaç adım daha ekleyebiliriz? || How many more steps can we add to the saga?
+- Telafiyi kullanıcıya elle yaptırabilir miyiz? || Can we have the user compensate by hand?
+why: Sık ve zorunlu dağıtık işlem, sınırın yanlış yerden geçtiğini gösterir. || Frequent, unavoidable distributed work shows the boundary is in the wrong place.
+
+i 2 Dağıtık bir siparişte neden tek transaction kullanamazsın? || Why can't you use one transaction for an order across services?
++ Her servisin kendi veritabanı || Each service has its own database
++ Ağ ve kilitlerin uzun süre tutulması || The network, and locks held for long
++ Saga ile adım adım ve telafili || Step by step with a saga and compensation
+
+i 3 Outbox'ı nasıl uygularsın? || How do you implement an outbox?
++ Aynı transaction'da olay satırı || An event row in the same transaction
++ Yoklayan süreç ya da CDC || A polling process, or CDC
++ Sıra, temizlik ve izleme || Order, cleaning up and monitoring
+
+i 4 Telafi işleminin kendisi de başarısız olursa ne yaparsın? || What do you do when compensation itself fails?
++ Tekrara dayanıklı ve sınırsız denenebilir yapar || Makes it idempotent and safe to retry
++ İnsan müdahalesi için kuyruk ve ekran || A queue and a screen for people to step in
++ Mutabakat işi ile sapmaları bulur || Finds gaps with a reconciliation job
+
+@topic arch-event-sourcing | Event sourcing | Event sourcing
+doc: azure/architecture/patterns/event-sourcing
+doc: https://martinfowler.com/eaaDev/EventSourcing.html
+match: EventStore, AppendToStream, event sourcing, Projection, snapshot, replay
+
+q 1 Event sourcing'de ne saklanır? || What is stored with event sourcing?
+- Kaydın yalnızca son hali || Only a record's latest state
+* Kaydı oluşturan bütün olaylar || Every event that made the record
+- Ekranların görüntüleri || Pictures of the screens
+why: Banka hesabı gibi: bakiye, hareketlerin toplamından çıkar. || Like a bank account: the balance comes from adding up the movements.
+
+q 1 Şu anki durum nasıl bulunur? || How do you find the current state?
+* Olaylar baştan sırayla uygulanarak || By applying the events in order from the start
+- En eski olay okunup gerisi atlanarak || By reading the oldest event and skipping the rest
+- Kullanıcıya son durum sorularak || By asking the user for the latest state
+why: Buna replay denir. Olaylar değişmez, yenisi eklenir. || That's a replay. Events never change; new ones are added.
+
+q 1 Event sourcing'in doğal kazancı hangisidir? || Which gain comes naturally with event sourcing?
+- Hiç disk alanı gerekmemesi || Needing no disk space
+- Sorguların kendiliğinden hızlanması || Queries getting faster by themselves
+* Tam bir değişiklik geçmişi || A full history of changes
+why: "Bu fiyat 3 Mart'ta neden değişti?" sorusunun cevabı verinin kendisindedir. || The answer to "why did this price change on 3 March?" is in the data itself.
+
+q 2 Binlerce olayı olan bir kaydı okumak yavaşladı. Ne eklenir? || Reading a record with thousands of events has got slow. What do you add?
+- Eski olayları silen bir temizlik işi || A clean-up job that deletes old events
+* Belli aralıklarla snapshot || A snapshot at intervals
+- Olay başına ayrı bir veritabanı || A separate database for each event
+why: Son snapshot'tan sonraki olaylar oynatılır. || Only the events after the last snapshot are replayed.
+
+q 2 Projection (okuma modeli) nedir? || What is a projection (read model)?
+- Gelecek ayın satış tahmini || Next month's sales forecast
+- Olayların yazıldığı ana depo || The main store the events are written to
+* Olaylardan üretilen, sorguya uygun görünüm || A view built from events to suit queries
+why: Silinip olaylardan yeniden kurulabilir; yeni bir rapor geçmişe de bakabilir. || It can be deleted and rebuilt from events, and a new report can cover the past.
+
+q 3 Bir yıl önceki olayın alanı değişti. Eski olaylara ne yaparsın? || An event from a year ago has a field that has since changed. What do you do with old events?
+* Okurken yeni biçime çeviririm (upcasting) || Convert them to the new form on reading (upcasting)
+- Depodaki eski olayları doğrudan güncellerim || Update the old events in the store directly
+- Eski olayları yok sayıp yenilerle devam ederim || Ignore old events and go on with new ones
+why: Geçmişi değiştirmek denetim değerini yok eder. Sürüm numarası olayla birlikte tutulur. || Changing the past destroys its value as an audit. Keep a version number with the event.
+
+q 3 Kullanıcı KVKK/GDPR ile verisinin silinmesini istedi, olaylar ise değişmez. Yaygın çözüm hangisi? || A user asks for their data to be erased by law, yet events are immutable. What is a common answer?
+- Talebi reddedip olayların değişmediğini açıklamak || Refusing, and explaining that events don't change
+* Kişisel veriyi anahtarla şifreleyip anahtarı silmek || Encrypting personal data and deleting the key
+- Bütün olay deposunu her talepte baştan oluşturmak || Rebuilding the whole event store for each request
+why: Buna crypto-shredding denir. Diğer yol, kişisel veriyi olaya hiç koymayıp ayrı tabloda tutmaktır. || That's crypto-shredding. The other way is to leave personal data out of events, in a table of its own.
+
+q 4 Event sourcing'i hangi parçada kullanmak en savunulabilir karardır? || Where is event sourcing easiest to defend?
+- Bütün sistemde, tutarlı olsun diye her tabloda || Across the whole system, on every table, for uniformity
+- Az değişen ülke ve şehir listelerinde || On lists of countries and cities that rarely change
+* Geçmişin işin kendisi olduğu muhasebe gibi alanlarda || In areas like accounting, where history is the business
+why: Sürüm, replay ve gecikmeli okuma maliyeti getirir. Yalnızca geçmiş gerekiyorsa denetim tablosu daha ucuzdur. || It costs versions, replays and delayed reads. If you only need a history, an audit table is cheaper.
+
+i 2 Event sourcing'i banka hesabı örneğiyle anlat. || Explain event sourcing with a bank account.
++ Olaylar: yatırıldı, çekildi || Events: deposited, withdrawn
++ Bakiye olaylardan hesaplanır || The balance is worked out from events
++ Olaylar silinmez || Events aren't deleted
+
+i 3 Event sourcing ile CQRS neden sık sık birlikte anılır? || Why are event sourcing and CQRS often named together?
++ Olay deposu sorguya uygun değildir || An event store is poor for queries
++ Okuma modeli projection ile kurulur || Read models are built with projections
++ Ama biri olmadan diğeri kullanılabilir || But each can be used without the other
+
+i 4 Bir projection'daki hatayı canlıda nasıl düzeltirsin? || How do you fix a bug in a projection in production?
++ Yenisini yanda kurup olayları oynatır || Builds a new one alongside and replays events
++ Dış yan etkileri (e-posta) replay'de kapatır || Turns off side effects (email) during the replay
++ Karşılaştırıp geçiş yapar || Compares and switches over
+
+@topic arch-scaling | Ölçekleme ve yük dengeleme | Scaling and load balancing
+doc: azure/architecture/best-practices/auto-scaling
+match: autoscale, HorizontalPodAutoscaler, replicas, minReplicas, load balancer, nginx, min_replicas
+
+q 1 Yatay ölçekleme nedir? || What is horizontal scaling?
+* Daha çok sunucu eklemek || Adding more servers
+- Sunucuya daha çok bellek takmak || Putting more memory in the server
+- Ekranı daha geniş yapmak || Making the screen wider
+why: Aynı makineyi büyütmek dikey ölçeklemedir ve bir sınırı vardır. || Making one machine larger is vertical scaling, and it has a limit.
+
+q 1 Load balancer ne yapar? || What does a load balancer do?
+- Veritabanını her gece yedekler || Backs up the database every night
+- Kodu sunuculara yükler || Uploads code to the servers
+* İstekleri sunuculara dağıtır || Spreads requests over the servers
+why: Bozuk sunucuyu sağlık kontrolüyle fark edip ona istek göndermez. || It notices a broken server through health checks and sends it no requests.
+
+q 1 Uygulamayı yatay ölçeklemeyi ne kolaylaştırır? || What makes horizontal scaling easy for an application?
+- Yüklenen dosyaları yerel diskte tutması || Keeping uploaded files on the local disk
+* Durumu kendi içinde tutmaması || Holding no state of its own
+- Her kullanıcıya özel sunucu ayırması || Giving each user a server of their own
+why: Oturum ve dosyalar ortak yerde durursa her sunucu her isteği karşılar. || With sessions and files in a shared place, any server can take any request.
+
+q 2 Sunucuları 4'ten 12'ye çıkardın, sistem daha da yavaşladı. En olası neden hangisi? || You went from 4 to 12 servers and the system got slower. What is the likeliest reason?
+- Load balancer en çok 10 sunucuyla çalışabilir || A load balancer works with 10 servers at most
+* Ortak veritabanı bağlantı ve yükte boğuldu || The shared database is choking on connections and load
+- Sunucular çoğaldıkça işlemcileri yavaşlar || Processors slow down as servers are added
+why: Darboğaz başka yerdeyse uygulamayı çoğaltmak onu daha çok zorlar. || If the bottleneck is elsewhere, more application servers only press on it harder.
+
+q 2 Otomatik ölçeklemede yalnızca işlemci yüzdesine bakmak ne zaman yanıltır? || When does autoscaling on CPU alone mislead you?
+- İşlemci kullanımı %50'nin üzerine çıktığında || When CPU use goes above 50%
+- Sunucular aynı bölgede bulunduğunda || When the servers are in the same region
+* İş çoğunlukla dış servisi beklerken || When work is mostly waiting for an outside service
+why: İşlemci boştur ama istekler birikir. Kuyruk uzunluğu ya da eşzamanlı istek sayısı daha iyi ölçüdür. || CPU is idle while requests pile up. Queue length or concurrent requests are better measures.
+
+q 3 Kampanya saat 12:00'de başlıyor, otomatik ölçekleme 5 dakika geç kalıyor. Ne yaparsın? || A promotion starts at 12:00 and autoscaling is 5 minutes late. What do you do?
+* Zamanlanmış ölçeklemeyle önceden büyütürüm || Scale up beforehand on a schedule
+- Kampanya başlayınca sunucuları yeniden başlatırım || Restart the servers when it begins
+- Otomatik ölçeklemeyi tamamen kapatırım || Turn autoscaling off completely
+why: Ani artışa bekleme odası ve istek sınırı da eklenir. Önceden yük testi yap. || For sudden peaks, add a waiting room and rate limits. Run a load test beforehand.
+
+q 3 Bir sunucu yavaşladı ama sağlık kontrolü geçiyor. Round robin yerine ne yardım eder? || One server is slow but passes its health check. What helps more than round robin?
+- İstekleri sunucu adına göre alfabetik dağıtmak || Handing out requests by server name
+* En az açık isteği olana göndermek || Sending to the one with the fewest open requests
+- Sağlık kontrolünü günde bire indirmek || Cutting the health check to once a day
+why: Yavaş sunucuda istekler birikir, böylece yenileri başkasına gider. || Requests pile up on the slow server, so new ones go elsewhere.
+
+q 4 Sağlık kontrolü veritabanına da bakıyor. Veritabanı 20 saniye yavaşlayınca ne olur? || The health check also looks at the database. What happens when the database is slow for 20 seconds?
+- Yalnızca veritabanı kullanan sayfalar bekler, gerisi çalışır || Only pages that use the database wait and the rest go on
+- Load balancer veritabanını kendiliğinden yeniden başlatır || The load balancer restarts the database by itself
+* Bütün sunucular aynı anda devre dışı kalır || All the servers are taken out at once
+why: Yavaşlama tam kesintiye dönüşür. Sunucunun kendi sağlığıyla ortak bağımlılığı ayrı değerlendir. || A slowdown becomes a full outage. Judge the server's own health apart from shared dependencies.
+
+i 2 Dikey ve yatay ölçeklemeyi karşılaştır. || Compare vertical and horizontal scaling.
++ Dikey: basit, sınırı var || Vertical: simple, with a limit
++ Yatay: durumsuzluk ister, yedeklilik verir || Horizontal: needs statelessness, gives redundancy
++ Hangisinin ne zaman seçildiği || Which is chosen when
+
+i 3 Yük testini nasıl planlarsın? || How do you plan a load test?
++ Gerçekçi senaryo ve veri miktarı || Realistic scenarios and data volumes
++ Hedef ve kırılma noktası || The target and the breaking point
++ Darboğazı bulup tekrar dener || Finds the bottleneck and tests again
+
+i 4 Trafiği 10 katına çıkacak bir sistemi nasıl hazırlarsın? || How do you prepare a system for ten times the traffic?
++ Ölçer ve ilk kırılacak yeri bulur || Measures and finds what breaks first
++ Cache, kuyruk, okuma kopyası; sharding en son || Cache, queues, read replicas; sharding last
++ Özellik kısma ve maliyet planı || Shedding features, and a cost plan
+
+@topic arch-sharding | Sharding | Sharding
+doc: azure/architecture/patterns/sharding
+doc: azure/architecture/best-practices/data-partitioning
+match: shard, sharding, shardKey, consistent hashing, partitionKey, Citus, Vitess
+
+q 1 Sharding nedir? || What is sharding?
+- Aynı veriyi bütün sunuculara kopyalamak || Copying the same data to every server
+* Veriyi birden çok veritabanına bölmek || Splitting data over several databases
+- Veriyi okunamayacak biçimde şifrelemek || Encrypting data so it can't be read
+why: Müşteri 1–1 milyon bir sunucuda, sonraki milyon diğerinde durabilir. Aynı veriyi kopyalamak replikasyondur. || Customers 1 to 1 million may be on one server and the next million on another. Copying the same data is replication.
+
+q 1 Shard key neyi belirler? || What does the shard key decide?
+- Veritabanının giriş şifresini || The database's password
+- Kolonların ekrandaki sırasını || The order of columns on screen
+* Kaydın hangi parçada duracağını || Which part a record lives in
+why: Çok kiracılı üründe müşteri (tenant) kimliği sık kullanılan bir anahtardır. || In a multi-tenant product, the tenant's id is a common key.
+
+q 1 Sharding'e ne zaman başvurulur? || When do you turn to sharding?
+* Daha basit yollar yetmeyince || When simpler ways aren't enough
+- Projenin ilk gününde || On the project's first day
+- Tablo 1000 satırı geçince || When a table passes 1,000 rows
+why: Önce index, sorgu, cache, okuma kopyası ve daha büyük sunucu denenir. || First try indexes, queries, caches, read replicas and a larger server.
+
+q 2 Tarihe göre shard edilen sipariş tablosunda ne olur? || What happens with an orders table sharded by date?
+- Bütün parçalara eşit yük biner || Every part gets an equal load
+* Bütün yeni yazmalar tek parçaya gider || All new writes go to one part
+- Eski siparişler okunamaz hale gelir || Old orders can no longer be read
+why: Buna hot shard denir. Yazmayı dağıtan bir anahtar seç, örneğin müşteri id'sinin özeti. || That's a hot shard. Choose a key that spreads writes, such as a hash of the customer's id.
+
+q 2 Shard key'i içermeyen sorgu nasıl çalışır? || How does a query without the shard key run?
+- Hiçbir sonuç döndürmeden biter || It ends with no results
+- Rastgele tek bir parçaya sorulur || It asks one part at random
+* Bütün parçalara sorulur ve birleştirilir || It asks every part and merges the answers
+why: Buna scatter-gather denir; en yavaş parça süreyi belirler. || That's scatter-gather, and the slowest part sets the time.
+
+q 3 hash(id) % 4 ile bölünmüş sisteme 5. sunucu eklendi. Sorun nedir? || A 5th server joins a system split by hash(id) % 4. What is the problem?
+* Kayıtların çoğunun yeri değişir || Most records change place
+- 5. sunucu hiç veri almaz || The 5th server gets no data
+- Aynı id iki farklı değere dönüşür || One id turns into two values
+why: Consistent hashing ya da çok sayıda sanal parça kullanınca yalnızca küçük bir bölüm taşınır. || With consistent hashing or many virtual parts, only a small share moves.
+
+q 3 Bir büyük müşteri tek parçayı dolduruyor. Uygun adım hangisi? || One huge customer fills a whole part. What is a fitting step?
+- Büyük müşterinin verisini silmesini istemek || Asking the customer to delete data
+* Onu kendi parçasına taşımak || Moving them to a part of their own
+- Bütün müşterileri aynı parçada toplamak || Gathering all customers in the same part
+why: Hangi müşterinin nerede olduğunu tutan bir dizin (lookup) bunu mümkün kılar. || A directory that records who lives where makes this possible.
+
+q 4 Sharding sonrası e-posta adresinin bütün sistemde benzersiz olması gerekiyor. Ne yaparsın? || After sharding, email addresses must be unique across the system. What do you do?
+- Her parçadaki UNIQUE index bunu zaten sağlar || The UNIQUE index in each part already does it
+- Kayıttan sonra her gece çift olanları silerim || I delete the duplicates every night afterwards
+* E-postaya göre bölünmüş ayrı bir tablo tutarım || I keep a separate table split by email
+why: Parça içi UNIQUE yalnızca kendi verisini görür. Önce bu tabloda adres ayrılır, sonra kullanıcı oluşturulur. || A UNIQUE inside a part only sees its own data. Reserve the address in that table first, then create the user.
+
+i 2 Sharding ile replikasyon farkını anlat. || Explain sharding against replication.
++ Biri böler, diğeri kopyalar || One splits, the other copies
++ Yazma ve okuma ölçeği || Scaling writes against reads
++ İkisi birlikte kullanılabilir || They can be used together
+
+i 3 İyi bir shard key'i nasıl seçersin? || How do you choose a good shard key?
++ Yükü eşit dağıtır || Spreads the load evenly
++ Sık sorgular tek parçada kalır || Common queries stay in one part
++ Değişmez ve çok çeşitlidir || Never changes and has many values
+
+i 4 Çalışan bir sistemi kesintisiz nasıl shard edersin? || How do you shard a running system with no downtime?
++ Erişimi tek katmanda toplar, anahtarı her sorguya ekler || Gathers access in one layer and adds the key to every query
++ Çift yazma, taşıma, doğrulama || Double writes, moving, checking
++ Kademeli geçiş ve yeniden dengeleme planı || A gradual switch and a plan for rebalancing
+
+@topic arch-service-boundaries | Mikroservis sınırları | Microservice boundaries
+doc: azure/architecture/microservices/model/microservice-boundaries
+doc: https://martinfowler.com/articles/break-monolith-into-microservices.html
+match: microservice, service boundary, Conway, bounded context, team topology
+
+q 1 Servis sınırı en iyi neye göre çizilir? || What is a service boundary best drawn by?
+- Tablo sayısına || The number of tables
+- Kod satırı sayısına || Lines of code
+* İş yeteneğine || Business capability
+why: "Ödeme", "stok", "teslimat" gibi. Böylece bir iş değişikliği çoğunlukla tek serviste kalır. || Such as "payment", "stock", "delivery", so most business changes stay in one service.
+
+q 1 Her servisin verisi kime aittir? || Who owns a service's data?
+* Yalnızca o servise || That service alone
+- Bütün servislere || Every service
+- En büyük servise || The largest service
+why: Diğerleri API ya da olay üzerinden ulaşır, tablosuna dokunmaz. || Others go through its API or events and don't touch its tables.
+
+q 1 Hangisi yanlış çizilmiş bir sınırın belirtisidir? || Which is a sign of a badly drawn boundary?
+- Servisin tek ekibe ait olması || The service belonging to one team
+* Her özellikte üç servisin değişmesi || Three services changing for each feature
+- Servisin kendi veritabanının olması || The service having its own database
+why: Birlikte değişen şeyler birlikte durmalıdır. || Things that change together should live together.
+
+q 2 "Kullanıcı servisi", "adres servisi", "telefon servisi" diye bölünmüş sistemin sorunu nedir? || What is wrong with a split into a "user service", an "address service" and a "phone service"?
+- Servis adları birbirine çok benziyor || The names are too much alike
+- Her servisin ayrı bir dilde yazılması gerekir || Each needs to be in a different language
+* Tabloya göre bölünmüş, her iş üçünü çağırıyor || It's split by table, and every job calls all three
+why: Bunlar entity servisleridir; iş mantığı ortada kalır, ağ trafiği artar. || These are entity services: business logic has no home, and network traffic grows.
+
+q 2 Conway yasası ne der? || What does Conway's law say?
+* Sistemin yapısı ekiplerin iletişim yapısına benzer || A system's structure mirrors how its teams communicate
+- Ekip büyüdükçe yazılım kendiliğinden hızlanır || Software gets faster by itself as teams grow
+- Her servis için en az on geliştirici gerekir || Every service needs at least ten developers
+why: İstediğin mimariye uygun ekipler kurmaya "ters Conway hamlesi" denir. || Forming teams to match the architecture you want is the "inverse Conway manoeuvre".
+
+q 3 Sipariş servisi her listelemede müşteri servisini çağırıyor, o çökünce siparişler de görünmüyor. Ne yaparsın? || The orders service calls the customer service on every listing, and when that's down orders vanish too. What do you do?
+- İki servisi aynı sunucuya kurarım || Put both services on the same server
+* Gereken müşteri adını siparişte tutarım || Keep the customer name it needs with the order
+- Müşteri servisini sonsuza kadar beklerim || Wait for the customer service without limit
+why: Ad olayla güncellenir. Bilinçli tekrar, çalışma anı bağımlılığını kaldırır. || The name is updated through events. Repeating it on purpose removes the run-time dependency.
+
+q 3 Bir servisin ne kadar küçük olacağına nasıl karar verirsin? || How do you decide how small a service should be?
+- Bir dosyaya sığacak kadar küçük yaparım || Small enough to fit in one file
+- Her API adresi için bir servis açarım || One service for each API address
+* Bir ekibin tek başına yönetebildiği bir iş kadar || As large as one job a single team can own
+why: Çok küçük servisler (nanoservice) değerinden çok işletme maliyeti getirir. || Services that are too small (nanoservices) cost more to run than they're worth.
+
+q 4 Sınırlardan emin değilsin ama yönetim hemen mikroservis istiyor. En sağlam ilk adım hangisi? || You aren't sure of the boundaries, but management wants microservices now. What is the soundest first step?
+- Bütün servisleri tahmine göre ayırıp sonra düzeltmek || Splitting all services by guesswork and fixing it later
+* Sınırları önce monolit içinde modül olarak denemek || Trying the boundaries as modules in the monolith first
+- Rakip bir şirketin servis listesini aynen kullanmak || Using a rival company's list of services as it is
+why: Kod içinde sınırı taşımak saatler, servisler arasında taşımak aylar alır. || Moving a boundary inside code takes hours, between services months.
+
+i 2 Bir yemek siparişi uygulamasını hangi servislere bölerdin? || Into which services would you split a food ordering application?
++ İş yeteneklerine göre: menü, sipariş, ödeme, teslimat || By capability: menu, order, payment, delivery
++ Her birinin verisi || The data of each
++ Az sayıda başlar || Starts with few
+
+i 3 Yanlış bölünmüş iki servisi nasıl birleştirirsin? || How do you merge two badly split services?
++ Çağrıları ve veri sahipliğini çıkarır || Maps the calls and who owns which data
++ API'yi korur, içini tek kod tabanına alır || Keeps the API and brings the inside into one codebase
++ Veriyi taşır, eskisini kademeli kapatır || Moves the data and closes the old one in steps
+
+i 4 Servis sınırlarını düzenli gözden geçirmek için hangi verilere bakarsın? || Which data do you look at to review service boundaries regularly?
++ Birlikte değişen depolar, ortak yayınlar || Repositories changed together, joint releases
++ Servisler arası çağrı sayısı ve zincir uzunluğu || Calls between services and the length of chains
++ Ekip bekleme süreleri || Time teams spend waiting
+
+@topic arch-api-gateway | API gateway ve BFF | API gateway and BFF
+doc: azure/architecture/patterns/gateway-routing
+doc: azure/architecture/patterns/backends-for-frontends
+doc: https://microservices.io/patterns/apigateway.html
+match: gateway, BFF, YARP, ReverseProxy, AddReverseProxy, Kong, Ocelot, proxy_pass, Envoy
+
+q 1 API gateway ne yapar? || What does an API gateway do?
+- Servislerin kodunu yazar || Writes the services' code
+- Veritabanı tablolarını birleştirir || Joins database tables
+* Dış istekleri doğru servise yönlendirir || Sends outside requests to the right service
+why: Apartmanın kapıcısı gibidir: tek kapıdan girilir, doğru daireye gidilir. || It's like a building's front desk: one door in, then on to the right flat.
+
+q 1 Gateway'de toplanması uygun ortak iş hangisidir? || Which shared job fits in a gateway?
+* İstek sınırı (rate limit) || Rate limiting
+- Sipariş indirimi hesaplama || Working out order discounts
+- Fatura kaydetme || Saving invoices
+why: TLS, kimlik doğrulama ve kayıt da ortak işlerdir. İş kuralı ise servisinde kalır. || TLS, authentication and logging are shared jobs too. Business rules stay in their services.
+
+q 1 BFF açılımı ve amacı nedir? || What does BFF stand for, and what is it for?
+- Best File Format: en küçük dosya biçimi || Best File Format: the smallest file format
+* Backend for Frontend: ekrana özel arka uç || Backend for Frontend: a backend made for one interface
+- Big Fast Function: tek büyük işlev || Big Fast Function: one large function
+why: Mobil uygulama az veri, web daha çok veri ister; her birinin kendi arka ucu olur. || Mobile wants little data and the web more, so each has its own backend.
+
+q 2 BFF hangi sorunu çözer? || Which problem does a BFF solve?
+- Veritabanındaki yavaş sorguları || Slow queries in the database
+- Kaynak kodun gizli kalmasını || Keeping the source code secret
+* Bir ekran için çok sayıda çağrıyı || Many calls for one screen
+why: BFF servisleri kendisi çağırır, ekrana uygun tek cevap döner. || The BFF calls the services itself and returns one response made for the screen.
+
+q 2 Gateway kimliği doğruladı. Arkadaki servis yetki kontrolünü bırakabilir mi? || The gateway has checked the identity. Can the service behind it skip permission checks?
+* Hayır, verinin kime ait olduğunu servis bilir || No, the service knows whose data it is
+- Evet, gateway bütün kuralları bilir || Yes, the gateway knows all the rules
+- Evet, iç ağdan gelen istek güvenlidir || Yes, requests from the inner network are safe
+why: "Bu sipariş bu kullanıcının mı?" sorusu ancak sipariş servisinde cevaplanır. || "Is this order this user's?" can only be answered in the orders service.
+
+q 3 Gateway'e yıllar içinde iş kuralları eklendi ve her ekip onu bekliyor. Bu neye dönüşmüş? || Business rules were added to the gateway over the years, and every team waits for it. What has it become?
+- Olması gereken modern bir mikroservise || A modern microservice, as it should be
+* Bütün ekipleri tıkayan yeni bir monolite || A new monolith that blocks every team
+- Kendi kendini ölçekleyen bir cache'e || A cache that scales itself
+why: Kuralları sahibi olan servise, ekrana özel olanı BFF'e taşı. Yönlendirme ayarı ekiplerin kendi elinde olsun. || Move rules to the owning service and screen-specific parts to a BFF. Let teams own their routing settings.
+
+q 3 SPA'daki access token'ların çalınma riskini azaltmak için BFF nasıl kullanılır? || How does a BFF lower the risk of access tokens being stolen from an SPA?
+- Token her istekte adres satırına yazılır || The token goes in the URL on every request
+- Token tarayıcıda localStorage'da saklanır || The token is kept in the browser's localStorage
+* Token sunucuda kalır, tarayıcı çerez kullanır || The token stays on the server, the browser uses a cookie
+why: HttpOnly çerezi JavaScript okuyamaz. CSRF koruması yine de gerekir. || JavaScript can't read an HttpOnly cookie. You still need CSRF protection.
+
+q 4 Gateway tek kesinti noktası olmasın diye ne yapılır? || What keeps a gateway from being a single point of failure?
+* Birden çok bölmede kopya, sade ayar, kademeli yayın || Copies in several zones, simple settings, gradual rollout
+- Bütün servislere ayrı ayrı doğrudan erişim açmak || Opening direct access to every service
+- Gateway'i yalnızca çalışma saatlerinde açmak || Running the gateway in office hours only
+why: Çoğu gateway kesintisi yanlış ayardan çıkar; ayar da kod gibi test edilip geri alınabilmelidir. || Most gateway outages come from bad settings, which should be tested and reversible like code.
+
+i 2 API gateway neden kullanılır? || Why use an API gateway?
++ Tek giriş ve yönlendirme || One way in, and routing
++ Ortak işler: TLS, kimlik, sınır || Shared jobs: TLS, identity, limits
++ Ek bir parça ve gecikme getirir || Adds a component and some latency
+
+i 3 Gateway, BFF ve service mesh arasındaki farkı anlat. || Explain gateways, BFFs and service meshes.
++ Gateway dış trafik || A gateway is for outside traffic
++ BFF ekrana özel birleştirme || A BFF combines data for one interface
++ Mesh servisler arası trafik || A mesh is for traffic between services
+
+i 4 Kaç BFF olmalı ve kim yönetmeli? || How many BFFs should there be, and who should own them?
++ Belirgin farklı her arayüz için bir tane || One for each clearly different interface
++ Arayüz ekibi sahiplenir || The interface's team owns it
++ Tekrar eden kodu izler, iş kuralı koymaz || Watches for repeated code and puts no business rules in

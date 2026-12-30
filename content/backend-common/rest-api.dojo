@@ -1,0 +1,500 @@
+@topic http-status-codes | HTTP durum kodları | HTTP status codes
+doc: https://www.rfc-editor.org/rfc/rfc9110.html
+doc: https://www.rfc-editor.org/rfc/rfc9457.html
+doc: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status
+match: StatusCode, 200, 201, 204, 400, 401, 403, 404, 409, 422, 500, ProblemDetails, NotFound, BadRequest, abort(404, res.status, HTTPException, StatusNotFound
+
+q 1 4xx ile başlayan durum kodları genel olarak ne anlatır? || What do status codes starting with 4 say in general?
+- İstek başarıyla işlendi || The request was handled
+- Sunucuda bir hata oluştu || The server had an error
+* İstekte bir sorun var || The request has a problem
+why: 2xx başarı, 3xx yönlendirme, 4xx istemci hatası, 5xx sunucu hatasıdır. || 2xx is success, 3xx redirection, 4xx a client error and 5xx a server error.
+
+q 1 GET /orders/42 isteğinde 42 numaralı sipariş yok. Hangi kod dönmeli? || GET /orders/42, and there is no order 42. Which code should come back?
+- 200 ve boş gövde || 200 and an empty body
+* 404 Not Found || 404 Not Found
+- 500 Internal Server Error || 500 Internal Server Error
+why: Kaynak bulunamadı demektir. 200 dönersen istemci siparişin var olduğunu sanır. || It means the resource wasn't found. With a 200 the client thinks the order exists.
+
+q 1 POST ile yeni bir müşteri oluşturuldu. En uygun cevap hangisi? || A POST created a new customer. Which answer fits best?
+* 201 ve Location başlığı || 201 and a Location header
+- 204 ve Allow başlığı || 204 and an Allow header
+- 302 ve Host başlığı || 302 and a Host header
+why: 201 Created yeni kaynağın oluştuğunu, Location da adresini söyler. || 201 Created says there is a new resource, and Location gives its address.
+
+q 2 İstekte token yok ya da süresi dolmuş. Hangi kod uygundur? || The request has no token, or an expired one. Which code fits?
+* 401 || 401
+- 403 || 403
+- 404 || 404
+why: 401 geçerli kimlik bilgisi olmadığını söyler ve WWW-Authenticate başlığı taşımalıdır. || 401 says there are no valid credentials, and it must carry a WWW-Authenticate header.
+
+q 2 Kullanıcı giriş yapmış ama raporu silme yetkisi yok. Hangi kod uygundur? || The user is signed in but may not delete the report. Which code fits?
+- 400 || 400
+- 401 || 401
+* 403 || 403
+why: Sunucu kim olduğunu biliyor ama izin vermiyor. Aynı kimlikle tekrar denemek işe yaramaz. || The server knows who it is and refuses. Trying again with the same credentials won't help.
+
+q 3 Var olduğunu belli etmek istemediğin yasak bir kaynak için ne dönebilirsin? || What can you return for a forbidden resource whose existence you'd rather hide?
+- 202, çünkü istek alındı || 202, since the request was received
+* 404, sanki kaynak yokmuş gibi || 404, as if it weren't there
+- 503, sanki sunucu kapalıymış gibi || 503, as if the server were down
+why: RFC 9110, varlığını gizlemek isteyen sunucunun 403 yerine 404 dönebileceğini söyler. || RFC 9110 lets a server that wants to hide a resource answer 404 instead of 403.
+
+q 3 Her hatada 200 dönüp gövdeye "success": false yazan bir API'nin sorunu nedir? || What is wrong with an API that always returns 200 and puts "success": false in the body?
+- JSON gövdesi geçersiz sayılır || The JSON body counts as invalid
+- Tarayıcı böyle bir cevabı reddeder || The browser refuses such an answer
+* İzleme, cache ve retry hatayı görmez || Monitoring, caches and retries miss the error
+why: Aradaki bütün araçlar durum koduna bakar. Hata oranı grafiği de hep sıfır görünür. || Every tool in between goes by the status code. The error rate graph would read zero all the time.
+
+q 4 Arkadaki servis zamanında cevap vermedi. Gateway istemciye hangi kodu döner? || The service behind didn't answer in time. Which code does the gateway give the client?
+- 500 Internal Server Error || 500 Internal Server Error
+- 502 Bad Gateway || 502 Bad Gateway
+* 504 Gateway Timeout || 504 Gateway Timeout
+why: 504 zamanında cevap gelmediğini, 502 ise geçersiz bir cevap geldiğini söyler. || 504 says no answer came in time; 502 says an invalid one came.
+
+# pdf 14
+i 2 HTTP durum kodları istemciye ne kazandırır? Birkaç örnek ver. || What do HTTP status codes give the client? Name a few examples.
++ Sonucu gövdeyi okumadan, standart biçimde bildirir || They tell the outcome in a standard way, without reading the body
++ 2xx, 4xx ve 5xx farkını doğru anlatır || Explains 2xx, 4xx and 5xx correctly
++ İstemcinin ne yapacağını belirler: düzelt, giriş yap, tekrar dene || They decide what the client does: fix it, sign in, try again
+
+i 3 Doğrulama hatalarını istemciye nasıl döndürürsün? Cevabın gövdesinde ne olur? || How do you return validation errors to a client? What goes in the body?
++ 400 ya da 422 seçer ve API boyunca aynı kalır || Picks 400 or 422 and keeps to it across the API
++ Problem Details (RFC 9457) gibi ortak bir biçim kullanır || Uses a common format such as Problem Details (RFC 9457)
++ Hangi alanın neden hatalı olduğunu söyler, iç ayrıntı sızdırmaz || Says which field is wrong and why, without leaking internals
+
+i 4 Birçok ekibin yazdığı API'lerde hata cevaplarını nasıl tutarlı hale getirirsin? || How do you make error answers consistent across APIs written by many teams?
++ Ortak hata biçimi ve makinenin okuyacağı hata kodları tanımlar || Defines a shared error format and machine-readable error codes
++ Bunu ortak kütüphane, şablon ya da sözleşme testiyle uygulatır || Enforces it with a shared library, a template or contract tests
++ Tekrar denenebilir hataları diğerlerinden ayırır || Separates errors worth retrying from the rest
+
+@topic idempotency-methods | HTTP metotları ve idempotency | HTTP methods and idempotency
+doc: https://www.rfc-editor.org/rfc/rfc9110.html
+doc: https://www.rfc-editor.org/rfc/rfc5789.html
+doc: https://www.rfc-editor.org/rfc/rfc7396.html
+match: GET, POST, PUT, PATCH, DELETE, HttpPost, HttpPut, HttpPatch, HttpDelete, Idempotency-Key
+
+q 1 Veri okumak için hangi HTTP metodu kullanılır? || Which HTTP method is for reading data?
+* GET || GET
+- PUT || PUT
+- POST || POST
+why: GET güvenli (safe) bir metottur: istemci bir şeyin değişmesini istemez. || GET is a safe method: the client doesn't ask for anything to change.
+
+q 1 Bir metodun idempotent olması ne demektir? || What does it mean that a method is idempotent?
+- Her çağrıda aynı sürede biter || It takes the same time on each call
+* Tekrarlansa da etkisi bir kez yapılmış gibidir || Repeating it has the effect of doing it once
+- Sadece bir kez çağrılabilir || It can be called only once
+why: Aynı isteği üç kez göndermek, sunucuda bir kez göndermekle aynı sonucu bırakır. || Sending the same request three times leaves the server as sending it once would.
+
+q 2 Hangisi HTTP tanımına göre idempotent değildir? || Which one isn't idempotent by HTTP's definition?
+- PUT || PUT
+- DELETE || DELETE
+* POST || POST
+why: PUT, DELETE ve güvenli metotlar idempotent'tir. POST iki kez giderse iki sipariş oluşabilir. || PUT, DELETE and the safe methods are idempotent. A POST sent twice may make two orders.
+
+q 2 PUT /users/5 isteğinin gövdesinde phone alanı yok. PUT'un anlamına göre ne beklenir? || PUT /users/5 comes without the phone field. What follows from what PUT means?
+- Eski telefon numarası olduğu gibi kalır || The old phone number stays as it is
+* Kaynak gövdeyle değişir, telefon da gider || The body replaces the resource, phone included
+- Sunucu sadece telefonu günceller || The server updates only the phone
+why: PUT kaynağın tamamını gönderilen haliyle değiştirir. Tek alan değiştirmek için PATCH uygundur. || PUT replaces the whole resource with what was sent. To change one field, PATCH fits.
+
+q 2 DELETE /orders/7 iki kez gönderildi: ilki 204, ikincisi 404 döndü. DELETE hâlâ idempotent mi? || DELETE /orders/7 was sent twice: 204 first, then 404. Is DELETE still idempotent?
+* Evet, sunucudaki etki aynı || Yes, the effect on the server is the same
+- Hayır, durum kodları farklı || No, the status codes differ
+- Hayır, ikincisi hata verdi || No, the second one failed
+why: Idempotency cevapla değil etkiyle ilgilidir: iki durumda da sipariş silinmiştir. || Idempotency is about the effect, not the answer: either way the order is gone.
+
+q 3 İstemci ödeme POST'una cevap alamadı ve tekrar gönderecek. Çift çekimi ne önler? || The client got no answer to a payment POST and will send it again. What prevents a double charge?
+- İsteğin zaman aşımını uzatmak || Giving the request a longer timeout
+- POST yerine GET kullanmak || Using GET instead of POST
+* Aynı idempotency key ile göndermek || Sending it with the same idempotency key
+why: Sunucu anahtarı saklar, aynı anahtarla gelen ikinci isteğe ilk sonucu döndürür. || The server keeps the key and answers a second request that has it with the first result.
+
+q 3 Bu iki PATCH işleminden hangisi tekrarlanınca sorun çıkarır? || Which of these two PATCH operations causes trouble when repeated?
+| A: { "op": "set", "path": "stock", "value": 10 }
+| B: { "op": "increment", "path": "stock", "value": 1 }
+- Yalnızca A || Only A
+* Yalnızca B || Only B
+- İkisi de || Both
+why: PATCH'in idempotent olması garanti değildir; içeriğine bağlıdır. "10 yap" tekrarlanabilir, "1 artır" tekrarlanamaz. || PATCH isn't guaranteed to be idempotent; it depends on the content. "Set to 10" can be repeated, "add 1" can't.
+
+q 4 Aynı idempotency key ile iki istek tam aynı anda geldi. Doğru uygulama ne yapar? || Two requests with the same idempotency key arrive at the very same time. What does a right implementation do?
+- İkisini de işler, sonra birini siler || Handles both, then deletes one
+- Anahtarı işlem bittikten sonra kaydeder || Saves the key once the work is done
+* Anahtarı işten önce unique olarak kaydeder || Saves the key as unique before the work
+why: Önce kontrol edip sonra yazmak yarış durumu bırakır. Unique kısıt, ikinci isteği veritabanında durdurur. || Checking first and writing later leaves a race. A unique constraint stops the second one in the database.
+
+i 2 GET, POST, PUT ve DELETE ne zaman kullanılır? || When do you use GET, POST, PUT and DELETE?
++ Okuma, oluşturma, tamamını değiştirme ve silme ayrımı || Reading, creating, replacing and deleting
++ GET'in veri değiştirmemesi gerektiğini söyler || Says GET shouldn't change data
++ Kaynak odaklı bir URL örneği verir || Gives an example of a resource-based URL
+
+# pdf 23
+i 3 Güncelleme endpoint'inde PUT ile PATCH arasında neye göre seçersin? || How do you choose between PUT and PATCH for an update endpoint?
++ PUT tamamını, PATCH sadece verilen değişikliği uygular || PUT replaces all of it; PATCH applies only the change given
++ PUT idempotent'tir, PATCH'te içeriğe bağlıdır || PUT is idempotent; for PATCH it depends on the content
++ Gönderilmeyen alan ile null arasındaki farkı ele alır || Deals with a missing field versus null
+
+# pdf 13
+i 4 İstemci cevap alamayıp aynı isteği tekrar gönderiyor. API'ni buna nasıl dayanıklı yaparsın? || A client got no answer and sends the same request again. How do you make your API stand up to that?
++ İlk isteğin işlenmiş olabileceğini, sonucun belirsiz kaldığını anlatır || Explains that the first one may have been handled, so its outcome is unknown
++ POST için idempotency key: saklama, süre ve aynı cevabı dönme || An idempotency key for POST: storing it, its lifetime, giving the same answer
++ Eşzamanlı tekrarları unique kısıt ya da atomik kayıtla çözer || Handles repeats at the same time with a unique constraint or an atomic write
+
+@topic versioning-openapi | Versiyonlama ve OpenAPI | Versioning and OpenAPI
+doc: https://spec.openapis.org/oas/v3.2.1.html
+doc: https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design
+match: v1, v2, api-version, ApiVersion, openapi, swagger, MapOpenApi, Deprecated
+
+q 1 /api/v1/orders adresindeki v1 neyi gösterir? || What does v1 show in /api/v1/orders?
+* API sözleşmesinin sürümünü || The version of the API's contract
+- Sunucunun sıra numarasını || The number of the server
+- Siparişin kaçıncı olduğunu || Which order it is
+why: Sürüm sayesinde eski istemciler v1'i, yeniler v2'yi kullanabilir. || With versions, old clients can use v1 and new ones v2.
+
+q 1 OpenAPI dokümanı neyi tarif eder? || What does an OpenAPI document describe?
+- Veritabanındaki tabloları || The tables in the database
+- Sunucunun kurulum adımlarını || How to install the server
+* Endpoint'leri, girdileri, cevapları || The endpoints, inputs and answers
+why: OpenAPI, HTTP API'lerini dilden bağımsız anlatan bir standarttır. JSON ya da YAML ile yazılır. || OpenAPI is a language-neutral standard for describing HTTP APIs, written in JSON or YAML.
+
+q 1 Hangi değişiklik mevcut istemcileri bozar? || Which change breaks existing clients?
+- Yeni bir endpoint eklemek || Adding a new endpoint
+* Cevaptaki bir alanı silmek || Removing a field from the answer
+- Bir hatanın logunu artırmak || Logging an error in more detail
+why: O alanı okuyan istemci artık çalışmaz. Alan silmek ya da adını değiştirmek kırıcı değişikliktir. || A client that reads the field stops working. Removing or renaming a field is a breaking change.
+
+q 2 Cevaba isteğe bağlı yeni bir alan eklemek için yeni sürüm gerekir mi? || Does adding a new optional field to an answer need a new version?
+- Evet, her değişiklik yeni sürümdür || Yes, any change is a new version
+* Çoğunlukla hayır, istemciler onu yok sayar || Usually not, clients ignore it
+- Evet, çünkü URL de değişmelidir || Yes, since the URL must change too
+why: İstemciler tanımadıkları alanı atlamalıdır. Yine de bunu API kurallarında açıkça yaz. || Clients should skip fields they don't know. Still, state this in the API's rules.
+
+q 2 OpenAPI dokümanından istemci kodu üretmenin faydası nedir? || What is the gain of generating client code from an OpenAPI document?
+- API sunucusu daha hızlı çalışır || The API server runs faster
+- API'ye giriş yapmak gerekmez || No one has to sign in to the API
+* Tipler sözleşmeyle uyumlu kalır || The types stay in line with the contract
+why: Elle yazılan modellerdeki yazım ve tip hataları azalır, değişiklik derlemede fark edilir. || There are fewer typing and type mistakes than in models written by hand, and changes show up at build time.
+
+q 3 Zorunlu olmayan bir istek alanını zorunlu yapmak nasıl bir değişikliktir? || What kind of change is making an optional request field required?
+* Kırıcıdır, eski istekler reddedilir || Breaking: old requests are refused
+- Uyumludur, sadece doğrulama eklenir || Compatible: only a check is added
+- Uyumludur, cevap aynı kalmıştır || Compatible: the answer is the same
+why: İstekte kuralı sıkılaştırmak eski istemcileri bozar, gevşetmek bozmaz. || Making a request's rules stricter breaks old clients; loosening them doesn't.
+
+q 3 v1'i kapatmadan önce en doğru adım hangisi? || What is the right step before shutting v1 down?
+- v1'in kodunu sessizce silmek || Quietly deleting v1's code
+- v1'i bilerek yavaşlatmak || Slowing v1 down on purpose
+* Kimin kullandığını ölçüp tarih duyurmak || Measuring who uses it and announcing a date
+why: Kullanım ölçülmeden kapatılan sürüm, bilmediğin istemcileri bozar. || A version shut down without measuring its use breaks clients you didn't know about.
+
+q 4 OpenAPI dokümanı elle yazılıyor ve koddan sapıyor. En kalıcı çözüm hangisi? || The OpenAPI document is written by hand and drifts from the code. Which fix lasts?
+- Dokümanı ayda bir gözden geçirmek || Going over the document once a month
+* CI'da kodla karşılaştırıp farkta durmak || Comparing it with the code in CI and failing on a difference
+- Dokümanın başına uyarı notu eklemek || Adding a warning at the top of it
+why: Dokümanı koddan üretmek ya da CI'da denetlemek sapmayı insana bırakmaz. Kırıcı değişiklik de aynı yerde yakalanır. || Generating it from the code, or checking it in CI, doesn't leave drift to people. Breaking changes are caught there too.
+
+# pdf 21
+i 2 OpenAPI spesifikasyonu bir API ile onu kullananlar arasında ne işe yarar? || What does an OpenAPI specification do between an API and those who use it?
++ Endpoint, istek, cevap ve hataları makinenin okuyacağı biçimde tanımlar || It defines endpoints, requests, answers and errors in a machine-readable way
++ Dokümantasyon, istemci kodu ve test üretilebilir || Docs, client code and tests can be generated from it
++ İki taraf aynı sözleşmeye göre paralel çalışabilir || Both sides can work in parallel against one contract
+
+# pdf 15
+i 3 Cevabın yapısı değişecek ama eski istemciler hâlâ kullanıyor. Ne yaparsın? || The shape of an answer has to change while old clients still use it. What do you do?
++ Kırıcı olan ile olmayan değişikliği ayırır || Tells breaking changes from the rest
++ Kırıcı değişiklik için yeni sürüm açar, eskisini bir süre yaşatır || Opens a new version for a breaking change and keeps the old one for a while
++ Geçiş tarihi duyurur ve eski kullanımı ölçer || Announces a date and measures the old one's use
+
+i 4 URL'de, başlıkta ya da query'de versiyonlama: nasıl seçersin ve çok sayıda sürümün maliyetini nasıl sınırlarsın? || Versioning in the URL, a header or the query: how do you choose, and how do you limit the cost of many versions?
++ URL'in görünür ve cache'lenebilir, başlığın temiz ama gizli olduğunu tartar || Weighs the URL being visible and easy to cache against a header being clean but hidden
++ Önce uyumlu değişiklikle sürüm açmaktan kaçınır || First avoids a new version by changing things compatibly
++ Tek iç model üzerinde ince dönüştürücüler ve kapatma politikası kullanır || Uses one inner model with thin adapters, and a policy for retiring versions
+
+@topic pagination-rest | Sayfalama ve filtreleme | Pagination and filtering
+doc: https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design
+doc: https://www.rfc-editor.org/rfc/rfc9110.html
+match: page, pageSize, limit, offset, cursor, nextCursor, Skip(, Take(, totalCount
+
+q 1 Bir listeyi sayfalara bölmenin temel nedeni nedir? || What is the main reason for splitting a list into pages?
+- Verileri şifreli göndermek || Sending the data encrypted
+* Her istekte az veri taşımak || Moving little data on each request
+- Kayıtları kalıcı silmek || Deleting records for good
+why: 100.000 kaydı bir kerede döndürmek veritabanını, ağı ve istemciyi yorar. || Returning 100,000 records at once strains the database, the network and the client.
+
+q 1 GET /products?page=3&pageSize=20 hangi ürünleri ister? || Which products does GET /products?page=3&pageSize=20 ask for (pages start at 1)?
+- 3 ile 20 arasını || 3 to 20
+- 21 ile 40 arasını || 21 to 40
+* 41 ile 60 arasını || 41 to 60
+why: İlk iki sayfa 40 ürün tutar, üçüncü sayfa 41'den başlar. || The first two pages hold 40 products, so the third starts at 41.
+
+q 1 İstemci pageSize=1000000 gönderdi. API ne yapmalı? || A client sent pageSize=1000000. What should the API do?
+* Kendi üst sınırını uygulamalı || Apply its own upper limit
+- İsteneni aynen döndürmeli || Return just what was asked
+- Bütün listeyi cache'lemeli || Cache the whole list
+why: Üst sınır yoksa tek bir istek sunucuyu yorabilir. Sınırı dokümanda belirt. || Without a limit one request can strain the server. State the limit in the docs.
+
+q 2 Sayfalı sorguda sabit bir sıralama neden şarttır? || Why does a paged query need a fixed order?
+- Sıralama olmadan filtre çalışmaz || Filters don't work without an order
+- JSON dizileri sıralı olmak zorundadır || JSON arrays have to be sorted
+* Kayıtlar sayfalar arasında karışabilir || Records can get mixed up between pages
+why: Veritabanı sıra garantisi vermez. Tarihe göre sıralıyorsan eşitlik için id'yi de ekle. || The database guarantees no order. When sorting by date, add the id to break ties.
+
+q 2 Cursor tabanlı sayfalamada istemci sonraki sayfayı nasıl ister? || How does a client ask for the next page with cursor pagination?
+* Son cevaptaki cursor'ı göndererek || By sending the cursor from the last answer
+- Sayfa numarasını bir artırarak || By adding one to the page number
+- Toplam kayıt sayısını göndererek || By sending the total count
+why: Cursor "bu kayıttan sonrası" demektir. İstemci içini yorumlamadan aynen geri verir. || A cursor means "after this record". The client hands it back without reading into it.
+
+q 3 Offset ile gezerken listenin başına yeni kayıt eklendi. Kullanıcı ne görür? || While someone pages by offset, a new record lands at the top of the list. What do they see?
+- Sonraki sayfayı tamamen boş || The next page empty
+* Bir kaydı iki sayfada birden || One record on two pages
+- Eski sayfada bir hata mesajı || An error on the old page
+why: Bütün kayıtlar bir sıra kayar. Cursor son görülen kayda göre ilerlediği için bundan etkilenmez. || Every record moves down by one. A cursor goes from the last record seen, so it isn't affected.
+
+q 3 Her sayfada totalCount döndürmenin bedeli ne olabilir? || What can returning totalCount on each page cost?
+- Cevap artık JSON olamaz || The answer can't be JSON any more
+- Sayfa sırası bozulur || The order of the pages breaks
+* Her istekte pahalı bir sayım || A costly count on each request
+why: Büyük tabloda COUNT, sayfanın kendisinden uzun sürebilir. İsteğe bağlı yap ya da sadece "devamı var" bilgisini dön. || On a big table a COUNT can take longer than the page. Make it optional, or just say whether there's more.
+
+q 4 Cursor'ı imzasız ve açık JSON olarak vermenin riski nedir? || What is the risk of giving the cursor out as plain, unsigned JSON?
+- Cursor bu yüzden daha yavaş çalışır || It makes the cursor slower
+* İstemciler içine bağımlı olur ya da değiştirir || Clients come to rely on it, or change it
+- Sunucu cursor'ı bir daha okuyamaz || The server can't read it again
+why: İçini bilen istemciler yüzünden biçimi değiştiremezsin. Opak yap, gelen değeri yine de doğrula. || Once clients know its inside you can't change the format. Make it opaque, and still check what comes in.
+
+# pdf 16
+i 2 Büyük listeler döndüren bir API'de sayfalama neden gerekir? || Why does an API that returns large lists need pagination?
++ Veritabanı, ağ ve bellek yükünü sınırlar || It limits the load on the database, network and memory
++ İstemci ihtiyacı kadarını alır || The client takes only what it needs
++ Varsayılan ve en büyük sayfa boyutu tanımlar || Sets a default and a largest page size
+
+i 3 Offset ve cursor sayfalamayı karşılaştır. Hangisini nerede kullanırsın? || Compare offset and cursor pagination. Where do you use each?
++ Offset basittir ve istenen sayfaya atlar || Offset is simple and jumps to any page
++ Offset ilerledikçe yavaşlar, veri değişince kayar || Offset slows down further in and shifts when data changes
++ Cursor sonsuz kaydırma ve büyük veri için uygundur || A cursor fits endless scrolling and large data
+
+i 4 Milyonlarca kayıt üzerinde filtre, sıralama ve sayfalama sunan bir liste API'si tasarla. || Design a list API with filters, sorting and paging over millions of records.
++ İzin verilen filtre ve sıralama alanlarını sınırlar, indekslerle eşler || Limits which fields can be filtered and sorted, and matches them to indexes
++ Eşitliği bozan ikinci bir anahtarla cursor kullanır || Uses a cursor with a second key to break ties
++ Toplu dışa aktarmayı ayrı bir işlem yapar || Makes bulk export a separate operation
+
+@topic http-caching-concurrency | HTTP cache ve ETag | HTTP caching and ETags
+doc: https://www.rfc-editor.org/rfc/rfc9111.html
+doc: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching
+doc: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Conditional_requests
+doc: https://www.rfc-editor.org/rfc/rfc6585.html
+match: Cache-Control, ETag, If-Match, If-None-Match, max-age, no-store, no-cache, ResponseCache, OutputCache
+
+q 1 Cache-Control: max-age=60 ne söyler? || What does Cache-Control: max-age=60 say?
+* Cevap 60 saniye taze sayılır || The answer counts as fresh for 60 seconds
+- Cevap 60 saniye sonra gelir || The answer comes after 60 seconds
+- Cevap en fazla 60 KB olabilir || The answer can be 60 KB at most
+why: Bu sürede istemci sunucuya sormadan sakladığı cevabı kullanabilir. || For that long the client can use its stored answer without asking the server.
+
+q 1 ETag nedir? || What is an ETag?
+- Kullanıcının oturum numarası || The user's session number
+- Sunucunun yazılım sürümü || The version of the server software
+* Kaynağın o anki halinin etiketi || A label for the resource's current state
+why: Kaynak değişince ETag da değişir. İstemci elindekinin güncel olup olmadığını böyle sorar. || When the resource changes, so does its ETag. That's how a client asks if what it has is current.
+
+q 1 Sunucunun 304 Not Modified dönmesi ne demektir? || What does it mean when the server returns 304 Not Modified?
+- Güncelleme isteği başarısız oldu || The update failed
+* Elindeki kopyayı kullanabilirsin || You can use the copy you have
+- Kaynak başka bir adrese taşındı || The resource moved to another address
+why: İstemci If-None-Match ile ETag'i gönderir. Değişiklik yoksa gövde tekrar taşınmaz. || The client sends the ETag in If-None-Match. With no change, the body isn't sent again.
+
+q 2 no-cache ile no-store arasındaki fark nedir? || How do no-cache and no-store differ?
+- İkisi de cevabın saklanmasını yasaklar || Both forbid storing the answer
+* no-cache saklar ama her seferinde sorar || no-cache stores it but asks each time
+- no-store saklar ama her seferinde sorar || no-store stores it but asks each time
+why: no-cache, doğrulamadan kullanmayı yasaklar. no-store ise hiç saklamamayı ister. || no-cache forbids using it without checking. no-store asks not to store it at all.
+
+q 2 Kullanıcıya özel bir profil cevabını CDN'in saklamaması için ne gerekir? || What keeps a CDN from storing an answer that is one user's profile?
+- Cache-Control: public || Cache-Control: public
+- Cache-Control: max-age=60 || Cache-Control: max-age=60
+* Cache-Control: private || Cache-Control: private
+why: private paylaşılan cache'lerin saklamasını yasaklar, tarayıcı ise saklayabilir. || private forbids shared caches to store it, while the browser may.
+
+q 3 İki kişi aynı kaydı açıp sırayla PUT ile kaydediyor ve ilkinin değişikliği kayboluyor. Hangi istek bunu önler? || Two people open one record and save it with PUT in turn, and the first one's change is lost. Which request prevents that?
+* If-Match: "etag" ile PUT || PUT with If-Match: "etag"
+- If-None-Match: "etag" ile PUT || PUT with If-None-Match: "etag"
+- Cache-Control: no-store ile PUT || PUT with Cache-Control: no-store
+why: If-Match "hâlâ benim gördüğüm sürümse kaydet" demektir. Buna lost update sorunu denir. || If-Match says "save only if it's still the version I saw". The problem is called a lost update.
+
+q 3 If-Match'teki ETag artık güncel değil. Sunucu hangi kodu döner? || The ETag in If-Match is out of date. Which code does the server return?
+- 304 Not Modified || 304 Not Modified
+* 412 Precondition Failed || 412 Precondition Failed
+- 428 Precondition Required || 428 Precondition Required
+why: 412 koşul tutmadı demektir. 428 ise "koşulsuz istek kabul etmiyorum, If-Match gönder" demektir. || 412 means the condition failed. 428 means "I don't take unconditional requests, send an If-Match".
+
+q 4 Az değişen bir katalog hem hızlı gelsin hem de güncelleme bir dakikada yansısın. Hangisi uygun? || A catalogue that seldom changes should load fast, and updates should show within a minute. Which fits?
+- no-store ve büyük sunucu || no-store and a big server
+- max-age=86400 tek başına || max-age=86400 on its own
+* max-age=60 ve ETag birlikte || max-age=60 together with an ETag
+why: Bir dakika boyunca istek gitmez. Sonrasında ETag ile sorulur ve değişmediyse sadece 304 döner. || For a minute no request goes out. After that it asks with the ETag, and gets only a 304 if nothing changed.
+
+i 2 HTTP cache ne işe yarar? Hangi cevapları cache'lemezsin? || What is HTTP caching for? Which answers wouldn't you cache?
++ Tekrarlanan istekleri ve gecikmeyi azaltır || It cuts repeated requests and latency
++ Cache-Control ile süre ve kapsam belirlenir || Cache-Control sets how long and where
++ Hassas ve kişiye özel veride dikkat gerektiğini söyler || Says sensitive and personal data needs care
+
+# pdf 24
+i 3 Seyrek değişen bir kaynak için, eski veriyi uzun süre göstermeden HTTP cache'i nasıl kurarsın? || How do you set up HTTP caching for a resource that seldom changes, without serving old data for long?
++ Kabul edilebilir eskilik süresine göre max-age seçer || Picks a max-age from how old the data may be
++ Süre dolunca ETag ve 304 ile doğrular || Checks with an ETag and 304 once it runs out
++ private/public ayrımını ya da adreste sürüm kullanmayı söyler || Mentions private versus public, or a version in the address
+
+# pdf 27
+i 4 İki istemci aynı kaynağı güncellerken birbirini ezmesin. API'yi uçtan uca nasıl tasarlarsın? || Two clients updating one resource mustn't overwrite each other. How do you design the API from end to end?
++ GET'te ETag verir, güncellemede If-Match ister || Gives an ETag on GET and asks for If-Match on update
++ Uymayanda 412, koşul hiç yoksa 428 döner || Returns 412 on a mismatch and 428 when there's no condition
++ Kontrolü veritabanında atomik yapar ve kullanıcıya birleştirme yolu sunar || Makes the check atomic in the database and gives the user a way to merge
+
+@topic resilience | Dayanıklılık | Resilience
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/retry
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/rate-limiting-pattern
+match: Timeout, Retry, CircuitBreaker, RateLimiter, Polly, HttpClient, Http::, axios, httpx, Retry-After, 429, AddStandardResilienceHandler
+
+q 1 Başka bir servise giden çağrıya timeout koymak neyi önler? || What does a timeout on a call to another service prevent?
+- Servisin yanlış veri döndürmesini || The service returning wrong data
+* Cevap gelmezse sonsuza kadar beklemeyi || Waiting forever when no answer comes
+- İsteğin başkası tarafından okunmasını || Someone else reading the request
+why: Bekleyen istekler thread, bağlantı ve bellek tutar. Biriktikçe senin servisin de düşer. || Waiting requests hold threads, connections and memory. As they pile up, your own service goes down.
+
+q 1 Rate limiting ne yapar? || What does rate limiting do?
+* Belli sürede yapılacak isteği sınırlar || Limits the requests made in a period
+- Her isteğin boyutunu küçültür || Makes each request smaller
+- Bütün istekleri sıraya dizer || Puts all requests in a line
+why: Tek bir istemcinin sistemi tüketmesini önler, kapasiteyi adil paylaştırır. || It keeps one client from using up the system and shares the capacity fairly.
+
+q 2 Rate limit aşılınca hangi cevap uygundur? || Which answer fits when the rate limit is exceeded?
+- 403 ve Location || 403 and Location
+- 500 ve boş gövde || 500 and an empty body
+* 429 ve Retry-After || 429 and Retry-After
+why: 429 Too Many Requests sorunu, Retry-After ise ne kadar bekleneceğini söyler. || 429 Too Many Requests names the problem, and Retry-After says how long to wait.
+
+q 2 Hangi hatayı otomatik olarak tekrar denemek mantıklıdır? || Which error makes sense to retry by itself?
+- 400 Bad Request || 400 Bad Request
+* 503 Service Unavailable || 503 Service Unavailable
+- 403 Forbidden || 403 Forbidden
+why: 503 geçici olabilir. 400 ve 403 aynı istekle tekrar denense de değişmez. || A 503 may pass. A 400 or 403 stays the same however often you send the same request.
+
+q 2 Açık (open) durumdaki circuit breaker ne yapar? || What does a circuit breaker do in the open state?
+- Bütün istekleri karşı servise iletir || Sends every request on to the service
+- İstekleri daha sonra göndermek için saklar || Keeps the requests to send later
+* Çağrıyı yapmadan hemen hata döndürür || Fails at once without making the call
+why: Bozuk servise yük binmez, çağıran da boşuna beklemez. || The broken service gets no load, and the caller doesn't wait for nothing.
+
+q 3 Half-open durumu ne içindir? || What is the half-open state for?
+* Az sayıda istekle iyileşmeyi sınamak || Testing recovery with a few requests
+- İsteklerin yarısını bilerek düşürmek || Dropping half the requests on purpose
+- Yarısını yedek servise yönlendirmek || Sending half of them to a backup service
+why: Denemeler başarılı olursa devre kapanır ve trafik döner, biri bile başarısız olursa yeniden açılır. || If the trials succeed it closes and traffic returns; if one fails it opens again.
+
+q 3 Bin istemci aynı anda hata aldı ve hepsi tam 1 saniye sonra tekrar denedi. Ne eksik? || A thousand clients failed at once and all retried exactly 1 second later. What is missing?
+- Daha kısa bir bekleme || A shorter wait
+* Artan bekleme ve rastgelelik || A growing wait with randomness
+- Daha çok deneme hakkı || A higher number of tries
+why: Exponential backoff ve jitter denemeleri zamana yayar. Yoksa ayağa kalkan servis yeniden düşer. || Exponential backoff with jitter spreads the tries out. Without it, a service getting up is knocked down again.
+
+q 4 A, B'yi; B de C'yi çağırıyor ve her katman 3 kez deniyor. C çökünce ne olur? || A calls B, B calls C, and each layer tries 3 times. What happens when C goes down?
+- C'ye en fazla 3 istek gider || C gets 3 requests at most
+- C'ye en fazla 6 istek gider || C gets 6 requests at most
+* C'ye 9'a kadar istek gider || C gets up to 9 requests
+why: Denemeler katmanlar boyunca çarpılır. Tek katmanda dene ve toplam süre için bir bütçe koy. || Tries multiply through the layers. Retry in one layer and set a budget for the total time.
+
+# pdf 17
+i 2 Bir servis başka bir servisi HTTP ile çağırırken timeout neden gerekir? || Why does a service calling another over HTTP need a timeout?
++ Cevap gelmeyince kaynakların tutulu kalmasını önler || It keeps resources from being held when no answer comes
++ Sorunun çağırana yayılmasını durdurur || It stops the trouble spreading to the caller
++ Süreyi gerçek gecikmeye ve toplam bütçeye göre seçer || The length comes from real latency and the total budget
+
+# pdf 19
+i 3 Farklı kullanım alışkanlığı olan istemcilere rate limiting'i nasıl uygularsın? || How do you apply rate limiting to clients with different usage patterns?
++ Amacı söyler: koruma, adil paylaşım, maliyet || States the aim: protection, fair sharing, cost
++ Sınırı istemci ya da plan başına koyar, IP'nin zayıf olduğunu bilir || Sets the limit per client or plan, and knows an IP is weak for this
++ 429 ve Retry-After döner, ani artışa izin veren bir algoritma seçer || Returns 429 with Retry-After, and picks an algorithm that allows bursts
+
+# pdf 22
+i 4 Dış bir API sürekli hata veriyor ya da çok yavaş. Circuit breaker servisini nasıl korur, yanında neler gerekir? || An outside API keeps failing or is very slow. How does a circuit breaker protect your service, and what else does it need?
++ Closed, open ve half-open geçişlerini doğru anlatır || Explains closed, open and half-open correctly
++ Timeout, sınırlı retry ve bulkhead ile birlikte kullanır || Uses it with a timeout, limited retries and a bulkhead
++ Açıkken ne dönüleceğini (cache, kısmi cevap) ve izlemeyi planlar || Plans what to return while open (cache, a partial answer) and how to watch it
+
+@topic async-integration | Asenkron entegrasyon | Asynchronous integration
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/async-request-reply
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/publisher-subscriber
+doc: https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers
+doc: https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-outbox-cosmos
+match: 202, Accepted, Queue, Publish, Consume, IMessage, RabbitMQ, Kafka, ServiceBus, Outbox, BackgroundService, webhook
+
+q 1 Mesaj kuyruğu kullanınca gönderen servis neyi beklemez? || With a message queue, what does the sending service not wait for?
+- Mesajın kuyruğa yazılmasını || The message being put in the queue
+- Kendi kodunun çalışmasını || Its own code running
+* Alıcının işi bitirmesini || The receiver finishing the work
+why: Mesaj kuyrukta durur, alıcı o an kapalı olsa bile sonra işler. || The message sits in the queue, and a receiver that is down now handles it later.
+
+q 1 Birkaç dakika süren rapor isteğine sunucu hangi kodla hemen cevap verebilir? || Which code lets a server answer at once to a report request that takes minutes?
+- 200 OK || 200 OK
+* 202 Accepted || 202 Accepted
+- 408 Request Timeout || 408 Request Timeout
+why: 202 "aldım, işleyeceğim" demektir. İşin başarılı olacağına söz vermez. || 202 means "I have it and will work on it". It doesn't promise the work will succeed.
+
+q 1 Publish/subscribe'da bir olayı kaç servis dinleyebilir? || In publish/subscribe, how many services can listen to one event?
+* Birden çok servis || Any number of them
+- Yalnızca bir servis || Only one of them
+- Yalnızca yayınlayan || Only the publisher
+why: "Sipariş oluştu" olayını hem fatura hem kargo dinler. Yayınlayan onları tanımaz. || Both invoicing and shipping listen to "order placed". The publisher doesn't know them.
+
+q 2 202 döndükten sonra istemci sonucu nasıl öğrenir? || After a 202, how does the client learn the result?
+- Aynı POST isteğini tekrar göndererek || By sending the same POST again
+* Verilen durum adresini sorgulayarak || By asking the status address it was given
+- Bağlantıyı sonuna kadar açık tutarak || By keeping the connection open to the end
+why: Cevaptaki Location, durum endpoint'ini gösterir. Alternatif olarak webhook ile haber verilir. || Location in the answer points to a status endpoint. A webhook is the other way to tell it.
+
+q 2 Kuyruklar çoğunlukla "at least once" teslim eder. Bu alıcı için ne demektir? || Queues mostly deliver "at least once". What does that mean for the receiver?
+- Mesajlar hep sırayla gelir || Messages always come in order
+- Hiçbir mesaj iki kez gelmez || No message comes twice
+* Aynı mesaj tekrar gelebilir || The same message can come again
+why: Alıcı idempotent olmalı: işlediği mesajın kimliğini saklar ve tekrar gelince atlar. || The receiver has to be idempotent: it keeps the ids it handled and skips repeats.
+
+q 3 Bu kodda hangi hata gizlidir? || Which fault hides in this code?
+| db.save(order)
+| queue.publish("OrderPlaced", order.id)
+- publish her zaman save'den önce çalışır || publish always runs before save
+* Arada çökerse sipariş var, olay yoktur || A crash in between leaves an order with no event
+- Kuyruk, siparişi veritabanından siler || The queue deletes the order from the database
+why: Outbox deseninde olay, siparişle aynı transaction'da bir tabloya yazılır ve ayrı bir süreç gönderir. || With the outbox pattern the event goes in a table in the order's transaction, and a separate process sends it.
+
+q 3 Bir mesaj her denemede hata veriyor ve kuyruğu tıkıyor. Ne yapılmalı? || One message fails on each try and blocks the queue. What should be done?
+* Birkaç denemeden sonra ayrı kuyruğa almak || Move it to a separate queue after a few tries
+- Başarılı olana kadar ara vermeden denemek || Keep trying it without a pause until it works
+- Kuyruktaki bütün mesajları silmek || Delete every message in the queue
+why: Dead-letter queue bozuk mesajı ayırır. Diğerleri işlenir, sen de nedenini inceleyip yeniden gönderirsin. || A dead-letter queue sets the bad message aside. The rest go on, and you look into it and send it again.
+
+q 4 Kullanıcının anında görmesi gereken bakiye kontrolünü kuyruğa almak neden kötü bir seçimdir? || Why is a queue a bad choice for a balance check the user must see at once?
+- Kuyruklar sayısal veri taşıyamaz || Queues can't carry numbers
+- Kuyruklar sadece raporlar içindir || Queues are only for reports
+* Sonuç gecikir, akış karmaşıklaşır || The result comes late and the flow gets complex
+why: Cevap hemen gerekiyorsa senkron çağrı daha basittir. Asenkron, sonucu bekleyebilen işler içindir. || When the answer is needed now a synchronous call is simpler. Asynchronous is for work that can wait.
+
+# pdf 18
+i 2 Servisler arasında asenkron mesajlaşma ile senkron HTTP çağrısını karşılaştır. || Compare asynchronous messaging with a synchronous HTTP call between services.
++ HTTP'de çağıran bekler, mesajda beklemez || With HTTP the caller waits, with a message it doesn't
++ Mesajlaşmada alıcı kapalı olsa da iş kaybolmaz || With messaging the work isn't lost when the receiver is down
++ Bedelini söyler: gecikmeli tutarlılık ve zor takip || Names the price: delayed consistency and harder tracing
+
+# pdf 26
+i 3 Birkaç dakika süren bir işlem için, bağlantıyı açık tutmayan bir endpoint tasarla. || Design an endpoint for work that takes minutes, without keeping the connection open.
++ 202 ve durum adresi döner, işi arka plana verir || Returns 202 and a status address, and hands the work to the background
++ Durum: bekliyor, çalışıyor, bitti, hata; sonuç adresi || States: waiting, running, done, failed; and where the result is
++ Tekrar gönderime karşı idempotency key ya da webhook düşünür || Thinks of an idempotency key for resends, or a webhook
+
+i 4 Sipariş, ödeme ve stok ayrı servislerde. Tek bir transaction olmadan tutarlılığı nasıl sağlarsın? || Orders, payment and stock are separate services. How do you keep them consistent without one transaction?
++ Saga: adımlar ve hata olunca telafi işlemleri || A saga: steps, and compensating actions on failure
++ Outbox ve idempotent alıcılarla olay kaybını ve tekrarını çözer || Handles lost and repeated events with an outbox and idempotent receivers
++ Ara durumları kullanıcıya gösterir ve takılan işlemleri izler || Shows the states in between and watches for stuck ones

@@ -1,0 +1,208 @@
+@topic arch-creational | Factory, Builder, Singleton | Factory, Builder, Singleton
+doc: https://refactoring.guru/design-patterns/factory-method
+doc: https://refactoring.guru/design-patterns/builder
+doc: https://refactoring.guru/design-patterns/singleton
+match: Factory, Builder, Singleton, getInstance, .Instance, .build(), .Build()
+
+q 1 Factory deseni ne yapar? || What does the factory pattern do?
+* Nesne oluşturma işini tek yere toplar || Puts the making of objects in one place
+- Nesneleri veritabanına kaydeder || Saves objects to the database
+- Nesneleri kullanınca siler || Deletes objects after use
+why: Kod "bana ödeme yöntemini ver" der, hangi sınıfın oluşturulacağına factory karar verir. || Code says "give me the payment method", and the factory decides which class to make.
+
+q 1 Singleton neyi sağlar? || What does a singleton ensure?
+- Sınıfın tek metodu olmasını || That a class has one method
+- Sınıfı tek kişinin değiştirmesini || That one person changes the class
+* Sınıftan tek bir nesne olmasını || That there's only one object of a class
+why: Uygulama boyunca paylaşılan ayar gibi nesnelerde görülür. || You see it with objects shared across the application, such as settings.
+
+q 1 Builder ne zaman işe yarar? || When is a builder useful?
+- Yalnızca tek alanı olan nesnelerde || Only for objects with a single field
+* Çok seçenekli nesneyi adım adım kurarken || When building an object with many options step by step
+- Nesneyi ağ üzerinden gönderirken || When sending an object over the network
+why: new Pizza(true, false, true, 3) yerine .withCheese().size(3).build() okunur. || .withCheese().size(3).build() reads better than new Pizza(true, false, true, 3).
+
+q 2 Bu kod parçası 12 yerde tekrar ediyor. Hangi desen toparlar? || This snippet is repeated in 12 places. Which pattern tidies it up?
+| if (type == "card") p = new CardPayment(key, retry)
+| else if (type == "wallet") p = new WalletPayment(key)
+- Singleton || Singleton
+- Observer || Observer
+* Factory || Factory
+why: Yeni tür gelince 12 yer değil tek yer değişir. || When a new type comes, one place changes and not 12.
+
+q 2 Singleton'ın testlerde yarattığı sorun nedir? || What problem does a singleton cause in tests?
+- Testler singleton sınıfları göremez || Tests can't see singleton classes
+* Durum bir testten diğerine sızar || State leaks from one test into the next
+- Her test yeni bir singleton açar || Each test opens a new singleton
+why: Testlerin sırası sonucu değiştirir. Nesneyi dışarıdan vermek (injection) sahtesini koymayı da sağlar. || The order of the tests changes the result. Passing the object in (injection) also lets you use a fake.
+
+q 3 DI container'ında "singleton" kaydetmek, klasik Singleton deseninden neden daha iyidir? || Why is registering a "singleton" in a DI container better than the classic Singleton pattern?
+* Tek nesne kalır ama sınıf bunu kendisi dayatmaz || There's still one object, but the class doesn't force it
+- Container her istekte yeni nesne oluşturur || The container makes a new object for each request
+- Container nesneyi diske kaydeder || The container saves the object to disk
+why: Kullanan kod bağımlılığı açıkça ister, testte başka nesne verilir. || Code asks for the dependency openly, and tests pass another object.
+
+q 3 Uygulama 4 sunucuda çalışıyor. "Sayaç singleton'da, demek ki tek" düşüncesinin hatası nedir? || The application runs on 4 servers. What is wrong with "the counter is a singleton, so there's one"?
+- Singleton sayı tutamaz || A singleton can't hold a number
+- Sunucular singleton'ı kendiliğinden eşitler || Servers sync singletons by themselves
+* Her süreçte ayrı bir nesne vardır || Each process has its own object
+why: Ortak sayaç için Redis ya da veritabanı gerekir. || A shared counter needs Redis or a database.
+
+q 4 Kodda AbstractFactoryProviderFactory gibi sınıflar var ama her birinin tek ürünü var. Ne önerirsin? || The code has classes like AbstractFactoryProviderFactory, each making just one product. What do you suggest?
+- Her factory için bir builder eklemek || Adding a builder for each factory
+* Kaldırıp nesneyi doğrudan oluşturmak || Removing them and making the object directly
+- Hepsini tek bir singleton'da birleştirmek || Joining them all in one singleton
+why: Desen, değişen bir şeyi gizlemek içindir. Değişen bir şey yoksa yalnızca dolambaç olur. || A pattern hides something that varies. If nothing varies it's only a detour.
+
+i 2 Factory ile doğrudan new kullanmayı karşılaştır. || Compare a factory with using new directly.
++ Seçim mantığı tek yerde || The choice is made in one place
++ Çağıran somut sınıfı bilmez || The caller doesn't know the concrete class
++ Basit nesnede new yeterli || new is enough for a simple object
+
+i 3 Singleton neden eleştirilir, yerine ne kullanırsın? || Why is Singleton criticised, and what do you use instead?
++ Gizli bağımlılık ve paylaşılan durum || A hidden dependency and shared state
++ Eşzamanlılık ve test sorunları || Concurrency and testing trouble
++ DI ile ömür yönetimi || Lifetime managed by DI
+
+i 4 Test verisi için builder'ları büyük bir projede nasıl kullanırsın? || How do you use builders for test data in a large project?
++ Geçerli varsayılanlar, yalnızca önemli alan yazılır || Valid defaults, and only the field that matters is written
++ Şema değişince tek yer güncellenir || One place to update when the schema changes
++ Aşırı karmaşık builder'dan kaçınır || Avoids builders that get too clever
+
+@topic arch-structural | Adapter, Decorator, Facade | Adapter, Decorator, Facade
+doc: https://refactoring.guru/design-patterns/adapter
+doc: https://refactoring.guru/design-patterns/decorator
+doc: https://refactoring.guru/design-patterns/facade
+match: Adapter, Decorator, Facade, Wrapper, Proxy, .Decorate<
+
+q 1 Adapter deseni neye benzer? || What is the adapter pattern like?
+- Harf sırasıyla dizilmiş telefon rehberine || A phone book in alphabetical order
+* Yurt dışı priz dönüştürücüsüne || A travel plug adapter
+- Alarm saatine || An alarm clock
+why: Uymayan iki arayüzü, ikisini de değiştirmeden birbirine bağlar. || It joins two interfaces that don't fit, without changing either.
+
+q 1 Facade ne sunar? || What does a facade offer?
+- Binanın ön yüzünün çizimini || A drawing of a building's front
+- Veritabanının otomatik alınan yedeğini || A backup of the database made automatically
+* Karmaşık bir sisteme basit bir giriş || A simple way into a complex system
+why: placeOrder() tek çağrıdır; arkasında stok, ödeme ve kargo çalışır. || placeOrder() is one call; behind it stock, payment and delivery do their work.
+
+q 1 Decorator ne yapar? || What does a decorator do?
+* Nesneyi sarıp ona davranış ekler || Wraps an object and adds behaviour
+- Nesnenin rengini ve yazı tipini değiştirir || Changes an object's colour and font
+- Nesneyi iki parçaya böler || Splits an object in two
+why: Sarılan nesneyle aynı arayüze sahiptir, bu yüzden kullanan kod farkı bilmez. || It has the same interface as what it wraps, so the calling code can't tell.
+
+q 2 Kargo firmasının kütüphanesi sendParcel(xml) istiyor, senin kodun ship(order) çağırıyor. Hangi desen uygundur? || The courier's library wants sendParcel(xml) and your code calls ship(order). Which pattern fits?
+- Singleton || Singleton
+* Adapter || Adapter
+- Observer || Observer
+why: Firma değişince yalnızca yeni bir adapter yazarsın. || When the courier changes you only write a new adapter.
+
+q 2 Ürün servisine, kodunu değiştirmeden cache eklemek istiyorsun. Hangisi uygundur? || You want to add a cache to the product service without changing its code. Which fits?
+- Facade || Facade
+- Builder || Builder
+* Decorator || Decorator
+why: CachedProducts aynı arayüzü uygular, önce cache'e bakar, yoksa sardığı servisi çağırır. || CachedProducts has the same interface: it looks in the cache first, then calls the service it wraps.
+
+q 3 Decorator'ların sırası neden önemlidir? || Why does the order of decorators matter?
+* Log, cache'in dışındaysa cache isabetleri de yazılır || With logging outside the cache, cache hits are logged too
+- İlk decorator her zaman silinir || The first decorator is always removed
+- Decorator'lar alfabetik sırayla çalışmak zorundadır || Decorators must run in alphabetical order
+why: Yeniden deneme ve zaman aşımı gibi sarmalarda sıra davranışı tamamen değiştirir. || With wrappers such as retry and timeout, the order changes the behaviour completely.
+
+q 3 Facade zamanla 60 metotlu dev bir sınıfa dönüştü. Ne yaparsın? || A facade has grown into a huge class with 60 methods. What do you do?
+- Metotları private yaparım || I make the methods private
+* Kullanım alanlarına göre birkaç facade'a bölerim || I split it into several facades by use
+- Var olanın üstüne ikinci bir facade eklerim || I put a second facade on top of the first
+why: Amacı basitleştirmekti. Sipariş ve iade gibi ayrı kullanıcılar için ayrı girişler aç. || It was there to simplify. Give separate users, such as orders and returns, separate ways in.
+
+q 4 Dış ödeme API'sinin alan adları iş kodunun her yerine yayılmış. En kalıcı çözüm hangisi? || An outside payment API's field names have spread all over the business code. What is the most lasting fix?
+- Alan adlarını sabitlere (constants) taşımak || Moving the names into constants
+- API'yi her yerde aynı biçimde çağırmak || Calling the API the same way everywhere
+* Sınırda çeviri yapan bir katman kurmak || Building a layer that translates at the boundary
+why: Buna anti-corruption layer denir: adapter ve facade, dış modeli kendi kavramlarına çevirir. || That's an anti-corruption layer: adapters and a facade turn the outside model into your own terms.
+
+i 2 Adapter, Decorator ve Facade arasındaki farkı anlat. || Explain the difference between Adapter, Decorator and Facade.
++ Adapter arayüzü değiştirir || An adapter changes the interface
++ Decorator arayüzü korur, davranış ekler || A decorator keeps it and adds behaviour
++ Facade karmaşıklığı gizler || A facade hides complexity
+
+i 3 Middleware ile decorator'ın ilişkisini kur. || Relate middleware to decorators.
++ Her halka sonrakini sarar || Each link wraps the next
++ Sıra önemlidir || Order matters
++ Log, yetki, hata yakalama örnekleri || Examples: logging, authorisation, error handling
+
+i 4 Üçüncü parti bir SDK'yı sarmanın maliyeti ve sınırı nedir? || What does it cost to wrap a third-party SDK, and where is the limit?
++ Yalnızca kullanılan yüzeyi sarar || Wraps only the part in use
++ "Bir gün değiştiririz" yerine test ve çeviri kazancı || The gain is tests and translation, not "we may swap it one day"
++ Çok kararlı kütüphaneyi sarmamayı bilir || Knows not to wrap very stable libraries
+
+@topic arch-behavioral | Strategy, Observer, Command | Strategy, Observer, Command
+doc: https://refactoring.guru/design-patterns/strategy
+doc: https://refactoring.guru/design-patterns/observer
+doc: https://refactoring.guru/design-patterns/command
+match: Strategy, Observer, subscribe(, notify(, addEventListener, IObserver, execute(), undo()
+
+q 1 Strategy deseni ne sağlar? || What does the strategy pattern give you?
+- Kodun nasıl satılacağının planını || A plan for how to sell the code
+* Aynı işin farklı yollarını değiştirebilmeyi || Swapping different ways of doing one job
+- Hataların belirli bir sırayla yakalanmasını || Catching errors in a certain order
+why: Kargo ücreti "standart", "hızlı" ya da "ücretsiz" hesaplanabilir; kullanan kod aynı kalır. || Delivery can be priced as "standard", "fast" or "free", while the calling code stays the same.
+
+q 1 Observer deseni hangi günlük örneğe benzer? || Which everyday thing is the observer pattern like?
+* Bir kanala abone olup bildirim almaya || Subscribing to a channel and getting notices
+- Kapıyı anahtarla kilitlemeye || Locking a door with a key
+- Bir kitabı baştan sona sırayla okumaya || Reading a book from start to end
+why: Yayınlayan kimlerin dinlediğini bilmek zorunda değildir. || The publisher needn't know who is listening.
+
+q 1 Command deseni neyi nesneye çevirir? || What does the command pattern turn into an object?
+- Bir tabloyu || A table
+- Bir renk temasını || A colour theme
+* Yapılacak bir işi || Something to be done
+why: İş bir nesne olunca sıraya konabilir, saklanabilir ve geri alınabilir. || Once a job is an object it can be queued, stored and undone.
+
+q 2 Editördeki "geri al" özelliği için hangi desen en uygundur? || Which pattern best suits "undo" in an editor?
+- Factory || Factory
+- Facade || Facade
+* Command || Command
+why: Her komut execute() ve undo() bilir, yapılanlar bir yığında tutulur. || Each command knows execute() and undo(), and what was done is kept on a stack.
+
+q 2 İndirim türü için büyüyen if/else zinciri var. Strategy'ye geçince kod nasıl olur? || A chain of if/else picks the discount. How does the code look with strategies?
+* Her indirim kendi sınıfında, uygun olan seçilir || Each discount in its own class, and the right one is picked
+- Bütün indirimler tek metotta sıralanır || All the discounts are lined up in one method
+- İndirimler ekran koduna taşınır || Discounts move to the screen's code
+why: Yeni indirim, eskilerin koduna dokunmadan eklenir ve tek başına test edilir. || A new discount is added without touching the others, and tested alone.
+
+q 3 Observer kullanan ekranlar kapatılsa da bellekte kalıyor. En olası neden hangisi? || Screens that use observers stay in memory after they're closed. What is the likeliest reason?
+- Observer'lar her zaman diske yazılır || Observers are always written to disk
+* Abonelik iptal edilmiyor || They never unsubscribe
+- Yayınlayan çok az bildirim gönderiyor || The publisher sends too few notices
+why: Yayınlayan, abonenin referansını tuttuğu için çöp toplayıcı onu silemez. || The publisher holds a reference to the subscriber, so the garbage collector can't remove it.
+
+q 3 Sipariş kaydedilince 6 dinleyici çalışıyor, biri hata verince sipariş de başarısız oluyor. Ne eksik? || Six listeners run when an order is saved, and when one fails the order fails too. What is missing?
+- Dinleyici sayısının artırılması || More listeners
+- Siparişin iki kez kaydedilmesi || Saving the order twice
+* Yan işlerin ana işten ayrılması || Side jobs kept apart from the main one
+why: E-posta gibi işler commit'ten sonra kuyrukta çalışmalı ve kendi başına yeniden denenmeli. || Jobs such as email should run from a queue after the commit, with retries of their own.
+
+q 4 Strategy yerine basit bir fonksiyon ya da sözlük ne zaman yeterlidir? || When is a plain function or a map enough in place of Strategy classes?
+* Davranış tek işlev ve durumu yoksa || When the behaviour is one function with no state
+- Beşten çok seçenek varsa || When there are more than five options
+- Kod birden çok sunucuda çalışıyorsa || When the code runs on several servers
+why: Fonksiyonu değer olarak geçebilen dillerde { "fast": fastFee } aynı işi görür. Desenin fikri kalır, sınıflar gitmiş olur. || In languages where functions are values, { "fast": fastFee } does the same job. The idea stays and the classes go.
+
+i 2 Strategy desenini bir örnekle anlat. || Explain the strategy pattern with an example.
++ Ortak arayüz, farklı uygulamalar || A shared interface with different implementations
++ Seçimin çalışma anında yapılması || Choosing at run time
++ if/else ile karşılaştırma || Against if/else
+
+i 3 Observer ile mesaj kuyruğunu karşılaştır. || Compare observers with a message queue.
++ Observer aynı süreçte, çoğunlukla senkron || Observers are in one process, mostly synchronous
++ Kuyruk kalıcı, ayrı süreç ve yeniden deneme || A queue is durable, with separate processes and retries
++ Seçimi kayıp ve gecikme toleransı belirler || Tolerance for loss and delay decides
+
+i 4 Tasarım desenleri ne zaman zarar verir? || When do design patterns do harm?
++ Sorun olmadan desen aramak || Looking for a pattern with no problem
++ Dolaylılığın okuma maliyeti || The reading cost of indirection
++ Dilin kendi özellikleriyle daha basit çözüm || Simpler answers built into the language

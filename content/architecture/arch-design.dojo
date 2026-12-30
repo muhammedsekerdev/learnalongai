@@ -1,0 +1,408 @@
+@topic arch-quality-attributes | Kalite nitelikleri | Quality attributes
+doc: azure/well-architected/pillars
+doc: azure/well-architected/what-is-well-architected-framework
+match: SLA, SLO, latency, throughput, availability, NFR
+
+q 1 Hangisi işlevsel olmayan (non-functional) bir gereksinimdir? || Which is a non-functional requirement?
+- Kullanıcı sipariş verebilir || A user can place an order
+* Sayfa 1 saniyede açılır || A page opens within 1 second
+- Yönetici ürün ekleyebilir || An admin can add products
+why: İşlevsel olan "ne yapar", işlevsel olmayan "ne kadar iyi yapar" sorusudur. || Functional asks what it does; non-functional asks how well.
+
+q 1 Ayda %99,9 erişilebilirlik yaklaşık ne kadar kesintiye izin verir? || About how much downtime does 99.9% availability allow per month?
+* 43 dakika || 43 minutes
+- 7 saat || 7 hours
+- 4 saniye || 4 seconds
+why: 30 gün 43.200 dakikadır, binde biri 43 dakika eder. || 30 days are 43,200 minutes; a thousandth is 43.
+
+q 1 Neden bütün kalite nitelikleri aynı anda en üst düzeyde olamaz? || Why can't every quality attribute be at its best at once?
+- Yasalar en çok üç niteliğe izin verir || The law allows only three of them
+- Hepsi aynı ekip tarafından ölçülür || The same team measures them all
+* Birini artırmak çoğu zaman diğerinden götürür || Raising one often takes from another
+why: Örneğin ek güvenlik adımı kullanım kolaylığını, ek kopya ise maliyeti etkiler. || An extra security step affects ease of use, and an extra copy affects cost.
+
+q 2 "Sistem hızlı olmalı" gereksinimini hangisi ölçülebilir yapar? || Which makes "the system must be fast" measurable?
+- Sistem her zaman rakiplerinden daha hızlı hissettirmeli || The system should always feel faster than its rivals
+* 500 istek/sn altında aramaların %95'i 300 ms'den kısa || Under 500 requests/s, 95% of searches take under 300 ms
+- Sistem en yeni sunucularda çalışmalı || The system should run on the newest servers
+why: Yük, işlem, ölçü ve sınır birlikte yazılır. Böylece test edilebilir. || State the load, the operation, the measure and the limit together, so it can be tested.
+
+q 2 Ortalama yanıt süresi 200 ms ama kullanıcılar şikâyetçi. Hangi ölçüye bakarsın? || Average response time is 200 ms, yet users complain. Which measure do you look at?
+- En hızlı isteğin süresine || The fastest request's time
+- Günlük toplam istek sayısına || The day's total of requests
+* 95. ve 99. yüzdelik sürelere || The 95th and 99th percentiles
+why: Ortalama, 5 saniye bekleyen %2'yi gizler. || An average hides the 2% who wait 5 seconds.
+
+q 3 İki nitelik çatışıyor: her işlemi denetim için kaydetmek ve düşük gecikme. İyi bir yol hangisi? || Two attributes clash: auditing every operation and low latency. Which is a good way?
+* Kaydı kalıcı kuyruğa yazıp işlemeyi sonra yapmak || Writing the record to a durable queue and processing it later
+- Denetim kaydını yoğun saatlerde kapatmak || Turning the audit off at busy times
+- Gecikme hedefini dokümandan silmek || Deleting the latency target from the document
+why: Yasal olarak kaydın kaybolmaması gerekiyorsa kuyruğun kalıcı olması şarttır. || If the law says a record mustn't be lost, the queue has to be durable.
+
+q 3 Error budget ne işe yarar? || What is an error budget for?
+- Hata yapan geliştiriciye kesinti uygulamaya || Fining developers who make mistakes
+- Sunucu masrafını önceden hesaplamaya || Working out server costs beforehand
+* Yeni özellik ile kararlılık arasında karar vermeye || Deciding between new features and stability
+why: SLO'nun izin verdiği kesinti bitince yayınlar yavaşlar ve kararlılığa çalışılır. || When the downtime allowed by the SLO is used up, releases slow down and work goes into stability.
+
+q 4 İş tarafı %99,999 erişilebilirlik istiyor. İlk cevabın ne olur? || The business asks for 99.999% availability. What is your first answer?
+- Hemen ikinci bir bölge kurarız || We'll set up a second region right away
+* Kesintinin ve bu hedefin maliyetini karşılaştıralım || Let's compare the cost of downtime with that of the goal
+- Bu hedef hiçbir teknolojiyle tutturulamaz, vazgeçelim || No technology can reach that target, so let's drop it
+why: Yılda 5 dakika kesinti demektir. Her ek 9 maliyeti katlar; bağımlı olduğun servislerin SLA'sı da sınır koyar. || It means 5 minutes of downtime a year. Each extra 9 multiplies the cost, and the SLAs of services you rely on set a limit too.
+
+i 2 Sık karşılaşılan kalite niteliklerini say ve birer örnek ver. || List common quality attributes with an example of each.
++ Performans, erişilebilirlik, güvenlik || Performance, availability, security
++ Ölçeklenebilirlik, bakım kolaylığı || Scalability, maintainability
++ Ölçülebilir örnekler || Measurable examples
+
+i 3 Yeni bir projede kalite gereksinimlerini nasıl toplarsın? || How do you gather quality requirements on a new project?
++ Somut senaryolar sorar: "bir saat kapalı kalırsa?" || Asks concrete scenarios: "what if it's down for an hour?"
++ Önceliklendirir, en önemli üçünü seçer || Prioritises and picks the top three
++ Sayıya çevirip testle bağlar || Turns them into numbers tied to tests
+
+i 4 Mimari bir ödünleşmeyi yönetime nasıl anlatırsın? || How do you explain an architectural trade-off to management?
++ Teknik değil iş sonucu üzerinden || In business outcomes, not technology
++ İki üç seçenek: maliyet, risk, süre || Two or three options with cost, risk and time
++ Önerisini ve ne zaman değişeceğini söyler || Gives a recommendation and what would change it
+
+@topic arch-hexagonal | Hexagonal mimari | Hexagonal architecture
+doc: https://alistair.cockburn.us/hexagonal-architecture
+doc: dotnet/architecture/modern-web-apps-azure/common-web-application-architectures
+match: hexagonal architecture, InboundPort, OutboundPort, adapters/, ports/
+
+q 1 Hexagonal mimarinin diğer adı nedir? || What is another name for hexagonal architecture?
+* Ports and Adapters || Ports and Adapters
+- Model View Controller || Model View Controller
+- Client and Server || Client and Server
+why: Altıgenin altı kenarının özel bir anlamı yoktur; şekil, birden çok giriş çıkış olduğunu gösterir. || The six sides have no special meaning; the shape shows there are several ways in and out.
+
+q 1 Port nedir? || What is a port?
+- Sunucunun ağda dinlediği 443 numarası || The number 443 the server listens on
+- Uygulamanın yazıldığı dil || The language the application is written in
+* Uygulamanın dışarıya tanımladığı arayüz || An interface the application defines to the outside
+why: "Siparişi kaydet" bir porttur; PostgreSQL ile kaydeden sınıf ise adapter'dır. || "Save the order" is a port; the class that saves it with PostgreSQL is an adapter.
+
+q 1 Hangisi bir adapter'dır? || Which one is an adapter?
+- İndirim kuralı || The discount rule
+* REST controller || A REST controller
+- Sipariş entity'si || The order entity
+why: HTTP isteğini uygulamanın anladığı çağrıya çevirir. || It turns an HTTP request into a call the application understands.
+
+q 2 Giren (driving) ve çıkan (driven) adapter için doğru eşleşme hangisi? || Which pairing of driving and driven adapters is right?
+- Giren: veritabanı, çıkan: web || Driving: database, driven: web
+- Giren: iş kuralı ve entity, çıkan: birim testleri || Driving: business rules and entities, driven: unit tests
+* Giren: web ve CLI, çıkan: veritabanı ve e-posta || Driving: web and CLI, driven: database and email
+why: Giren taraf uygulamayı çağırır, çıkan tarafı uygulama çağırır. || The driving side calls the application, and the application calls the driven side.
+
+q 2 Bu yapıda iş kurallarını test etmek neden kolaydır? || Why are business rules easy to test in this structure?
+* Veritabanı yerine bellekte çalışan adapter takılır || An in-memory adapter goes in place of the database
+- İş kuralları test gerektirmez || Business rules need no tests
+- Testler doğrudan canlı veritabanını kullanır || Tests use the live database directly
+why: Testler milisaniyelerde biter. Gerçek adapter ayrıca integration testiyle denenir. || Tests finish in milliseconds. The real adapter gets its own integration test.
+
+q 3 Port'un metodu saveOrder(sqlConnection, order) imzasına sahip. Sorun nedir? || A port's method is saveOrder(sqlConnection, order). What is wrong?
+- Port'lar iki parametre alamaz || Ports can't take two parameters
+* Altyapı ayrıntısı uygulamanın içine sızmış || An infrastructure detail has leaked inside
+- Metodun adı büyük değil küçük harfle başlıyor || The method's name starts with a small letter, not a capital
+why: Port, işin dilinde olmalıdır: save(order). Bağlantıyı adapter bilir. || A port speaks the language of the business: save(order). The adapter knows about the connection.
+
+q 3 Hexagonal ile Clean Architecture ilişkisi nedir? || How are hexagonal and Clean Architecture related?
+- Birbirine tamamen zıt yaklaşımlardır || They're complete opposites
+- Hexagonal yalnızca frontend projelerinde kullanılır || Hexagonal is only used in front-end projects
+* Aynı fikir: iş kuralları dışarıya bağımlı değil || The same idea: business rules don't depend on the outside
+why: Clean Architecture içeriyi ayrıca katmanlara ayırır, hexagonal iç düzene karışmaz. || Clean Architecture also divides the inside into layers; hexagonal says nothing about the inside.
+
+q 4 Tek veritabanlı, basit bir CRUD serviste her tablo için port ve adapter yazılmış. Değerlendirmen ne olur? || A simple CRUD service with one database has a port and adapter for every table. How do you see it?
+* Korunacak kural yoksa katman yükten ibarettir || With no rules to protect, the layer is only weight
+- Doğru, port sayısı kaliteyi gösterir || Right, the number of ports shows quality
+- Eksik, her kolon için de port gerekir || Not enough: each column needs a port too
+why: Port'ları gerçekten değişen ya da testte ayrılması gereken sınırlara koy. || Put ports at boundaries that really change or must be separated in tests.
+
+i 2 Port ve adapter'ı bir bildirim gönderme örneğiyle anlat. || Explain ports and adapters with sending a notification.
++ Port: NotificationSender || Port: NotificationSender
++ Adapter'lar: e-posta, SMS, testte sahte || Adapters: email, SMS, a fake in tests
++ İş kodu hangisi olduğunu bilmez || Business code doesn't know which one
+
+i 3 Var olan katmanlı bir projeyi hexagonal'a nasıl yaklaştırırsın? || How do you move an existing layered project towards hexagonal?
++ Bir kullanım durumundan başlar || Starts with one use case
++ Veri erişimini port arkasına alır, bağımlılığı çevirir || Puts data access behind a port and turns the dependency round
++ Testlerle davranışı korur || Protects behaviour with tests
+
+i 4 Bağımlılık kurallarını zaman içinde nasıl korursun? || How do you keep dependency rules over time?
++ Modül ya da proje sınırı derleyiciyle || Module or project boundaries through the compiler
++ Mimari testler CI'da || Architecture tests in CI
++ İstisnaların gerekçesini yazar || Writes down the reason for exceptions
+
+@topic arch-ddd-aggregates | DDD: entity ve aggregate | DDD: entities and aggregates
+doc: azure/architecture/microservices/model/tactical-ddd
+doc: https://martinfowler.com/bliki/DDD_Aggregate.html
+match: AggregateRoot, ValueObject, Entity, DomainEvent, IAggregateRoot, Aggregate
+
+q 1 Entity ile value object farkı nedir? || How do entities and value objects differ?
+- Value object yalnızca sayı, entity ise yalnızca metin tutar || A value object only holds numbers, an entity only text
+* Entity'nin kimliği vardır, value object değeriyle tanınır || An entity has an identity; a value object is known by its value
+- Entity veritabanına yazılmaz || An entity isn't written to the database
+why: İki 100 TL aynıdır (value object). Aynı adlı iki müşteri aynı kişi değildir (entity). || Two amounts of 100 are the same (a value object). Two customers with one name aren't the same person (an entity).
+
+q 1 Hangisi iyi bir value object adayıdır? || Which is a good candidate for a value object?
+* Para (tutar ve birim) || Money (amount and currency)
+- Müşteri (ad ve numara) || Customer (name and number)
+- Sipariş || Order
+why: Değişmez yapılır; tutarla birimi ayırmaz, TL ile doları toplatmaz. || It's made immutable, keeps the amount with its currency and won't add lira to dollars.
+
+q 1 Aggregate nedir? || What is an aggregate?
+- Bütün tabloların listesi || A list of all the tables
+- İki ayrı veritabanının tek sunucuda birleşimi || Two separate databases joined on one server
+* Birlikte tutarlı kalması gereken nesneler || Objects that must stay consistent together
+why: Sipariş ve kalemleri birlikte değişir; toplam her zaman kalemlere uymalıdır. || An order and its lines change together; the total must always match the lines.
+
+q 2 Sipariş kalemini değiştirmek isteyen kod neyi çağırmalı? || What should code call to change an order line?
+- Kalemin tablosunu doğrudan || The line's table directly
+* Aggregate root olan Order'ı || Order, the aggregate root
+- Ürün servisini || The product service
+why: Kuralları (en çok 20 kalem, ödenmiş sipariş değişmez) Order korur. || Order guards the rules (at most 20 lines, a paid order can't change).
+
+q 2 Bir aggregate diğerine nasıl başvurmalı? || How should one aggregate refer to another?
+- Nesnenin kendisini içinde tutarak || By holding the object itself
+- Aynı tabloya yazarak || By writing to the same table
+* Yalnızca kimliğiyle (customerId) || By its id only (customerId)
+why: Nesneyi tutarsan sınır kaybolur ve bir kayıt işlemi yarım veritabanını yükler. || Holding the object blurs the boundary, and saving one thing loads half the database.
+
+q 3 Müşteri aggregate'i bütün siparişlerini içeriyor. Hangi sorun çıkar? || A Customer aggregate contains all its orders. What trouble follows?
+* Her değişiklik hepsini yükler ve kilit çakışır || Each change loads them all, and updates collide
+- Siparişlerin kendi kimliği tamamen kaybolur || The orders lose their own identity altogether
+- Müşteri adı değiştirilemez || The customer's name can't be changed
+why: Aggregate'i küçük tut. Sınırı ilişki değil, aynı anda doğru olması gereken kural belirler. || Keep aggregates small. The boundary comes from the rule that must hold at once, not from the relation.
+
+q 3 Sipariş onaylanınca stok da düşmeli, ama ikisi ayrı aggregate. Önerilen yol hangisi? || Stock must fall when an order is confirmed, but they're separate aggregates. What is the advised way?
+- İkisini tek aggregate yapmak || Making them one aggregate
+* Domain event ile stoku sonra güncellemek || Updating stock afterwards through a domain event
+- Stoku yalnızca kullanıcının ekranında azaltmak || Lowering the stock only on the user's screen
+why: Bir transaction'da tek aggregate değiştirmek kuraldır. İş "aynı anda" diye ısrar ediyorsa sınırı yeniden düşün. || The rule is one aggregate per transaction. If the business insists on "at once", think about the boundary again.
+
+q 4 Taktik DDD (aggregate, value object...) hangi projede en az kazandırır? || Where does tactical DDD (aggregates, value objects...) pay off least?
+- Kuralları sık değişen sigorta hesaplarında || Insurance calculations whose rules change often
+- Kampanyaları karmaşık bir satış sisteminde || A sales system with complex promotions
+* Yalnızca kayıt girilen bir yönetim panelinde || An admin panel that only takes records
+why: Kural yoksa korunacak bir şey de yoktur; basit CRUD daha ucuzdur. || With no rules there's nothing to protect, and simple CRUD is cheaper.
+
+i 2 Entity, value object ve aggregate root'u bir sipariş üzerinde göster. || Show an entity, a value object and an aggregate root in an order.
++ Order: root ve entity || Order: root and entity
++ Money, Address: value object || Money, Address: value objects
++ Kurallar root üzerinden korunur || Rules are kept through the root
+
+i 3 Aggregate sınırını nasıl belirlersin? || How do you decide an aggregate's boundary?
++ Anında tutarlı olması gereken kurallar || The rules that must hold at once
++ Eşzamanlı değişiklik ve boyut || Concurrent changes and size
++ Gerisi için eventual consistency || Eventual consistency for the rest
+
+i 4 Anemic modelden zengin modele geçişi nasıl yönetirsin? || How do you move from an anemic model to a rich one?
++ En çok kural içeren yerden başlar || Starts where the most rules are
++ Setter'ları kapatıp anlamlı metotlar açar || Closes setters and opens meaningful methods
++ ORM eşlemesi ve testleri birlikte yürütür || Moves the ORM mapping and tests along
+
+@topic arch-bounded-context | DDD: bounded context | DDD: bounded contexts
+doc: https://martinfowler.com/bliki/BoundedContext.html
+doc: azure/architecture/microservices/model/domain-analysis
+match: BoundedContext, bounded context, Bounded context, Bounded Context, context map, AntiCorruption, ubiquitous
+
+q 1 Bounded context nedir? || What is a bounded context?
+- Bir ekibin çalışma saatleri || A team's working hours
+- Bir veritabanının ulaşabileceği en büyük boyut || The largest size a database can reach
+* Bir modelin ve dilinin geçerli olduğu sınır || The boundary where a model and its language hold
+why: "Ürün", satışta fiyatı olan bir şeydir, depoda ise ağırlığı ve rafı olan bir kutudur. || In sales a "product" has a price; in the warehouse it's a box with a weight and a shelf.
+
+q 1 Ubiquitous language ne demektir? || What does ubiquitous language mean?
+* İş tarafı ile kodun aynı kelimeleri kullanması || The business and the code using the same words
+- Bütün kodun ve yorumların İngilizce yazılması || Writing all code and comments in English
+- Her serviste aynı programlama dili || One programming language in every service
+why: Uzman "poliçe yenileme" diyorsa kodda updateRecord değil renewPolicy yazar. || If the expert says "renew a policy", the code says renewPolicy, not updateRecord.
+
+q 1 Satış ve depo ekiplerinin "ürün" tanımı farklı. DDD ne önerir? || Sales and the warehouse define "product" differently. What does DDD advise?
+- Bütün alanları içeren tek bir dev model || One huge model with every field
+* Her bağlamda kendi ürün modeli || A product model of its own in each context
+- Bir ekibin tanımını yasaklamak || Banning one team's definition
+why: İki model aynı kimlikle (ürün kodu) birbirine bağlanır. || The two models are linked by a shared id (the product code).
+
+q 2 Context map neyi gösterir? || What does a context map show?
+- Sunucuların dünya üzerindeki yerini || Where the servers are in the world
+- Sınıfların kalıtım ağacını || The inheritance tree of classes
+* Bağlamlar arasındaki ilişkileri || The relations between contexts
+why: Kim kime bağımlı, kim kimin modelini kabul ediyor, nerede çeviri var. || Who depends on whom, who accepts whose model, and where translation happens.
+
+q 2 Eski ERP'nin garip modeli yeni sisteme sızmasın istiyorsun. Ne koyarsın? || You want to keep an old ERP's odd model out of the new system. What do you add?
+* Anti-corruption layer || An anti-corruption layer
+- Shared kernel || A shared kernel
+- Conformist ilişki || A conformist relation
+why: Sınırda çeviri yapar. Conformist olmak, ERP'nin modelini olduğu gibi kabul etmektir. || It translates at the boundary. Being conformist means taking the ERP's model as it is.
+
+q 3 Shared kernel (ortak çekirdek) ne zaman risklidir? || When is a shared kernel risky?
+- İki ekip aynı katta oturuyorsa || When the two teams sit on the same floor
+* İki ekip değişiklikleri konuşmuyorsa || When the two teams don't talk about changes
+- Çekirdek çok az kod içeriyorsa || When the kernel holds very little code
+why: Birinin değişikliği diğerini bozar. Küçük tut ve ortak testlerle koru. || One team's change breaks the other. Keep it small and guard it with shared tests.
+
+q 3 Bağlam sınırlarını bulmanın iyi bir yolu hangisi? || Which is a good way to find context boundaries?
+- Tabloları alfabetik gruplamak || Grouping tables by letter
+- Her ekran için bir bağlam açmak || Making a context for each screen
+* İş olaylarını uzmanlarla duvara dizmek || Laying out business events on a wall with experts
+why: Event storming'de kelimelerin anlam değiştirdiği yerler sınırları ele verir. || In event storming, the places where words change meaning give the boundaries away.
+
+q 4 Core domain'i belirlemek neden mimari için önemlidir? || Why does finding the core domain matter for architecture?
+* En iyi emeği oraya koyup gerisini hazır almak için || To put the best effort there and buy the rest
+- Yalnızca onu test etmek için || To test only that part
+- Onu diğer parçalardan önce buluta taşımak için || To move it to the cloud before the other parts
+why: Rekabet avantajı fiyatlama motorundaysa kimlik doğrulamayı kendin yazmak israftır. || If your edge is the pricing engine, writing your own sign-in is a waste.
+
+i 2 Bounded context'i kendi iş alanından bir örnekle anlat. || Explain bounded contexts with an example from your own field.
++ Aynı kelimenin iki anlamı || One word with two meanings
++ Ayrı modeller, ortak kimlik || Separate models, a shared id
++ Neden tek dev model kötü || Why one huge model is bad
+
+i 3 Bounded context her zaman bir mikroservis midir? || Is a bounded context always a microservice?
++ Hayır, monolitte modül de olabilir || No, it can be a module in a monolith
++ Mantıksal sınır ile dağıtım sınırı ayrıdır || Logical and deployment boundaries differ
++ Ekip ve yayın ihtiyacına göre ayrılır || Split by team and release needs
+
+i 4 İki ekibin sınırı sürekli çatışıyor. Nasıl çözersin? || Two teams keep clashing over a boundary. How do you resolve it?
++ Birlikte değişen işleri ve akışı inceler || Looks at the flow and at what changes together
++ Sınırı ya da sahipliği taşır || Moves the boundary or the ownership
++ Conway yasasını hesaba katar || Takes Conway's law into account
+
+@topic arch-modular-monolith | Modüler monolit | Modular monolith
+doc: https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer
+doc: https://martinfowler.com/bliki/MonolithFirst.html
+match: Modules/, modules/, AddModule, modular monolith, package-private
+
+q 1 Modüler monolit nedir? || What is a modular monolith?
+- Her modülü kendi sunucusunda ayrı ayrı çalışan sistem || A system with each module running on its own server
+* Tek parça yayınlanan, içi modüllere ayrılmış uygulama || An application released as one, split into modules inside
+- Modülleri olmayan eski uygulama || An old application with no modules
+why: Yayını basit kalır, içindeki sınırlar ise mikroservisteki gibi nettir. || Releasing stays simple, while the boundaries inside are as clear as with microservices.
+
+q 1 Modüller birbirini nasıl kullanmalı? || How should modules use each other?
+* Yalnızca açık arayüzleri üzerinden || Only through their public interface
+- Birbirlerinin tablolarını okuyarak || By reading each other's tables
+- İçteki her sınıfı çağırarak || By calling any class inside
+why: Modülün içi değişince diğerleri etkilenmez. || The others aren't affected when a module's inside changes.
+
+q 1 Modüler monolitin mikroservise göre kolaylığı hangisidir? || What is easier in a modular monolith than in microservices?
+- Her modülün ayrı dilde yazılması || Writing each module in its own language
+- Her modülün ayrı ölçeklenmesi || Scaling each module on its own
+* Modüller arası çağrının ağ gerektirmemesi || Calls between modules need no network
+why: Ağ hatası, gecikme ve dağıtık transaction sorunları yoktur. || There are no network errors, latency or distributed transactions.
+
+q 2 Modüllerin verisi tek veritabanında nasıl ayrılır? || How is modules' data kept apart in one database?
+- Bütün modüller aynı tabloları paylaşır || All modules share the same tables
+* Her modülün kendi şeması ve tabloları olur || Each module has its own schema and tables
+- Veriler yalnızca bellekte tutulur || The data is only kept in memory
+why: Başka modülün tablosuna JOIN yazılmaz. Böylece modül bir gün ayrılabilir. || No JOINs to another module's tables, so the module can be split off one day.
+
+q 2 Sınırların zamanla bozulmasını en iyi ne önler? || What best keeps the boundaries from wearing away?
+- Dokümana "lütfen kullanmayın" yazmak || Writing "please don't use this" in a document
+- Kod dosyalarını büyük tutmak || Keeping code files large
+* Derleyici erişimi ve mimari testler || Compiler access rules and architecture tests
+why: internal ya da package-private sınıflar ve CI'daki kural testi, ihlali anında gösterir. || Classes that are internal or package-private, and a rule test in CI, show a breach at once.
+
+q 3 Sipariş modülü rapor için müşteri adına ihtiyaç duyuyor. Hangi yol sınırı korur? || The orders module needs customers' names for a report. Which way respects the boundary?
+* Müşteri modülünden istemek ya da kopyasını olayla tutmak || Asking the customer module, or keeping a copy through events
+- Müşteri tablosuna salt okunur bir JOIN yazmak || Writing a read-only JOIN to the customer table
+- Müşteri sınıfını ortak klasöre taşımak || Moving the customer class to a shared folder
+why: Salt okunur da olsa JOIN, müşteri tablosunun yapısını sözleşmeye çevirir. || Even a read-only JOIN turns the customer table's shape into a contract.
+
+q 3 Tek modülün yoğun işi bütün uygulamayı yavaşlatıyor. İlk adım hangisi? || One module's heavy work slows the whole application. What is the first step?
+- Bütün modülleri ayrı servislere bölmek || Splitting every module into a service
+* O işi ayrı bir worker sürecine almak || Moving that work to a separate worker process
+- Modülü kapatıp özelliği kaldırmak || Turning the module off and dropping the feature
+why: Aynı kod tabanı iki farklı süreç olarak yayınlanabilir. Bölmek gerekirse yalnızca o modül ayrılır. || One codebase can be released as two processes. If a split is needed, only that module goes.
+
+q 4 Bir modülü servise ayırmaya hazır olduğunu ne gösterir? || What shows that a module is ready to become a service?
+- Kod satırının 10.000'i geçmesi || Its code passing 10,000 lines
+- Kullanılan framework'ün yeni bir ana sürümünün çıkması || A new major version of the framework in use coming out
+* Kendi verisi ve arayüzü olup ortak transaction'ı kalmaması || Having its own data and interface, with no shared transactions
+why: Yayın ya da ölçek ihtiyacı da gerçek olmalı; hazır olmak, ayırmak gerektiği anlamına gelmez. || The need to release or scale separately must be real too; being ready doesn't mean you must.
+
+i 2 Modüler monolit ile klasik monolitin farkı nedir? || How does a modular monolith differ from a classic one?
++ İçeride açık sınırlar || Clear boundaries inside
++ Her modülün kendi verisi || Each module with its own data
++ Yayın yine tek parça || Still released as one
+
+i 3 Klasik monoliti modüler hale getirmeye nereden başlarsın? || Where do you start turning a classic monolith into a modular one?
++ İş alanlarını ve bağımlılıkları çıkarır || Maps the business areas and dependencies
++ Bir modülü seçip arayüzünü kapatır || Picks one module and closes its interface
++ Tablo sahipliğini belirler || Decides who owns which table
+
+i 4 Modüller arası iletişimde doğrudan çağrı ile olay arasında nasıl seçersin? || How do you choose between direct calls and events between modules?
++ Hemen cevap gerekiyorsa çağrı || A call if the answer is needed now
++ Yan etkiler için olay || Events for side effects
++ Süreç içi olayda kayıp ve transaction konusu || Loss and transactions with in-process events
+
+@topic arch-security | Güvenlik mimarisi | Security architecture
+doc: azure/well-architected/security/checklist
+doc: https://owasp.org/www-community/Threat_Modeling
+doc: https://csrc.nist.gov/pubs/sp/800/207/final
+match: threat, encryption, KeyVault, mTLS, WAF, zero trust, OAuth, SAML
+
+q 1 "Derinlemesine savunma" (defence in depth) ne demektir? || What does defence in depth mean?
+* Birbirini yedekleyen birkaç koruma katmanı || Several layers of protection backing each other up
+- Tek ama çok güçlü bir güvenlik duvarı || One very strong firewall
+- Sunucuların yer altında tutulması || Keeping servers underground
+why: Biri aşılırsa diğeri durdurur: ağ kuralı, kimlik, yetki, şifreleme, kayıt. || If one is passed, the next stops it: network rules, identity, permissions, encryption, logs.
+
+q 1 Authentication ve authorization farkı nedir? || How do authentication and authorization differ?
+- İkisi aynı şeydir || They're the same
+- Birincisi yetki verir, ikincisi şifre sorar || The first grants rights, the second asks for a password
+* Birincisi "kimsin", ikincisi "ne yapabilirsin" || The first is "who are you", the second "what may you do"
+why: Kimliği doğrulanmış kullanıcı her siparişi görebilir demek değildir. || A signed-in user isn't allowed to see every order.
+
+q 1 Şifreler nasıl saklanmalı? || How should passwords be stored?
+- Düz metin olarak || As plain text
+* Yavaş ve tuzlu bir özetle (Argon2, bcrypt) || With a slow, salted hash (Argon2, bcrypt)
+- İstenince geri açılabilen bir şifrelemeyle || With encryption that can be reversed on demand
+why: Özet geri çevrilemez, tuz aynı şifreleri farklı gösterir, yavaşlık denemeyi pahalı yapar. || A hash can't be turned back, the salt makes equal passwords look different, and slowness makes guessing costly.
+
+q 2 Zero trust yaklaşımının özü nedir? || What is the essence of zero trust?
+- Hiçbir çalışana hesap açmamak || Giving no employee an account
+- İç ağdan geldiği görülen her isteğe güvenmek || Trusting every request seen to come from the inner network
+* Nereden gelirse gelsin her isteği doğrulamak || Checking every request, wherever it comes from
+why: İç ağa giren saldırgan serbestçe dolaşamasın diye servisler de birbirini doğrular. || Services verify each other too, so an attacker inside can't roam freely.
+
+q 2 Tehdit modellemesi (threat modeling) en iyi ne zaman yapılır? || When is threat modelling best done?
+* Tasarım sırasında ve büyük değişikliklerde || During design, and on large changes
+- Yalnızca başarılı bir saldırının ardından || Only after a successful attack
+- Projenin son haftasında || In the project's last week
+why: Neyi koruyoruz, ne ters gidebilir, ne yapacağız? Tasarımda düzeltmek en ucuzudur. || What are we protecting, what can go wrong, what will we do? It's cheapest to fix in design.
+
+q 3 Servis A, kullanıcı adına servis B'yi çağırıyor. B yalnızca "istek iç ağdan geldi" diye izin veriyor. Risk nedir? || Service A calls service B for a user, and B allows it only because "it came from the inner network". What is the risk?
+- B'nin yanıtları daha yavaş gelir || B's answers come more slowly
+* A'daki bir açık B'deki her veriye ulaşır || A hole in A reaches all the data in B
+- Kullanıcı iki kez giriş yapmak zorunda kalır || The user has to sign in twice
+why: Servisin kimliği ve kullanıcının yetkisi B'ye taşınmalı, B kendi kontrolünü yapmalı. || The service's identity and the user's rights must travel to B, and B must check for itself.
+
+q 3 Kart bilgisini hiç saklamayıp ödeme sağlayıcısının token'ını tutmak neden iyi bir mimari karardır? || Why is it a good architectural decision to store the payment provider's token and never card details?
+- Token kart numarasından kısadır || The token is shorter than a card number
+- Ödeme kendiliğinden ücretsiz olur || Payments become free
+* Çalınacak veri ve denetim kapsamı küçülür || There's less to steal and less to audit
+why: Elinde olmayan veri sızmaz. PCI DSS kapsamı da daralır. || Data you don't have can't leak, and the scope of PCI DSS shrinks.
+
+q 4 Güvenlik ekibi her yayını elle onaylıyor ve iki hafta gecikme oluyor. Hem güvenli hem hızlı düzen hangisi? || The security team approves each release by hand, causing two weeks of delay. What is both safe and fast?
+* Otomatik denetimler ve yalnızca riskli değişikliğe inceleme || Automatic checks, with review only for risky changes
+- Onayı tamamen kaldırıp sorunları canlıda beklemek || Dropping approval altogether and waiting for trouble in production
+- Yılda tek bir yayına geçmek || Moving to one release a year
+why: Bağımlılık ve sır taraması, statik analiz ve hazır güvenli şablonlar CI'da çalışır. || Dependency and secret scans, static analysis and ready-made safe templates run in CI.
+
+i 2 Bir web uygulamasında güvenlik katmanlarını say. || List the layers of security in a web application.
++ TLS, giriş, yetki || TLS, sign-in, permissions
++ Girdi doğrulama, parametreli sorgu || Input validation, parameterised queries
++ Sır yönetimi, kayıt ve izleme || Secrets, logs and monitoring
+
+i 3 Dosya yükleme özelliği için kısa bir tehdit modeli çıkar. || Make a short threat model for a file upload feature.
++ Zararlı dosya, boyut, yol geçişi || Malicious files, size, path traversal
++ Başkasının dosyasına erişim || Access to someone else's file
++ Önlemler: tür kontrolü, ayrı depolama, tarama, süreli link || Answers: type checks, separate storage, scans, short-lived links
+
+i 4 Çok kiracılı (multi-tenant) bir üründe veri ayrımını nasıl tasarlarsın? || How do you design data separation in a multi-tenant product?
++ Ortak tablo, şema ya da ayrı veritabanı seçenekleri || Shared tables, schemas or separate databases
++ Kiracı filtresini unutulamaz yapmak (row-level security) || Making the tenant filter impossible to forget (row-level security)
++ Maliyet, yasal ihtiyaç ve test || Cost, legal needs and tests

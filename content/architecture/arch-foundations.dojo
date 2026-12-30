@@ -1,0 +1,475 @@
+@topic arch-role | Mimari nedir | What architecture is
+doc: https://martinfowler.com/architecture/
+doc: azure/well-architected/architect-role/fundamentals
+match: architecture, mimari, architect
+
+q 1 Yazılım mimarisi en çok neyle ilgilidir? || What is software architecture mostly about?
+- Ekran renklerini ve yazı tiplerini seçmekle || Choosing screen colours and fonts
+* Değiştirmesi pahalı olan kararlarla || Decisions that are expensive to change
+- Kodun satır sayısını azaltmakla || Cutting the number of lines of code
+why: Veritabanı seçimi, sistemin nasıl bölündüğü ve parçaların nasıl konuştuğu buna örnektir. || Examples are the choice of database, how the system is split and how the parts talk.
+
+q 1 Hangisi bir mimari karardır? || Which one is an architectural decision?
+* Ödeme ile siparişi ayrı servis yapmak || Making payments and orders separate services
+- Bir değişkenin adını değiştirmek || Renaming a variable
+- Bir düğmenin yerini kaydırmak || Moving a button
+why: Etkisi bütün sisteme yayılır ve sonradan geri dönmek zordur. || It affects the whole system and is hard to undo later.
+
+q 1 İyi bir mimar kararları nasıl alır? || How does a good architect make decisions?
+- En yeni teknolojiyi seçerek || By picking the newest technology
+- Her projede aynı şablonu kullanarak || By using the same template on every project
+* İhtiyacı ve bedelini karşılaştırarak || By weighing the need against the cost
+why: Her seçimin bir bedeli vardır. Doğru soru "bu bize ne kazandırıyor, ne kaybettiriyor?" olur. || Every choice has a price. The right question is "what do we gain and what do we lose?"
+
+q 2 "Mimari kararı mümkün olan son sorumlu ana bırak" ne demektir? || What does "decide at the last responsible moment" mean?
+- Kararı hiç vermeyip ekibe bırakmak || Never deciding and leaving it to the team
+* Yeterince bilgi toplanana kadar seçeneği açık tutmak || Keeping options open until you know enough
+- Bütün kararları projenin son gününde vermek || Making every decision on the last day
+why: Ertelemenin maliyeti, erken karardan büyük olduğu anda karar verilir. || You decide when waiting starts to cost more than deciding early.
+
+q 2 Mimarın kod yazmaya devam etmesi neden faydalıdır? || Why is it useful for an architect to keep writing code?
+- Ekipten daha çok satır üretmek için || To produce more lines than the team
+- Kod gözden geçirmesine gerek kalmaması için || So code reviews are no longer needed
+* Kararlarının günlük sonuçlarını görmek için || To see how decisions work out day to day
+why: Kağıtta iyi görünen kural, kodda herkesi yavaşlatıyor olabilir. || A rule that looks good on paper may slow everyone down in code.
+
+q 3 Takım iki seçenek arasında haftalardır tartışıyor. Mimar olarak en iyi adım hangisi? || A team has argued over two options for weeks. What is the best step as the architect?
+* Ölçüt belirleyip küçük bir deneme yapmak || Agreeing criteria and running a small trial
+- Ekipteki en kıdemli kişinin görüşünü seçmek || Picking the most senior person's view
+- İki seçeneği de uygulamak || Building both options
+why: Bir iki günlük deneme (spike), sayı ve kod getirir. Sonra karar ve nedeni yazılır. || A trial of a day or two (a spike) brings numbers and code. Then the decision and its reason are written down.
+
+q 3 Geri dönülebilir kararlarla geri dönülemezleri neden ayırırsın? || Why do you separate decisions you can undo from those you can't?
+- Geri dönülebilen kararlar yazılmaz || Decisions you can undo aren't written down
+- Geri dönülemeyen kararlar hiçbir zaman alınmaz || Decisions you can't undo are never made
+* Birincileri hızlı, ikincileri dikkatle almak için || To make the first fast and the second with care
+why: Her kararı aynı ağırlıkta tartışmak ekibi durdurur. || Debating every decision with equal weight brings the team to a halt.
+
+q 4 Mimarisi güzel çizilmiş bir sistem yıllar içinde çizimden saptı. Bunu en iyi ne önler? || A well-drawn system has drifted from its drawing over the years. What prevents this best?
+- Çizimi yalnızca mimarın değiştirebilmesi || Only the architect being able to change the drawing
+* Kuralları denetleyen otomatik testler || Automatic tests that check the rules
+- Çizimin yılda bir kez yeniden yapılması || Redoing the drawing once a year
+why: Bunlara fitness function denir: "domain, web katmanını kullanamaz" kuralı CI'da denetlenir. || These are fitness functions: a rule such as "domain must not use the web layer" is checked in CI.
+
+i 2 Yazılım mimarisi ile kod tasarımı arasındaki farkı nasıl anlatırsın? || How would you explain architecture against code design?
++ Kapsam ve değiştirme maliyeti || Scope and the cost of change
++ Mimariye örnek: servis sınırları; tasarıma örnek: sınıf yapısı || Architecture: service boundaries; design: class structure
++ Sınırın keskin olmadığını söyler || Says the line isn't sharp
+
+i 3 Aldığın bir teknik kararı ve bedelini anlat. || Tell me about a technical decision you made and its price.
++ Bağlamı ve seçenekleri sayar || Gives the context and the options
++ Seçimin kaybettirdiğini de söyler || Also says what the choice cost
++ Sonucu ve bugün ne yapacağını anlatır || Tells the result and what they'd do today
+
+i 4 Ekipler mimari kurallara uymuyor. Zorlamadan nasıl yön verirsin? || Teams don't follow the architecture rules. How do you guide them without force?
++ Önce nedenini dinler, kural yanlış olabilir || Listens to why first: the rule may be wrong
++ Kolay yolu doğru yol yapar: şablon, örnek, otomasyon || Makes the right way the easy way: templates, examples, automation
++ Kararı ekiplerle birlikte alır ve yazar || Decides together with teams, and writes it down
+
+@topic arch-coupling-cohesion | Coupling ve cohesion | Coupling and cohesion
+doc: dotnet/architecture/modern-web-apps-azure/architectural-principles
+doc: https://martinfowler.com/ieeeSoftware/coupling.pdf
+match: coupling, cohesion, Utils, Helper, Manager, tight coupling
+
+q 1 Coupling (bağlılık) neyi anlatır? || What does coupling describe?
+* Parçaların birbirine ne kadar bağımlı olduğunu || How much parts depend on each other
+- Bir sınıfın kaç satır olduğunu || How many lines a class has
+- Programın verilen işi ne kadar hızlı bitirdiğini || How fast the program finishes the job it's given
+why: Bağlılık yüksekse birini değiştirince diğerleri de değişir. || With high coupling, changing one part means changing others.
+
+q 1 Cohesion (iç bütünlük) neyi anlatır? || What does cohesion describe?
+- İki sunucunun aynı yerel ağda çalışıyor olmasını || Two servers running on the same local network
+* Bir parçadaki kodun ortak bir işe hizmet etmesini || The code in a part serving one shared job
+- Dosyaların aynı klasörde olmasını || Files being in the same folder
+why: Fatura sınıfında yalnızca faturayla ilgili kod varsa bütünlük yüksektir. || If an invoice class holds only invoice code, cohesion is high.
+
+q 1 Hangisini hedeflersin? || Which do you aim for?
+- Yüksek bağlılık, düşük bütünlük || High coupling, low cohesion
+- Yüksek bağlılık, yüksek bütünlük || High coupling, high cohesion
+* Düşük bağlılık, yüksek bütünlük || Low coupling, high cohesion
+why: Birlikte değişen kod bir arada durur, ayrı değişenler birbirini tanımaz. || Code that changes together stays together, and the rest doesn't know about it.
+
+q 2 Binlerce satırlık Utils sınıfının sorunu nedir? || What is wrong with a Utils class of thousands of lines?
+- Statik metotlar her zaman yavaştır || Static methods are always slow
+- Derleyici büyük sınıfları kabul etmez || The compiler refuses large classes
+* İlgisiz işler bir arada, herkes ona bağlı || Unrelated jobs together, and everyone depends on it
+why: Bütünlük düşük, bağlılık yüksektir. Metotları ait oldukları konunun yanına taşı. || Cohesion is low and coupling high. Move each method next to the subject it belongs to.
+
+q 2 Sipariş modülü, stok modülünün tablosunu doğrudan okuyor. Bağlılığı ne azaltır? || The orders module reads the stock module's table directly. What lowers the coupling?
+* Stok modülünün sunduğu bir metodu çağırmak || Calling a method the stock module offers
+- Aynı tabloyu iki modüle birden kopyalamak || Copying the same table into both modules
+- Sorguyu bir view içine taşıyıp tabloyu paylaşmak || Moving the query to a view and sharing the table
+why: Stok modülü tablosunu değiştirince sipariş modülü bozulmaz. || When stock changes its table, orders doesn't break.
+
+q 3 İki servis ortak bir "models" kütüphanesi kullanıyor ve hep birlikte yayınlanmak zorunda. Bu neyi gösterir? || Two services share a "models" library and must always be released together. What does this show?
+- Kütüphanenin yeterince büyük olmadığını || That the library isn't large enough
+* Ayrı görünen ama sıkı bağlı servisleri || Services that look separate but are tightly coupled
+- Servislerin aynı dilde yazılması gerektiğini || That services must be in the same language
+why: Paylaşılan şey sözleşme (API şeması) olmalı, iç model değil. || What they share should be a contract (the API's schema), not the inner model.
+
+q 3 A servisi B'yi çağırıyor, B de A'yı. Bu döngü neden sorunludur? || Service A calls B, and B calls A. Why is this cycle a problem?
+- Ağ iki yönlü isteğe izin vermez || Networks don't allow requests both ways
+- İki servis aynı dilde yazılmak zorunda kalır || Both services must be written in one language
+* Biri olmadan diğeri anlaşılamaz ve yayınlanamaz || Neither can be understood or released without the other
+why: Ortak parçayı üçüncü bir modüle çıkar ya da bir yönü olayla çevir. || Pull the shared part into a third module, or turn one direction into an event.
+
+q 4 Bağlılığı azaltmak için her iki modül arasına olay (event) koymak neden her zaman iyi değildir? || Why isn't it always good to put events between every two modules to lower coupling?
+* Akış gizlenir, bağlılık yok olmaz, yer değiştirir || The flow is hidden: coupling moves, it doesn't vanish
+- Olaylar yalnızca mikroservislerde kullanılabilir || Events can only be used in microservices
+- Olaylar veri taşıyamaz || Events can't carry data
+why: Olayın alanlarına ve sırasına yine bağımlısın. Anında cevap gereken yerde doğrudan çağrı daha açıktır. || You still depend on the event's fields and order. Where you need an answer at once, a direct call is clearer.
+
+i 2 Coupling ve cohesion'ı bir örnekle anlat. || Explain coupling and cohesion with an example.
++ Tanımları kendi sözleriyle verir || Gives the definitions in their own words
++ Kötü örnek: her işi yapan sınıf || Bad example: a class that does everything
++ Değişikliğin yayılmasıyla bağ kurar || Links it to how changes spread
+
+i 3 Bir kod tabanında sıkı bağlılığı nasıl fark edersin? || How do you spot tight coupling in a codebase?
++ Küçük değişiklik çok dosyaya dokunuyor || A small change touches many files
++ Testte onlarca sahte nesne gerekiyor || Tests need dozens of fakes
++ Git geçmişinde hep birlikte değişen dosyalar || Files that always change together in the git history
+
+i 4 İki ekibin ortak kod parçası için kütüphane, servis ve kopyalama arasında nasıl seçersin? || How do you choose between a library, a service and copying for code two teams share?
++ Değişim hızı ve sahiplik || How fast it changes, and who owns it
++ Kütüphane sürüm, servis çalışma anı bağlılığı getirir || A library couples versions, a service couples run time
++ Az ve kararlı kodda kopyalamayı kabul eder || Accepts copying for small, stable code
+
+@topic arch-dry-kiss-yagni | DRY, KISS, YAGNI | DRY, KISS, YAGNI
+doc: https://martinfowler.com/bliki/Yagni.html
+doc: dotnet/architecture/modern-web-apps-azure/architectural-principles
+match: DRY, KISS, YAGNI, duplicate, refactor
+
+q 1 DRY ne der? || What does DRY say?
+- Kodda hiç yorum olmasın || Code should have no comments
+* Aynı bilgi tek yerde dursun || Each piece of knowledge lives in one place
+- Her sınıf bir kez kullanılsın || Each class should be used once
+why: KDV oranı beş yerde yazılıysa bir gün dördünü değiştirip birini unutursun. || If the tax rate is in five places, one day you'll change four and forget one.
+
+q 1 YAGNI ne önerir? || What does YAGNI advise?
+* Gerekmeyen özelliği şimdiden yazma || Don't build a feature before it's needed
+- Yazılan kodu hiçbir zaman silme || Never delete code once it's written
+- Her özelliği iki kez dene || Try every feature twice
+why: "You aren't gonna need it": ileride lazım olur diye yazılan kodun çoğu hiç kullanılmaz ama bakımı yapılır. || "You aren't gonna need it": most code written just in case is never used but still has to be maintained.
+
+q 1 KISS neyi hatırlatır? || What does KISS remind you of?
+- Kodu her zaman tek dosyada tutmayı || Always keeping code in one file
+- En kısa değişken adını seçmeyi || Picking the shortest variable name
+* İşi gören en basit çözümü seçmeyi || Choosing the simplest thing that works
+why: Basit, kısa demek değildir; kolay anlaşılır demektir. || Simple doesn't mean short; it means easy to understand.
+
+q 2 Müşteri ve tedarikçi formlarının doğrulaması bugün aynı, ama kuralları ayrı ekipler belirliyor. Ne yaparsın? || Validation of the customer and supplier forms is the same today, but separate teams set the rules. What do you do?
+- Hemen ortak bir doğrulama sınıfı yazarım || I write a shared validation class right away
+* Ayrı bırakırım, farklı nedenlerle değişecekler || I leave them apart, as they'll change for different reasons
+- Birini siler, diğerini iki formda kullanırım || I delete one and use the other for both forms
+why: DRY aynı görünen kodla değil, aynı bilgiyle ilgilidir. || DRY is about the same knowledge, not code that looks alike.
+
+q 2 Tek bir ödeme yöntemi varken "ileride olur" diye eklenti sistemi yazıldı. Bu hangi ilkeye aykırıdır? || With one payment method, a plug-in system was written "for the future". Which principle does this break?
+- DRY || DRY
+- Liskov || Liskov
+* YAGNI || YAGNI
+why: İkinci yöntem geldiğinde gerçek ihtiyacı görürsün; tahminle kurulan yapı çoğunlukla uymaz. || When the second method comes you'll see the real need; a structure built on guesses rarely fits.
+
+q 3 Tekrarı ne zaman ortak koda çıkarmak genelde uygundur? || When is it usually right to pull repeated code into one place?
+* Üçüncü tekrarda ve neden aynıysa || On the third repeat, when the reason is the same
+- İlk kez yazarken || While writing it for the first time
+- Yalnızca yönetim isterse || Only if management asks
+why: İki örnek, ortak olanın ne olduğunu göstermeye çoğu zaman yetmez. || Two examples often aren't enough to show what is truly shared.
+
+q 3 Ortak metoda her yeni ihtiyaçta bir boolean parametre eklendi, şimdi 9 tane var. Ne yaparsın? || A shared method got a boolean parameter for each new need and now has 9. What do you do?
+- Onuncu parametre için bir enum eklerim || I add an enum for the tenth
+* Ortak kodu geri açıp gerçek farklara göre ayırırım || I inline it again and split along the real differences
+- Parametreleri genel (global) değişkenlere taşırım || I move the parameters to global variables
+why: Yanlış soyutlama, tekrardan pahalıdır. Önce geri kopyala, sonra gerçekten ortak olanı çıkar. || The wrong abstraction costs more than repetition. Copy it back first, then pull out what is truly shared.
+
+q 4 YAGNI hangi durumda yanlış uygulanmış olur? || When is YAGNI applied wrongly?
+- Kullanılmayan bir ayar silindiğinde || When an unused setting is removed
+- İkinci dil desteği sonraya bırakıldığında || When a second language is left for later
+* Sonradan eklemesi çok pahalı olan şey atlandığında || When something very costly to add later is skipped
+why: Denetim kaydı, çok kiracılık (multi-tenancy) ya da API sürümü gibi konularda en azından kapıyı açık bırakmak gerekir. || For things such as audit trails, multi-tenancy or API versions, you should at least leave the door open.
+
+i 2 DRY'ı ve ne zaman uygulanmaması gerektiğini anlat. || Explain DRY and when not to apply it.
++ Bilginin tek yerde durması || Knowledge in one place
++ Benzer görünen ama ayrı değişen kod || Code that looks alike but changes separately
++ Erken soyutlamanın bedeli || The price of abstracting early
+
+i 3 Fazla karmaşık bulduğun bir kodu nasıl sadeleştirdin? || How did you simplify code you found too complex?
++ Önce testlerle davranışı korudu || Protected the behaviour with tests first
++ Kullanılmayan esnekliği sildi || Removed flexibility nobody used
++ Sonucu ölçtü ya da anlattı || Measured or described the result
+
+i 4 "Geleceğe hazır" isteyen yönetim ile YAGNI'yi nasıl dengelersin? || How do you balance YAGNI with management that wants to be "future-proof"?
++ Olası değişimin ihtimalini ve maliyetini konuşur || Discusses how likely the change is and what it costs
++ Kolay değişen, sınırları temiz kod önerir || Suggests code with clean boundaries that is easy to change
++ Geri dönülemez kararlara ayrı davranır || Treats decisions that can't be undone differently
+
+@topic arch-mvc | MVC | MVC
+doc: aspnet/core/mvc/overview
+doc: https://developer.mozilla.org/en-US/docs/Glossary/MVC
+match: ViewModel, MVC, MVVM, @model
+
+q 1 MVC'nin harfleri neyi anlatır? || What do the letters of MVC stand for?
+- Main, Value, Class || Main, Value, Class
+* Model, View, Controller || Model, View, Controller
+- Module, Version, Code || Module, Version, Code
+why: Veri ve kurallar, görünüm ve ikisini bağlayan parça ayrılır. || Data and rules, the display, and the part linking them are kept apart.
+
+q 1 Controller ne yapar? || What does the controller do?
+- Veriyi diske yazar || Writes data to disk
+- Ekranın nasıl görüneceğine karar verip çizer || Decides how the screen looks and draws it
+* İsteği alır, modeli çağırır, cevabı seçer || Takes the request, calls the model, picks the response
+why: Trafik polisi gibidir, işi kendi yapmaz, yönlendirir. || It's like a traffic officer: it directs work rather than doing it.
+
+q 1 View içinde hangisi bulunmamalı? || Which doesn't belong in a view?
+* Veritabanı sorgusu || A database query
+- Tarihi biçimlendirme || Formatting a date
+- Listeyi döngüyle yazdırma || Printing a list with a loop
+why: View kendisine verileni gösterir. Sorgu orada olursa kaç kez çalıştığı fark edilmez. || A view shows what it's given. With a query there, nobody notices how often it runs.
+
+q 2 "Şişman controller" (fat controller) sorunu nedir? || What is the "fat controller" problem?
+- Controller'ın çok fazla view döndürmesi || The controller returning too many views
+* İş kurallarının controller'da birikmesi || Business rules piling up in the controller
+- Controller dosyasının diskte çok yer tutması || The controller's file taking much disk space
+why: Aynı kural bir arka plan işinde gerekince kullanılamaz ve testi HTTP ister. || When a background job needs the same rule it can't use it, and testing it needs HTTP.
+
+q 2 View'a veritabanı nesnesi yerine view model vermenin faydası nedir? || What is the use of giving a view a view model rather than a database object?
+* Ekran yalnızca gereken alanları alır || The screen gets only the fields it needs
+- Veritabanı bağlantısı daha uzun açık kalır || The database connection stays open longer
+- View artık controller'a gerek duymaz || The view no longer needs a controller
+why: Tablo değişince ekran bozulmaz ve gizli alanlar yanlışlıkla gösterilmez. || A changed table doesn't break the screen, and private fields aren't shown by mistake.
+
+q 3 Ayrı bir SPA ve JSON API kullanıyorsun. Sunucudaki MVC'nin "V"si ne olur? || You have a separate SPA and a JSON API. What becomes of the "V" of MVC on the server?
+- Tamamen kaybolur, controller da gerekmez || It vanishes, and no controller is needed
+- Veritabanı view'ı haline gelir || It becomes a database view
+* JSON'a çevrilen cevap modeli onun yerini alır || The response model turned into JSON takes its place
+why: Controller hâlâ isteği karşılar, görünüm ise istemcide çizilir. || The controller still meets the request; the display is drawn on the client.
+
+q 3 MVVM'i MVC'den ayıran ana özellik nedir? || What mainly sets MVVM apart from MVC?
+- MVVM'de model katmanı yoktur || MVVM has no model layer
+* View, view model'e veri bağlama ile bağlanır || The view is tied to the view model by data binding
+- MVVM yalnızca sunucu tarafında kullanılabilir || MVVM can only be used on the server side
+why: Değer değişince ekran kendiliğinden yenilenir. WPF ve birçok mobil arayüz böyle çalışır. || When a value changes, the screen updates itself. WPF and many mobile interfaces work this way.
+
+q 4 Büyüyen MVC projesinde Controllers, Models, Views klasörleri yüzlerce dosya oldu. Hangi düzen değişimi kolaylaştırır? || In a growing MVC project the Controllers, Models and Views folders hold hundreds of files. Which layout makes change easier?
+* Özelliğe göre klasörlemek (Orders, Payments) || Folders by feature (Orders, Payments)
+- Dosyaları alfabetik alt klasörlere bölmek || Splitting files into subfolders by letter
+- Bütün controller'ları tek dosyada toplamak || Putting all the controllers in one file
+why: Bir özelliği değiştirirken tek klasörde çalışırsın, modül sınırı da görünür olur. || You work in one folder when changing a feature, and the module's boundary becomes visible.
+
+i 2 Bir web isteğinin MVC'de izlediği yolu anlat. || Walk through the path of a web request in MVC.
++ Yönlendirme, controller, model/servis, view || Routing, controller, model or service, view
++ Her parçanın görevi || What each part does
++ Kuralların nerede durduğu || Where the rules live
+
+i 3 Controller'ları nasıl ince tutarsın? || How do you keep controllers thin?
++ Kurallar serviste ya da use case'te || Rules in a service or use case
++ Doğrulama ve hata çevirisi ortak katmanda || Validation and error mapping in a shared layer
++ Test edilebilirlik kazancı || The gain in testing
+
+i 4 MVC, SPA ve sunucu tarafı bileşenler arasında nasıl karar verirsin? || How do you decide between MVC, an SPA and server-side components?
++ Etkileşim düzeyi, SEO ve ilk açılış || Interactivity, SEO and first load
++ Ekibin becerisi ve bakım maliyeti || The team's skills and upkeep
++ Karışık kullanımı ve kademeli geçişi bilir || Knows how to mix them and move step by step
+
+@topic arch-client-server | İstemci ve sunucu | Client and server
+doc: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side/First_steps/Client-Server_overview
+doc: azure/architecture/guide/architecture-styles/n-tier
+match: fetch(, localStorage, load balancer, stateless
+
+q 1 İstemci-sunucu mimarisinde sunucu ne yapar? || What does the server do in client-server architecture?
+- Her zaman istemciye ilk isteği gönderir || Always sends the first request to the client
+- Yalnızca kullanıcının ekranını çizer || Only draws the user's screen
+* Gelen isteklere cevap verir || Answers the requests it gets
+why: İstemci (tarayıcı, mobil uygulama) ister, sunucu cevap verir. || The client (a browser or a mobile app) asks and the server answers.
+
+q 1 Fiyat hesabının son sözü nerede olmalı? || Where should the final word on a price be?
+* Sunucuda || On the server
+- Tarayıcıda || In the browser
+- İkisinden hangisi hızlıysa || Whichever is faster
+why: Tarayıcıdaki kodu ve gönderilen değeri kullanıcı değiştirebilir. || The user can change code in the browser and the value it sends.
+
+q 1 Üç katmanlı (3-tier) kurulumda katmanlar hangileridir? || What are the tiers in a 3-tier setup?
+- Klavye, ekran, fare || Keyboard, screen, mouse
+* Arayüz, uygulama, veritabanı || Interface, application, database
+- Test, ön izleme, canlı || Test, preview, production
+why: Her biri ayrı makinede çalışabilir ve ayrı ölçeklenebilir. || Each can run on its own machine and scale on its own.
+
+q 2 Durumsuz (stateless) sunucu ne demektir? || What is a stateless server?
+- Hiç veritabanı kullanmayan sunucu || A server that uses no database
+- Oluşan hataları istemciye hiç bildirmeyen sunucu || A server that never reports errors to the client
+* İstekler arası bilgiyi kendi belleğinde tutmayan sunucu || A server that keeps nothing in its own memory between requests
+why: Bu sayede her isteği herhangi bir kopya karşılayabilir. || That way any copy can take any request.
+
+q 2 İki sunucu var, oturum bellekte tutuluyor. Kullanıcı ara sıra çıkış yapmış görünüyor. Neden? || There are two servers with sessions in memory. Users sometimes look signed out. Why?
+- Tarayıcı oturumu dakikada bir siler || The browser clears the session each minute
+* İstek, oturumu bilmeyen sunucuya gidiyor || The request goes to the server that doesn't know the session
+- İki sunucu aynı veritabanını kullanamaz || Two servers can't use the same database
+why: Oturumu Redis gibi ortak bir yere koy ya da imzalı token kullan. || Keep sessions in a shared place such as Redis, or use a signed token.
+
+q 3 Mobil uygulamanın eski sürümleri aylarca kullanılıyor. API değişikliği için ne gerekir? || Old versions of the mobile app stay in use for months. What does this mean for API changes?
+* Eski istemcileri bozmadan ekleyerek ilerlemek || Moving by additions that don't break old clients
+- Her değişiklikte bütün kullanıcıları çıkarmak || Signing all users out on each change
+- API'yi mobil yayınla aynı anda değiştirmek || Changing the API at the same moment as the app's release
+why: Alan silmek ya da anlamını değiştirmek yeni sürüm ister. En düşük desteklenen sürümü de zorlayabilmelisin. || Removing a field or changing its meaning needs a new version. You should also be able to enforce a minimum app version.
+
+q 3 Sayfa bir ekran için 40 küçük istek atıyor ve mobil ağda yavaş. Neden? || A page makes 40 small requests for one screen and is slow on mobile networks. Why?
+- Sunucu 10'dan fazla isteği reddeder || The server refuses more than 10 requests
+- Küçük istekler sıkıştırılamaz || Small requests can't be compressed
+* Her gidiş geliş gecikme ekler || Every round trip adds delay
+why: Bant genişliği değil gecikme baskındır. Ekrana uygun tek cevap ya da BFF düşün. || Latency dominates, not bandwidth. Think of one response made for the screen, or a BFF.
+
+q 4 Kullanıcı çevrimdışıyken de çalışan bir uygulama isteniyor. En zor mimari konu hangisidir? || An app must also work while the user is offline. What is the hardest architectural issue?
+- Uygulamanın ikonunun önbelleğe alınması || Caching the application's icon
+* Çakışan değişikliklerin birleştirilmesi || Merging changes that conflict
+- HTTP yerine başka protokol kullanılması || Using a protocol other than HTTP
+why: Aynı kayıt iki cihazda değişebilir. Son yazan kazanır, alan bazında birleştirme ya da CRDT arasında iş kuralına göre seçilir. || One record may change on two devices. Choose last write wins, field-level merging or CRDTs by the business rule.
+
+i 2 Tarayıcıya adres yazınca olanları anlat. || Tell what happens when you type an address in the browser.
++ DNS, TCP/TLS, HTTP isteği || DNS, TCP/TLS, the HTTP request
++ Sunucu ve veritabanı || Server and database
++ Cevap ve sayfanın çizilmesi || The response and drawing the page
+
+i 3 Bir işi istemcide mi sunucuda mı yapacağına nasıl karar verirsin? || How do you decide whether work goes on the client or the server?
++ Güvenlik ve doğruluk sunucuda || Security and correctness on the server
++ Hızlı geri bildirim istemcide || Quick feedback on the client
++ Cihaz gücü, veri miktarı, çevrimdışı ihtiyaç || Device power, amount of data, offline needs
+
+i 4 Durumlu (stateful) bir sunucuyu ne zaman bilerek seçersin? || When would you choose a stateful server on purpose?
++ Canlı oyun, ortak düzenleme, WebSocket || Live games, collaborative editing, WebSockets
++ Yapışkan yönlendirme ve durumun taşınması || Sticky routing and moving the state
++ Çökme ve yayın sırasında durum kaybı planı || A plan for losing state in crashes and deploys
+
+@topic arch-monolith-microservices | Monolit ve mikroservis | Monolith and microservices
+doc: azure/architecture/guide/architecture-styles/microservices
+doc: https://martinfowler.com/bliki/MonolithFirst.html
+match: microservice, monolith, docker-compose, services:, kubernetes
+
+q 1 Monolit nedir? || What is a monolith?
+- Hiç değiştirilemeyen eski program || An old program that can never be changed
+* Tek parça olarak yayınlanan uygulama || An application released as one piece
+- Tek kullanıcıya hizmet eden uygulama || An application that serves one user
+why: İçinde düzgün modüller olabilir. Monolit, kötü kod demek değildir. || It can have tidy modules inside. A monolith doesn't mean bad code.
+
+q 1 Mikroservislerin temel özelliği nedir? || What is the basic trait of microservices?
+* Her servis tek başına yayınlanabilir || Each service can be released on its own
+- Her servis en çok yüz satırdır || Each service is at most a hundred lines
+- Bütün servisler tek veritabanını paylaşır || All services share one database
+why: Boyut değil bağımsızlık önemlidir. Her servisin kendi verisi olur. || Independence matters, not size. Each service has its own data.
+
+q 1 Üç kişilik ekip yeni bir ürüne başlıyor. Çoğu durumda hangisi uygundur? || A team of three starts a new product. Which suits most cases?
+- 20 mikroservis || 20 microservices
+- Her geliştiriciye bir servis || One service per developer
+* İyi bölünmüş bir monolit || A well-divided monolith
+why: Sınırlar henüz bilinmiyor. Yanlış yerden bölünmüş servisleri birleştirmek zordur. || The boundaries aren't known yet, and services split in the wrong place are hard to join again.
+
+q 2 Metot çağrısı ağ çağrısına dönüşünce ne değişir? || What changes when a method call becomes a network call?
+- Hiçbir şey, yalnızca adresi değişir || Nothing, only its address
+* Yavaşlar, kaybolabilir ve iki kez gelebilir || It's slower, may get lost and may arrive twice
+- Sonucu artık metin olamaz || Its result can no longer be text
+why: Zaman aşımı, yeniden deneme ve tekrar güvenliği düşünmen gerekir. || You have to think about timeouts, retries and repeat safety.
+
+q 2 Mikroservislerin getirdiği ek iş hangisidir? || Which extra work do microservices bring?
+- Kodun daha az test edilmesi || Testing the code less
+- Her servisin aynı anda yayınlanması || Releasing every service at the same time
+* Dağıtık izleme ve çok sayıda yayın hattı || Distributed tracing and many release pipelines
+why: Bir istek beş servisten geçiyorsa hatayı bulmak için ortak bir izleme kimliği gerekir. || If a request goes through five services, finding a fault needs a shared trace id.
+
+q 3 Mikroservise geçmek için en güçlü neden hangisi? || What is the strongest reason to move to microservices?
+* Ekiplerin yayın için birbirini beklemesi || Teams waiting for each other to release
+- Kodun karışık ve testsiz olması || Code that is messy and untested
+- Rakip şirketlerin mikroservis kullanması || Rival companies using microservices
+why: Karışık kod bölününce dağıtık karışık kod olur. Önce içeride düzelt. || Split messy code and you get distributed messy code. Tidy it inside first.
+
+q 3 Servisler ayrı ama her özellik için dördünü birlikte yayınlamak gerekiyor. Buna ne denir? || The services are separate, but every feature needs four of them released together. What is this called?
+- Modüler monolit || A modular monolith
+* Dağıtık monolit || A distributed monolith
+- Sunucusuz mimari || Serverless architecture
+why: İki dünyanın da bedelini ödersin: ağ sorunları ve bağımlı yayın. Sınırlar yanlış çizilmiştir. || You pay the price of both worlds: network trouble and dependent releases. The boundaries are wrong.
+
+q 4 40 servisli sistemde 8 geliştirici kaldı, zamanın çoğu altyapıya gidiyor. Ne önerirsin? || A system of 40 services is down to 8 developers, and most time goes on infrastructure. What do you suggest?
+- Servisleri daha küçük parçalara bölmek || Splitting the services into smaller ones
+- Her servise ayrı bir programlama dili seçmek || Picking a separate language for each service
+* Birlikte değişen servisleri birleştirmek || Merging the services that change together
+why: Mimari ekibin boyutuna uymalı. Birleştirmek geri adım değil, maliyeti düşürmektir. || The architecture must fit the team's size. Merging isn't a step back; it lowers the cost.
+
+i 2 Monolit ve mikroservisin artı ve eksilerini say. || List the pros and cons of monoliths and microservices.
++ Monolit: basit yayın, tek transaction || Monolith: simple release, one transaction
++ Mikroservis: bağımsız yayın ve ölçekleme || Microservices: independent release and scaling
++ Mikroservisin ağ ve işletme maliyeti || The network and running cost of microservices
+
+i 3 Bir monolitten ilk hangi servisi ayırırsın? || Which service do you split from a monolith first?
++ Sınırı net ve az bağımlı bir parça || A part with a clear boundary and few links
++ Farklı ölçek ya da yayın ihtiyacı || One with different scaling or release needs
++ Ekibin öğrenmesi için düşük riskli || Low risk, so the team can learn
+
+i 4 Yönetim "mikroservise geçelim" diyor. Nasıl ilerlersin? || Management says "let's move to microservices". How do you proceed?
++ Hangi sorunu çözmek istediğini sorar || Asks which problem it should solve
++ Ölçülebilir hedef ve ön koşullar: CI/CD, izleme || A measurable goal and prerequisites: CI/CD, monitoring
++ Modüler monolit ve kademeli geçiş seçeneği || Offers a modular monolith and a gradual move
+
+@topic arch-diagrams | C4 ve UML diyagramları | C4 and UML diagrams
+doc: https://c4model.com/
+doc: https://mermaid.js.org/intro/
+match: C4Context, C4Container, sequenceDiagram, classDiagram, flowchart, @startuml, mermaid, plantuml
+
+q 1 C4 modelindeki dört düzey hangileridir? || What are the four levels of the C4 model?
+- Client, Cloud, Cache, Cluster || Client, Cloud, Cache, Cluster
+- Create, Check, Change, Close || Create, Check, Change, Close
+* Context, Container, Component, Code || Context, Container, Component, Code
+why: Harita gibi: önce ülke, sonra şehir, sonra sokak. || Like maps: first the country, then the city, then the street.
+
+q 1 Sistemi teknik olmayan birine göstereceksin. Hangi C4 düzeyi uygundur? || You'll show the system to someone who isn't technical. Which C4 level fits?
+* Context || Context
+- Component || Component
+- Code || Code
+why: Sistemi, kullananları ve konuştuğu dış sistemleri gösterir. || It shows the system, the people who use it and the outside systems it talks to.
+
+q 1 Parçaların zaman içinde birbirini çağırma sırasını hangi diyagram gösterir? || Which diagram shows the order in which parts call each other over time?
+- Sınıf diyagramı || Class diagram
+* Sıra (sequence) diyagramı || Sequence diagram
+- Pasta grafiği || Pie chart
+why: Yukarıdan aşağı zaman akar, oklar mesajlardır. || Time runs from top to bottom, and arrows are messages.
+
+q 2 C4'te "container" neyi anlatır? || What does "container" mean in C4?
+- Yalnızca Docker container'ını || Only a Docker container
+* Ayrı çalışan uygulama ya da veri deposunu || An application or data store that runs on its own
+- Bir sınıfın içindeki listeyi ya da koleksiyonu || A list or collection inside a class
+why: Web uygulaması, API ve veritabanı birer container'dır. Docker ile aynı şey olmak zorunda değildir. || The web app, the API and the database are each a container. It needn't be a Docker one.
+
+q 2 Diyagramı kod olarak (Mermaid, PlantUML) tutmanın faydası nedir? || What is the use of keeping diagrams as code (Mermaid, PlantUML)?
+- Diyagramlar koddan her zaman kendiliğinden üretilir || Diagrams are always made from the code by themselves
+- Diyagramı yalnızca geliştiriciler açabilir || Only developers can open the diagram
+* Kodla birlikte gözden geçirilip sürümlenir || They are reviewed and versioned with the code
+why: Değişiklik aynı PR'da görünür, eskimesi zorlaşır. || The change shows up in the same PR, so it's less likely to go stale.
+
+q 3 Diyagramdaki okun üzerinde hiçbir şey yazmıyor. Neden sorun? || An arrow in a diagram has no label. Why is that a problem?
+* Ne taşındığı ve hangi yolla olduğu bilinmez || You can't tell what goes over it, or how
+- Etiketsiz oklar C4'te çizilemez || Unlabelled arrows can't be drawn in C4
+- Okun rengi etikete göre belirlenir || The arrow's colour depends on the label
+why: "Siparişi gönderir (HTTPS/JSON)" gibi yaz. Kutulara da sorumluluğunu ekle. || Write something like "Sends the order (HTTPS/JSON)", and add its responsibility to each box.
+
+q 3 Yeni gelene sistemi anlatmak için 200 kutulu tek diyagram var. Ne önerirsin? || One diagram with 200 boxes explains the system to newcomers. What do you suggest?
+- Diyagramı daha büyük kâğıda basmak || Printing it on larger paper
+* Bir context, birkaç container diyagramına bölmek || Splitting it into one context and a few container diagrams
+- Kutuların içindeki adları olabildiğince kısaltmak || Shortening the names in the boxes as far as possible
+why: Her diyagram tek soruya cevap vermeli. || Each diagram should answer one question.
+
+q 4 Hangi diyagramı elle güncel tutmaya çalışmak en az değerlidir? || Which diagram is least worth keeping up to date by hand?
+- Sistemin context diyagramı || The system's context diagram
+- Ödeme akışının sıra diyagramı || The payment flow's sequence diagram
+* Bütün sınıfların diyagramı || A diagram of every class
+why: Her hafta değişir ve IDE istediğin an üretir. Az değişen üst düzeyler elle çizilmeye değer. || It changes weekly and an IDE makes it when you want. The upper levels change little and are worth drawing.
+
+i 2 C4 modelini bir e-ticaret sistemiyle anlat. || Explain the C4 model with an online shop.
++ Context: müşteri, kargo, ödeme || Context: customer, delivery, payment
++ Container: web, API, veritabanı || Containers: web, API, database
++ Kime hangi düzeyin gösterileceği || Which level is for whom
+
+i 3 Bir hatayı ya da akışı açıklamak için hangi diyagramı çizersin? || Which diagram do you draw to explain a fault or a flow?
++ Sıra diyagramı: çağrılar ve zaman || A sequence diagram: calls and time
++ Hata ve zaman aşımı yollarını da gösterir || Also shows error and timeout paths
++ Kısa ve tek konulu tutar || Keeps it short, on one subject
+
+i 4 Dokümanı eskimeyen bir ekip düzenini nasıl kurarsın? || How do you set up a team whose documents don't go stale?
++ Kodun yanında, PR'ın parçası || Next to the code, part of the PR
++ Az ama sahipli doküman || Few documents, each with an owner
++ Üretilebileni üretir, kararlar için ADR || Generates what can be generated, ADRs for decisions

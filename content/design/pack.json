@@ -1,0 +1,23 @@
+{
+  "id": "design",
+  "version": "0.1.0",
+  "title": {
+    "tr": "Ortak mimari",
+    "en": "Shared architecture"
+  },
+  "target": "Any language",
+  "checked": "2026-12-30",
+  "docs": "https://learn.microsoft.com/en-us/",
+  "branches": [
+    {
+      "id": "architecture",
+      "tr": "Kod mimarisi",
+      "en": "Code architecture",
+      "needs": [
+        "dotnet/dependency-injection",
+        "dotnet/ef-core",
+        "architecture/arch-foundations"
+      ]
+    }
+  ]
+}
