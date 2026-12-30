@@ -1,0 +1,826 @@
+{
+  "format": 1,
+  "packs": [
+    {
+      "id": "architecture",
+      "version": "0.1.0",
+      "title": {
+        "tr": "Yazılım Mimarlığı",
+        "en": "Software Architecture"
+      },
+      "target": "Any language or cloud",
+      "uses": [],
+      "checked": "2026-12-30",
+      "topics": 33,
+      "questions": 363,
+      "bytes": 238590,
+      "sha256": "c81272a15b29c365f0acb99274a0082ea3cd8cb90adfdd2e4806e6c52eea6b42"
+    },
+    {
+      "id": "backend-common",
+      "version": "0.1.0",
+      "title": {
+        "tr": "Backend ortak konular",
+        "en": "Backend essentials"
+      },
+      "target": "HTTP (RFC 9110), OpenAPI 3.2",
+      "uses": [],
+      "checked": "2026-12-30",
+      "topics": 13,
+      "questions": 149,
+      "bytes": 104244,
+      "sha256": "13e4c68ddbadd4dd9b6c935a76ad26a5a53f3ec615eb5c156a19f9aa168b2443"
+    },
+    {
+      "id": "design",
+      "version": "0.1.0",
+      "title": {
+        "tr": "Ortak mimari",
+        "en": "Shared architecture"
+      },
+      "target": "Any language",
+      "uses": [],
+      "checked": "2026-12-30",
+      "topics": 5,
+      "questions": 55,
+      "bytes": 37699,
+      "sha256": "e3914c05891e2f727e8537a69b3baa38731885132a849796a7b4cd1a3f6ccb60"
+    },
+    {
+      "id": "dotnet",
+      "version": "0.1.0",
+      "title": {
+        "tr": ".NET",
+        "en": ".NET"
+      },
+      "target": "C# 14 / .NET 10 (LTS)",
+      "uses": [
+        "backend-common",
+        "mysql"
+      ],
+      "checked": "2026-12-30",
+      "topics": 51,
+      "questions": 570,
+      "bytes": 394158,
+      "sha256": "4060cc8adc6ad0555c3cd898af7a4068bdeba1d107bafeeaf24a8401a1c65c2c"
+    },
+    {
+      "id": "git",
+      "version": "0.1.0",
+      "title": {
+        "tr": "Git",
+        "en": "Git"
+      },
+      "target": "Git 2.98",
+      "uses": [],
+      "checked": "2026-12-30",
+      "topics": 24,
+      "questions": 264,
+      "bytes": 157264,
+      "sha256": "47cbeb227538efefa96996b13ba89093ef174565461d08a9b4a85828053dcb35"
+    },
+    {
+      "id": "go",
+      "version": "0.1.0",
+      "title": {
+        "tr": "Go",
+        "en": "Go"
+      },
+      "target": "Go 1.27 / net/http / pgx 5",
+      "uses": [
+        "design"
+      ],
+      "checked": "2026-12-30",
+      "topics": 67,
+      "questions": 737,
+      "bytes": 435831,
+      "sha256": "f3158e79453382ea821c7fa437713b80dbf806a2f41bd0e1b3148e50bae76df0"
+    },
+    {
+      "id": "laravel",
+      "version": "0.1.0",
+      "title": {
+        "tr": "PHP / Laravel",
+        "en": "PHP / Laravel"
+      },
+      "target": "PHP 8.6 / Laravel 13",
+      "uses": [
+        "backend-common",
+        "mysql"
+      ],
+      "checked": "2026-12-30",
+      "topics": 55,
+      "questions": 605,
+      "bytes": 387146,
+      "sha256": "25d1846041742b2eb3c829982e8bed46fe42716dcd50ae24029fa3d8de4e9b46"
+    },
+    {
+      "id": "mysql",
+      "version": "0.1.0",
+      "title": {
+        "tr": "MySQL",
+        "en": "MySQL"
+      },
+      "target": "MySQL 9.7 LTS, InnoDB",
+      "uses": [],
+      "checked": "2026-12-30",
+      "topics": 11,
+      "questions": 121,
+      "bytes": 85406,
+      "sha256": "efe248e71cd9a7e09587d1a7f5682a2b3a460fedfd1463c102eaeec65b4d90b6"
+    },
+    {
+      "id": "python",
+      "version": "0.1.0",
+      "title": {
+        "tr": "Python / FastAPI",
+        "en": "Python / FastAPI"
+      },
+      "target": "Python 3.15 / FastAPI 0.170 / SQLAlchemy 2.1",
+      "uses": [
+        "design"
+      ],
+      "checked": "2026-12-30",
+      "topics": 60,
+      "questions": 660,
+      "bytes": 402390,
+      "sha256": "a9ef96c92b50d4b9bc41d3e951db88cea03188ba77e1c6a15271dabb2fe90e66"
+    },
+    {
+      "id": "sql",
+      "version": "0.1.0",
+      "title": {
+        "tr": "SQL",
+        "en": "SQL"
+      },
+      "target": "Standard SQL, run on MySQL 9.7 LTS",
+      "uses": [],
+      "checked": "2026-12-30",
+      "topics": 30,
+      "questions": 330,
+      "bytes": 210430,
+      "sha256": "390a5d622767f23e7713d15c360637b8f588426875a0b572ca9623f2f40747a8"
+    }
+  ],
+  "ranks": [
+    {
+      "id": "junior",
+      "title": {
+        "tr": "Junior",
+        "en": "Junior"
+      },
+      "green": true
+    },
+    {
+      "id": "middle",
+      "title": {
+        "tr": "Middle",
+        "en": "Middle"
+      },
+      "green": true
+    },
+    {
+      "id": "senior",
+      "title": {
+        "tr": "Senior",
+        "en": "Senior"
+      },
+      "green": true
+    },
+    {
+      "id": "ninja",
+      "title": {
+        "tr": "Ninja",
+        "en": "Ninja"
+      },
+      "green": true,
+      "exam": 4
+    }
+  ],
+  "tracks": [
+    {
+      "id": "dotnet",
+      "title": {
+        "tr": ".NET Developer",
+        "en": ".NET Developer"
+      },
+      "language": {
+        "tr": "C# / .NET",
+        "en": "C# / .NET"
+      },
+      "junior": [
+        "value-reference-types",
+        "strings",
+        "null-safety",
+        "collections",
+        "exceptions",
+        "pattern-matching",
+        "encapsulation",
+        "inheritance",
+        "polymorphism",
+        "abstraction",
+        "interfaces",
+        "composition",
+        "generics",
+        "linq",
+        "async-await",
+        "middleware",
+        "routing",
+        "model-binding",
+        "controllers-minimal-apis",
+        "di-lifetimes",
+        "constructor-injection",
+        "dbcontext",
+        "migrations",
+        "ef-relationships",
+        "unit-tests",
+        "git-commits",
+        "git-ignore",
+        "git-branches",
+        "git-merge",
+        "git-conflicts",
+        "git-remotes",
+        "git-undo",
+        "git-pull-requests"
+      ],
+      "middle": [
+        "delegates-events",
+        "gc-disposable",
+        "error-handling",
+        "configuration",
+        "options-pattern",
+        "captive-dependency",
+        "change-tracking",
+        "n-plus-one",
+        "transactions-concurrency",
+        "authn-authz",
+        "jwt",
+        "policies",
+        "cors",
+        "secrets",
+        "resource-ownership",
+        "mocking",
+        "integration-tests",
+        "solid",
+        "layered-architecture",
+        "repository-unit-of-work",
+        "caching",
+        "git-messages",
+        "git-log-blame",
+        "git-rebase",
+        "git-stash-worktree",
+        "git-cherry-pick",
+        "git-reflog",
+        "git-tags",
+        "git-strategies",
+        "git-protection",
+        "git-hooks"
+      ],
+      "senior": [
+        "thread-safety",
+        "keyed-services",
+        "service-credentials",
+        "testable-design",
+        "clean-architecture",
+        "cqrs",
+        "measuring-performance",
+        "memory-allocations",
+        "concurrency-throughput",
+        "background-work",
+        "git-bisect",
+        "git-secrets"
+      ],
+      "topics": 76,
+      "packs": [
+        "dotnet",
+        "git",
+        "design"
+      ]
+    },
+    {
+      "id": "laravel",
+      "title": {
+        "tr": "PHP Laravel Developer",
+        "en": "PHP Laravel Developer"
+      },
+      "language": {
+        "tr": "PHP / Laravel",
+        "en": "PHP / Laravel"
+      },
+      "junior": [
+        "php-types",
+        "php-arrays",
+        "php-null-safety",
+        "php-exceptions",
+        "php-composer",
+        "php-classes",
+        "php-inheritance",
+        "php-interfaces",
+        "laravel-routing",
+        "laravel-controllers",
+        "laravel-middleware",
+        "laravel-validation",
+        "laravel-blade",
+        "eloquent-models",
+        "laravel-migrations",
+        "eloquent-relationships",
+        "eloquent-collections",
+        "laravel-csrf-xss",
+        "laravel-passwords",
+        "laravel-http-tests",
+        "laravel-factories",
+        "git-commits",
+        "git-ignore",
+        "git-branches",
+        "git-merge",
+        "git-conflicts",
+        "git-remotes",
+        "git-undo",
+        "git-pull-requests"
+      ],
+      "middle": [
+        "php-enums-readonly",
+        "php-closures",
+        "php-traits",
+        "php-solid",
+        "laravel-container",
+        "laravel-providers",
+        "laravel-config",
+        "laravel-errors",
+        "eloquent-n-plus-one",
+        "eloquent-scopes-casts",
+        "laravel-transactions",
+        "laravel-api-resources",
+        "laravel-sanctum",
+        "laravel-policies",
+        "laravel-sql-injection",
+        "laravel-jobs",
+        "laravel-events",
+        "laravel-cache",
+        "laravel-scheduling",
+        "laravel-mocks-fakes",
+        "laravel-service-layer",
+        "git-messages",
+        "git-log-blame",
+        "git-rebase",
+        "git-stash-worktree",
+        "git-cherry-pick",
+        "git-reflog",
+        "git-tags",
+        "git-strategies",
+        "git-protection",
+        "git-hooks"
+      ],
+      "senior": [
+        "php-generators",
+        "laravel-lifecycle",
+        "laravel-facades",
+        "eloquent-large-data",
+        "laravel-locking",
+        "laravel-rate-limiting",
+        "laravel-oauth",
+        "laravel-retries",
+        "laravel-horizon",
+        "laravel-testable-design",
+        "laravel-fpm-opcache",
+        "laravel-octane",
+        "laravel-modular",
+        "git-bisect",
+        "git-secrets"
+      ],
+      "topics": 75,
+      "packs": [
+        "laravel",
+        "git"
+      ]
+    },
+    {
+      "id": "python",
+      "title": {
+        "tr": "Python Developer",
+        "en": "Python Developer"
+      },
+      "language": {
+        "tr": "Python / FastAPI",
+        "en": "Python / FastAPI"
+      },
+      "junior": [
+        "py-variables",
+        "py-strings",
+        "py-lists-tuples",
+        "py-dicts-sets",
+        "py-control-flow",
+        "py-functions",
+        "py-comprehensions",
+        "py-exceptions",
+        "py-modules",
+        "py-classes",
+        "py-inheritance",
+        "py-dataclasses",
+        "py-packaging",
+        "py-files-json",
+        "py-type-hints",
+        "fastapi-routing",
+        "fastapi-validation",
+        "fastapi-responses",
+        "sa-models",
+        "sa-queries",
+        "sa-alembic",
+        "py-passwords",
+        "py-pytest",
+        "py-fixtures",
+        "git-commits",
+        "git-ignore",
+        "git-branches",
+        "git-merge",
+        "git-conflicts",
+        "git-remotes",
+        "git-undo",
+        "git-pull-requests"
+      ],
+      "middle": [
+        "py-dunder",
+        "py-properties",
+        "py-abc-protocol",
+        "py-enums-immutable",
+        "py-decorators",
+        "py-generators",
+        "py-context-managers",
+        "py-type-checking",
+        "py-async",
+        "fastapi-depends",
+        "fastapi-middleware",
+        "fastapi-errors",
+        "fastapi-settings",
+        "fastapi-structure",
+        "sa-relationships",
+        "sa-n-plus-one",
+        "sa-transactions",
+        "py-jwt",
+        "py-authorization",
+        "py-injection",
+        "py-mocks",
+        "py-api-tests",
+        "py-celery",
+        "py-redis-cache",
+        "solid",
+        "layered-architecture",
+        "repository-unit-of-work",
+        "git-messages",
+        "git-log-blame",
+        "git-rebase",
+        "git-stash-worktree",
+        "git-cherry-pick",
+        "git-reflog",
+        "git-tags",
+        "git-strategies",
+        "git-protection",
+        "git-hooks"
+      ],
+      "senior": [
+        "py-gil",
+        "py-free-threading",
+        "py-asyncio-cancel",
+        "py-memory-gc",
+        "py-profiling",
+        "py-descriptors-metaclasses",
+        "sa-async-pool",
+        "sa-locking-bulk",
+        "fastapi-deploy",
+        "py-task-reliability",
+        "py-rate-limit",
+        "py-supply-chain",
+        "clean-architecture",
+        "cqrs",
+        "git-bisect",
+        "git-secrets"
+      ],
+      "topics": 85,
+      "packs": [
+        "python",
+        "git",
+        "design"
+      ]
+    },
+    {
+      "id": "go",
+      "title": {
+        "tr": "Go Developer",
+        "en": "Go Developer"
+      },
+      "language": {
+        "tr": "Go",
+        "en": "Go"
+      },
+      "junior": [
+        "go-variables",
+        "go-strings",
+        "go-slices",
+        "go-maps",
+        "go-control-flow",
+        "go-functions",
+        "go-pointers",
+        "go-defer",
+        "go-packages",
+        "go-structs",
+        "go-interfaces",
+        "go-embedding",
+        "go-errors",
+        "go-modules",
+        "go-fmt-vet",
+        "go-json",
+        "go-io",
+        "go-goroutines",
+        "go-channels",
+        "go-handlers",
+        "go-request",
+        "go-sql",
+        "go-passwords",
+        "go-tests",
+        "git-commits",
+        "git-ignore",
+        "git-branches",
+        "git-merge",
+        "git-conflicts",
+        "git-remotes",
+        "git-undo",
+        "git-pull-requests"
+      ],
+      "middle": [
+        "go-generics",
+        "go-type-assertions",
+        "go-interface-design",
+        "go-closures",
+        "go-iterators",
+        "go-error-wrapping",
+        "go-panic",
+        "go-slog",
+        "go-select",
+        "go-mutex",
+        "go-context",
+        "go-worker-pool",
+        "go-middleware",
+        "go-api-errors",
+        "go-config",
+        "go-structure",
+        "go-http-client",
+        "go-pgx-sqlc",
+        "go-migrations",
+        "go-transactions",
+        "go-jwt",
+        "go-authorization",
+        "go-injection",
+        "go-cors-csrf",
+        "go-httptest",
+        "go-fakes",
+        "go-redis",
+        "solid",
+        "layered-architecture",
+        "repository-unit-of-work",
+        "git-messages",
+        "git-log-blame",
+        "git-rebase",
+        "git-stash-worktree",
+        "git-cherry-pick",
+        "git-reflog",
+        "git-tags",
+        "git-strategies",
+        "git-protection",
+        "git-hooks"
+      ],
+      "senior": [
+        "go-reflection",
+        "go-supply-chain",
+        "go-leaks",
+        "go-scheduler",
+        "go-memory-model",
+        "go-gc",
+        "go-escape",
+        "go-pprof",
+        "go-deploy",
+        "go-grpc",
+        "go-sql-pool",
+        "go-sql-locking",
+        "go-rate-limit",
+        "go-bench-fuzz",
+        "go-synctest",
+        "go-jobs",
+        "clean-architecture",
+        "cqrs",
+        "git-bisect",
+        "git-secrets"
+      ],
+      "topics": 92,
+      "packs": [
+        "go",
+        "git",
+        "design"
+      ]
+    },
+    {
+      "id": "sql",
+      "title": {
+        "tr": "SQL Uzmanı",
+        "en": "SQL Specialist"
+      },
+      "junior": [
+        "sql-select-where",
+        "sql-order-limit",
+        "sql-null",
+        "sql-insert-update-delete",
+        "sql-data-types",
+        "sql-create-table",
+        "sql-constraints",
+        "keys-foreign-keys",
+        "sql-inner-left-join",
+        "sql-group-by",
+        "sql-having",
+        "sql-functions",
+        "sql-case",
+        "indexes"
+      ],
+      "middle": [
+        "sql-other-joins",
+        "sql-subqueries",
+        "sql-cte",
+        "sql-union",
+        "sql-ranking",
+        "sql-transactions",
+        "sql-views",
+        "sql-upsert",
+        "sql-privileges",
+        "sql-injection",
+        "normalization",
+        "composite-indexes",
+        "explain",
+        "sargable-queries",
+        "pagination"
+      ],
+      "senior": [
+        "sql-running-totals",
+        "sql-recursive-cte",
+        "sql-procedures-triggers",
+        "sql-json",
+        "sql-partitioning",
+        "sql-backup",
+        "sql-replication",
+        "sql-reporting",
+        "covering-clustered-indexes",
+        "isolation-levels",
+        "locks-deadlocks",
+        "buffer-pool-online-ddl"
+      ],
+      "topics": 41,
+      "packs": [
+        "sql",
+        "mysql"
+      ]
+    },
+    {
+      "id": "software-architect",
+      "title": {
+        "tr": "Yazılım Mimarı",
+        "en": "Software Architect"
+      },
+      "junior": [
+        "arch-role",
+        "arch-coupling-cohesion",
+        "arch-dry-kiss-yagni",
+        "arch-mvc",
+        "arch-client-server",
+        "arch-monolith-microservices",
+        "arch-diagrams",
+        "arch-creational",
+        "arch-structural",
+        "arch-behavioral",
+        "idempotency-methods"
+      ],
+      "middle": [
+        "solid",
+        "layered-architecture",
+        "repository-unit-of-work",
+        "arch-quality-attributes",
+        "arch-hexagonal",
+        "arch-ddd-aggregates",
+        "arch-bounded-context",
+        "arch-modular-monolith",
+        "arch-security",
+        "arch-event-driven",
+        "arch-message-queues",
+        "arch-api-styles",
+        "arch-cache",
+        "arch-data-store-choice",
+        "versioning-openapi",
+        "monitoring-alerts",
+        "deployment-rollback",
+        "git-strategies",
+        "git-protection"
+      ],
+      "senior": [
+        "clean-architecture",
+        "cqrs",
+        "arch-cap-consistency",
+        "arch-saga-outbox",
+        "arch-event-sourcing",
+        "arch-scaling",
+        "arch-sharding",
+        "arch-service-boundaries",
+        "arch-api-gateway",
+        "resilience",
+        "async-integration",
+        "incident-response",
+        "architecture-docs",
+        "arch-modernization",
+        "arch-system-design",
+        "arch-disaster-recovery",
+        "arch-cloud-cost",
+        "arch-tech-debt",
+        "git-large",
+        "git-monorepo"
+      ],
+      "topics": 50,
+      "packs": [
+        "architecture",
+        "backend-common",
+        "design",
+        "git"
+      ]
+    },
+    {
+      "id": "backend",
+      "title": {
+        "tr": "Backend Developer",
+        "en": "Backend Developer"
+      },
+      "languages": [
+        "dotnet",
+        "laravel",
+        "python",
+        "go"
+      ],
+      "soon": [
+        "JavaScript / TypeScript"
+      ],
+      "junior": [
+        "http-status-codes",
+        "idempotency-methods",
+        "pagination-rest",
+        "keys-foreign-keys",
+        "indexes",
+        "logging-tracing",
+        "git-commits",
+        "git-ignore",
+        "git-branches",
+        "git-merge",
+        "git-conflicts",
+        "git-remotes",
+        "git-undo",
+        "git-pull-requests"
+      ],
+      "middle": [
+        "versioning-openapi",
+        "http-caching-concurrency",
+        "normalization",
+        "composite-indexes",
+        "explain",
+        "sargable-queries",
+        "pagination",
+        "monitoring-alerts",
+        "deployment-rollback",
+        "git-messages",
+        "git-log-blame",
+        "git-rebase",
+        "git-stash-worktree",
+        "git-cherry-pick",
+        "git-reflog",
+        "git-tags",
+        "git-strategies",
+        "git-protection",
+        "git-hooks"
+      ],
+      "senior": [
+        "resilience",
+        "async-integration",
+        "covering-clustered-indexes",
+        "isolation-levels",
+        "locks-deadlocks",
+        "buffer-pool-online-ddl",
+        "incident-response",
+        "production-debugging",
+        "architecture-docs",
+        "git-bisect",
+        "git-secrets",
+        "git-internals",
+        "git-large",
+        "git-monorepo",
+        "git-signing"
+      ],
+      "topics": 48,
+      "packs": [
+        "backend-common",
+        "mysql",
+        "git"
+      ]
+    }
+  ]
+}
