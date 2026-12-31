@@ -107,7 +107,7 @@ public sealed class TopicProgress
     public long PlayerId { get; private set; }
     public string TopicId { get; private set; } = "";
 
-    /// <summary>0 not begun, 1 to 7 waiting for that repeat, 8 green for good.</summary>
+    /// <summary>0 not begun, 1 to 6 waiting for that repeat, 7 green for good.</summary>
     public int Step { get; private set; }
 
     /// <summary>The highest level answered right.</summary>

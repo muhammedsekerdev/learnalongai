@@ -69,11 +69,11 @@ fn every_roadmap_has_a_whole_exam() {
         let mut exams = Exams::default();
         exams.begin(&road, &topics, &progress, 0).unwrap();
         assert_eq!(exams.now(&road).map(|(_, _, at, of)| (at, of)), Some((1, exam::QUESTIONS)), "{road:?}");
-        // Passed, the whole roadmap is worth half as much again: .NET 9,152 and 13,728.
+        // Passed, the whole roadmap is worth half as much again: .NET 4,576 and 6,864.
         let (plain, ninja) = (progress.score(|t| index.times(t)), exam::score(&progress, |t| index.times(t), &ids.iter().copied().collect()));
         assert_eq!(ninja, plain * 3 / 2);
         if track.id == "dotnet" {
-            assert_eq!((plain, ninja), (9152, 13728));
+            assert_eq!((plain, ninja), (4576, 6864));
         }
     }
 }

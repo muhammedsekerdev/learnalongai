@@ -278,12 +278,12 @@ mod tests {
     #[test]
     fn a_ninja_roadmap_gives_half_again() {
         let step = |step| TopicProgress { step, ..Default::default() };
-        // 64 Junior and 128 Middle of the roadmap, 64 of another one.
+        // 32 Junior and 64 Middle of the roadmap, 32 of another one.
         let progress = Progress { topics: [("a", GREEN), ("b", GREEN), ("c", GREEN)].map(|(id, s)| (id.to_string(), step(s))).into() };
         let times = |id: &str| if id == "b" { 2 } else { 1 };
-        assert_eq!(score(&progress, times, &HashSet::new()), 256);
+        assert_eq!(score(&progress, times, &HashSet::new()), 128);
         assert_eq!(score(&progress, times, &HashSet::new()), progress.score(times));
-        assert_eq!(score(&progress, times, &HashSet::from(["a", "b"])), 192 * 3 / 2 + 64);
-        assert_eq!(score(&progress, times, &HashSet::from(["a", "b", "c", "gone"])), 384);
+        assert_eq!(score(&progress, times, &HashSet::from(["a", "b"])), 96 * 3 / 2 + 32);
+        assert_eq!(score(&progress, times, &HashSet::from(["a", "b", "c", "gone"])), 192);
     }
 }

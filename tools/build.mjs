@@ -85,7 +85,7 @@ function check(topics, branch, seen) {
     if (!t.docs.length) problems.push(`${at}: needs a doc: link`);
     if (!t.match.length) problems.push(`${at}: needs match: words`);
     const choices = t.questions.filter((q) => q.kind === 'choice');
-    // One for the first time and one for each of the seven repeats (1 to 64 days apart).
+    // One for the first time and one for each of the six repeats (1 to 32 days apart), and one to spare.
     if (choices.length < 8) problems.push(`${at}: ${t.id} has ${choices.length} choice questions, needs 8`);
     // An interview climbs from junior to senior.
     for (const [level, name] of [[2, 'junior'], [3, 'mid'], [4, 'senior']])

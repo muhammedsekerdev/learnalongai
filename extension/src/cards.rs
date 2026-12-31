@@ -297,7 +297,7 @@ fn gained(app: &App, topic: &str, moved: Option<Moved>) -> String {
     }
 }
 
-/// "4 days to the next repeat (3/7)".
+/// "4 days to the next repeat (3/6)".
 fn next_repeat(app: &App, p: &TopicProgress) -> String {
     match p.due() {
         _ if p.green() && ranking::counts(app).is_some() => app.t("Konu yeşil. Rozetin için yeniden sorulabilir", "The topic is green. It may be asked again for your badge"),
@@ -312,7 +312,7 @@ fn next_repeat(app: &App, p: &TopicProgress) -> String {
 
 // ---- The skill tree ----
 
-/// Red until its third repeat, yellow until all seven, then green.
+/// Red until its third repeat, yellow until all of them, then green.
 fn tone(step: u8) -> Tone {
     match step {
         GREEN.. => Tone::Success,

@@ -531,8 +531,8 @@ fn show(app: &mut App, badge: &Badge) -> Result<(), String> {
         let sure = host::confirm(
             &app.t("Rozetin için tekrar soruları da gelsin mi?", "Ask you again for your badge too?"),
             &app.t(
-                "Rozet için yalnızca sunucumuzun 1, 2, 4 … 64 gün arayla gördüğü doğru cevaplar sayılır. Açarsan burada yeşil olan konular da günü gelince yeniden sorulur.",
-                "Badges count only the right answers our server saw 1, 2, 4 … 64 days apart. With this on, topics that are green here are asked again too when their day comes.",
+                "Rozet için yalnızca sunucumuzun 1, 2, 4 … 32 gün arayla gördüğü doğru cevaplar sayılır. Açarsan burada yeşil olan konular da günü gelince yeniden sorulur.",
+                "Badges count only the right answers our server saw 1, 2, 4 … 32 days apart. With this on, topics that are green here are asked again too when their day comes.",
             ),
             &app.t("Evet, sor", "Yes, ask me"),
         );

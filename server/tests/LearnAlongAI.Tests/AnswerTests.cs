@@ -65,12 +65,12 @@ public class AnswerTests(Server server) : ServerTest(server)
             },
         };
         Assert.Equal(HttpStatusCode.NoContent, (await editor.PostAsJsonAsync("/me/progress", progress)).StatusCode);
-        Assert.Equal(1 + 4 + 64, await Score(editor));
+        Assert.Equal(1 + 4 + 32, await Score(editor));
         Assert.Equal(new Moved(true, 3, 3, 0), await Read(Answer(editor, 1, aboutCode: true)));
 
         // Again changes nothing.
         Assert.Equal(HttpStatusCode.NoContent, (await editor.PostAsJsonAsync("/me/progress", progress)).StatusCode);
-        Assert.Equal(1 + 4 + 64, await Score(editor));
+        Assert.Equal(1 + 4 + 32, await Score(editor));
 
         // Another editor joins, behind in one topic and further in another.
         var other = await SignIn(23, "gizem");
@@ -82,7 +82,7 @@ public class AnswerTests(Server server) : ServerTest(server)
                 new { id = DotNet[3].Id, step = 2, level = 1, last = Today - 1, up = Today - 1 },
             },
         })).StatusCode);
-        Assert.Equal(1 + 4 + 64 + 2, await Score(editor));
+        Assert.Equal(1 + 4 + 32 + 2, await Score(editor));
         Assert.Equal(HttpStatusCode.BadRequest, (await editor.PostAsJsonAsync("/me/progress", new { })).StatusCode);
     }
 

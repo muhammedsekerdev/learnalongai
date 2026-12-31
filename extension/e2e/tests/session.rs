@@ -436,7 +436,7 @@ fn a_question_is_about_the_code_being_written() {
     let (right, _) = app.right();
     app.click(&right);
     let answered = app.card().unwrap();
-    assert!(answered.text.contains("Right.") && answered.text.contains("Next repeat in 1 day (1/7)") && answered.text.contains("Official documentation: https://"), "{}", answered.text);
+    assert!(answered.text.contains("Right.") && answered.text.contains("Next repeat in 1 day (1/6)") && answered.text.contains("Official documentation: https://"), "{}", answered.text);
     assert_eq!(answered.choices.iter().filter(|c| c.2 == Tone::Success).count(), 1);
     app.click("open");
     assert_eq!(app.store.data().opened, [(FILE.to_string(), Some(3))]);
@@ -451,7 +451,7 @@ fn a_question_is_about_the_code_being_written() {
     let rows = app.rows(None);
     let topics: Vec<_> = rows.iter().filter(|r| r.id.starts_with("branch:")).map(|r| r.id.clone()).collect();
     let topics: Vec<_> = topics.iter().flat_map(|b| app.rows(Some(b))).collect();
-    assert_eq!(topics.iter().filter(|t| t.detail.as_deref() == Some("1/7 · in 1 day")).count(), 1);
+    assert_eq!(topics.iter().filter(|t| t.detail.as_deref() == Some("1/6 · in 1 day")).count(), 1);
 }
 
 /// An agent that doesn't say when it edits, a file that isn't in Git, and one
@@ -658,7 +658,7 @@ fn a_roadmap_opens_into_its_ranks() {
     assert_eq!(app.card().unwrap().title, topic.label);
     let (right, _) = app.right();
     app.click(&right);
-    assert_eq!(app.rows(Some(&branch))[0].detail.as_deref(), Some("1/7 · in 1 day"));
+    assert_eq!(app.rows(Some(&branch))[0].detail.as_deref(), Some("1/6 · in 1 day"));
     assert_eq!(app.ranks("dotnet")[0].2, Tone::Warning, "begun");
 }
 
@@ -792,7 +792,7 @@ fn several_roadmaps_are_on_at_once() {
     app.store.data_mut().picks = vec!["laravel", "junior"];
     app.command("choose-track", None).unwrap();
     let basics = app.rows(Some("branch:laravel/php-basics"));
-    assert!(basics.iter().any(|t| t.detail.as_deref() == Some("1/7 · in 1 day")), "as it was left");
+    assert!(basics.iter().any(|t| t.detail.as_deref() == Some("1/6 · in 1 day")), "as it was left");
 }
 
 #[test]
@@ -812,26 +812,27 @@ fn the_developer_score_goes_up_and_down() {
     let file = dir.join("progress.json");
     let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     kept["progress"]["topics"] = json!({
-        "git-commits": { "step": 8, "last": 1 },
-        "git-ignore": { "step": 8, "last": 1 },
+        "git-commits": { "step": 7, "last": 1 },
+        "git-ignore": { "step": 7, "last": 1 },
         "git-branches": { "step": 4, "last": 1 },
-        "git-rebase": { "step": 8, "last": 1 },
+        "git-rebase": { "step": 7, "last": 1 },
         "git-bisect": { "step": 3, "last": 1 },
+        // From when green took one more repeat.
         "php-types": { "step": 8, "last": 1 },
     });
     std::fs::write(&file, kept.to_string()).unwrap();
     let mut app = App::start(&dir);
-    assert_eq!(app.score(), "344 points", "Middle twice, Senior four times");
+    assert_eq!(app.score(), "184 points", "Middle twice, Senior four times");
     let meters: Vec<String> = app.ranks("dotnet").into_iter().map(|r| r.1).collect();
-    let own = ["you are here · 2/33 green · 136/2,112 points", "1/31 green · 128/3,968 points", "0/12 green · 16/3,072 points", "By exam, after Senior · points ×1.5"];
+    let own = ["you are here · 2/33 green · 72/1,056 points", "1/31 green · 64/1,984 points", "0/12 green · 16/1,536 points", "By exam, after Senior · points ×1.5"];
     assert_eq!(meters, own, "the roadmap's own, of the most there are");
     app.store.data_mut().picks = vec!["laravel", "junior"];
     app.command("choose-track", None).unwrap();
-    assert_eq!(app.score(), "344 points", "Git counts once");
+    assert_eq!(app.score(), "184 points", "Git counts once");
 
     // A wrong answer takes the topic a step back, and half its points.
     app.begin();
-    for (topic, lost, left) in [("git-branches", "−4 points · ", "340 points"), ("git-bisect", "−8 points · ", "332 points")] {
+    for (topic, lost, left) in [("git-branches", "−4 points · ", "180 points"), ("git-bisect", "−8 points · ", "172 points")] {
         app.command("ask-topic", Some(&format!("topic:{topic}"))).unwrap();
         let (_, wrong) = app.right();
         app.click(&wrong);
@@ -861,10 +862,10 @@ fn the_ninja_exam() {
     let index: Value = serde_json::from_slice(&std::fs::read(format!("{PACKS}/index.json")).unwrap()).unwrap();
     let track = index["tracks"].as_array().unwrap().iter().find(|t| t["id"] == "dotnet").unwrap();
     let topics = ["junior", "middle", "senior"].iter().flat_map(|r| track[r].as_array().unwrap());
-    let green: serde_json::Map<String, Value> = topics.map(|t| (t.as_str().unwrap().to_string(), json!({ "step": 8, "last": 1 }))).collect();
+    let green: serde_json::Map<String, Value> = topics.map(|t| (t.as_str().unwrap().to_string(), json!({ "step": 7, "last": 1 }))).collect();
     change(&|kept| kept["progress"]["topics"] = green.clone().into());
     let mut app = App::start(&dir);
-    assert_eq!(app.score(), "9,152 points");
+    assert_eq!(app.score(), "4,576 points");
     assert_eq!(exam(&mut app), "Take the exam · 40 questions");
     app.command("ninja", Some("ninja:dotnet")).unwrap();
 
@@ -910,7 +911,7 @@ fn the_ninja_exam() {
     assert_eq!(card.title, "Not this time");
     assert!(card.text.starts_with("33 of 40 right. It takes 34 to pass. You can take it again in 7 days.") && card.text.matches(" - ").count() == 7, "{}", card.text);
     assert_eq!(exam(&mut app), "33/40 · again in 7 days");
-    assert_eq!(app.score(), "9,152 points");
+    assert_eq!(app.score(), "4,576 points");
     asked.sort();
     asked.dedup();
     assert!(asked.len() > 35, "from all over");
@@ -933,7 +934,7 @@ fn the_ninja_exam() {
     assert_eq!(app.card().unwrap().title, "You are a Ninja!");
     assert_eq!(app.store.data().notes.last().unwrap(), ".NET Developer: you are a Ninja!");
     assert_eq!(exam(&mut app), "Passed · 34/40 · points ×1.5");
-    assert_eq!(app.score(), "13,792 points", "13,728 and PHP's 64");
+    assert_eq!(app.score(), "6,896 points", "6,864 and PHP's 32");
     assert!(app.rows(None).iter().any(|r| r.label == ".NET Developer · Ninja"));
     app.begin();
     assert!(app.card().is_none_or(|c| c.title != "You are a Ninja!"), "it goes with the next prompt");
@@ -1309,7 +1310,7 @@ fn a_badge_is_shown_and_hidden_only_when_asked() {
 #[test]
 fn green_topics_come_again_for_a_badge_once_turned_on() {
     let mut app = joined(&folder("badge-repeats"));
-    let green = json!({ "topics": [{ "id": "value-reference-types", "step": 8, "level": 1, "last": 1, "up": 1, "questions": [{ "id": "b409fd0d3c", "known": true, "day": 1 }] }] });
+    let green = json!({ "topics": [{ "id": "value-reference-types", "step": 7, "level": 1, "last": 1, "up": 1, "questions": [{ "id": "b409fd0d3c", "known": true, "day": 1 }] }] });
     app.store.data_mut().server = vec![("POST /me/progress", 204, Value::Null), ("GET /me/progress", 200, green)];
     app.tell("timer", None, json!("sync"));
     let ask = |app: &mut App| {
@@ -1336,7 +1337,7 @@ fn green_topics_come_again_for_a_badge_once_turned_on() {
     assert!(app.card().unwrap().text.contains("asked again for your badge"));
 
     // It goes to the server like any answer, and isn't said to be about code.
-    app.store.data_mut().server = vec![("POST /answers", 200, json!({ "right": true, "from": 8, "to": 8, "points": 0 })), ("GET /me/badges", 200, counted(today() + 4))];
+    app.store.data_mut().server = vec![("POST /answers", 200, json!({ "right": true, "from": 7, "to": 7, "points": 0 })), ("GET /me/badges", 200, counted(today() + 4))];
     app.tell("timer", None, json!("sync"));
     let told = &app.store.data().told;
     assert_eq!(told[told.len() - 2].2["aboutCode"], json!(false));

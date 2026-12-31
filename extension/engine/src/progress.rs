@@ -2,15 +2,16 @@
 //! its questions they've answered. Days are whole days since 1970 (UTC), so
 //! nothing depends on the hour someone sits down.
 //!
-//! Steps: 0 not begun; 1 to 7 waiting for that repeat, 1, 2, 4, 8, 16, 32 and
-//! 64 days after the last answer; 8 green, for good.
+//! Steps: 0 not begun; 1 to 6 waiting for that repeat, 1, 2, 4, 8, 16 and
+//! 32 days after the last answer; 7 green, for good. An older LearnAlongAI had
+//! one more: its 8 is green too.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 /// Repeats a topic takes to be green.
-pub const REPEATS: u8 = 7;
+pub const REPEATS: u8 = 6;
 pub const GREEN: u8 = REPEATS + 1;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -68,14 +69,14 @@ pub struct Counted {
 /// By topic.
 pub type Counts = BTreeMap<String, Counted>;
 
-/// Days between the answer before and repeat `step` (1 to 7).
+/// Days between the answer before and repeat `step` (1 to 6).
 pub fn interval(step: u8) -> i64 {
     1 << (step.clamp(1, REPEATS) - 1)
 }
 
-/// What a Junior topic on this step is worth: 1, 2, 4, 8 and so on up to 64, and
+/// What a Junior topic on this step is worth: 1, 2, 4, 8 and so on up to 32, and
 /// nothing before the first right answer. Steps aren't added up, so a step
-/// back halves it. The last repeat brings none: green keeps its 64 for good.
+/// back halves it. The last repeat brings none: green keeps its 32 for good.
 /// A harder rank's topic is worth `Index::times` that.
 pub fn points(step: u8) -> u32 {
     if step == 0 { 0 } else { 1 << (step.min(REPEATS) - 1) }
@@ -156,7 +157,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seven_repeats_take_127_days() {
+    fn six_repeats_take_63_days() {
         let mut p = Progress::default();
         let start = 20_000;
         let mut days = Vec::new();
@@ -170,19 +171,19 @@ mod tests {
                 days.push(day - start);
             }
         }
-        assert_eq!(days, [0, 1, 3, 7, 15, 31, 63, 127]);
+        assert_eq!(days, [0, 1, 3, 7, 15, 31, 63]);
         assert_eq!(p.of("linq").due(), None, "green: never due again");
     }
 
     #[test]
     fn a_wrong_answer_goes_one_step_back() {
         let mut p = Progress::default();
-        p.topics.insert("t".into(), TopicProgress { step: 7, last: 100, level: 2, ..Default::default() });
-        assert_eq!(p.answer("t", "q", 2, false, Why::Due, 164), Moved { from: 7, to: 6 });
-        assert_eq!(p.of("t").due(), Some(164 + 32), "32 days again, then 64");
+        p.topics.insert("t".into(), TopicProgress { step: 6, last: 100, level: 2, ..Default::default() });
+        assert_eq!(p.answer("t", "q", 2, false, Why::Due, 132), Moved { from: 6, to: 5 });
+        assert_eq!(p.of("t").due(), Some(132 + 16), "16 days again, then 32");
         assert!(!p.of("t").knows("q"));
-        assert_eq!(p.answer("t", "q", 2, true, Why::Due, 196), Moved { from: 6, to: 7 });
-        assert_eq!(p.of("t").due(), Some(196 + 64));
+        assert_eq!(p.answer("t", "q", 2, true, Why::Due, 148), Moved { from: 5, to: 6 });
+        assert_eq!(p.of("t").due(), Some(148 + 32));
         // The first repeat is the floor, and a topic never begun stays so.
         p.topics.insert("first".into(), TopicProgress { step: 1, last: 1, ..Default::default() });
         assert_eq!(p.answer("first", "q", 1, false, Why::Due, 2), Moved { from: 1, to: 1 });
@@ -207,17 +208,17 @@ mod tests {
     #[test]
     fn points_double_by_step_and_fall_with_it() {
         let score = |p: &Progress| p.score(|_| 1);
-        assert_eq!([0, 1, 2, 3, 4, 5, 6, 7, 8].map(points), [0, 1, 2, 4, 8, 16, 32, 64, 64]);
+        assert_eq!([0, 1, 2, 3, 4, 5, 6, 7, 8].map(points), [0, 1, 2, 4, 8, 16, 32, 32, 32]);
         let mut p = Progress::default();
         assert_eq!(score(&p), 0);
         p.topics.insert("a".into(), TopicProgress { step: 4, last: 100, ..Default::default() });
         p.topics.insert("b".into(), TopicProgress { step: GREEN, ..Default::default() });
-        assert_eq!(score(&p), 8 + 64);
-        assert_eq!(p.score(|id| if id == "a" { 4 } else { 1 }), 32 + 64, "by its rank");
+        assert_eq!(score(&p), 8 + 32);
+        assert_eq!(p.score(|id| if id == "a" { 4 } else { 1 }), 32 + 32, "by its rank");
         p.answer("a", "q", 1, false, Why::Due, 108);
-        assert_eq!(score(&p), 4 + 64, "a step back takes its points");
+        assert_eq!(score(&p), 4 + 32, "a step back takes its points");
         p.answer("b", "q", 1, false, Why::Code, 108);
-        assert_eq!(score(&p), 4 + 64, "green stays");
+        assert_eq!(score(&p), 4 + 32, "green stays");
     }
 
     #[test]

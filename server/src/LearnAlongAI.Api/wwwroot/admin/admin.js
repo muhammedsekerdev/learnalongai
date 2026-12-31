@@ -354,14 +354,14 @@ function points() {
         const save = button(say('Kaydet', 'Save'), () => set(Number(times.value)));
         save.disabled = true;
         times.addEventListener('input', () => (save.disabled = !times.value || Number(times.value) === t.times));
-        return h('tr', h('td', mine(t.title), h('div.dim', t.packId)), h('td.number', `${t.questions}`), h('td.number', `${64 * t.times}`),
+        return h('tr', h('td', mine(t.title), h('div.dim', t.packId)), h('td.number', `${t.questions}`), h('td.number', `${32 * t.times}`),
           h('td', h('div.row', times, save, t.times !== t.rankTimes && button(say(`Varsayılan (${t.rankTimes})`, `Default (${t.rankTimes})`), () => set(null)))));
       }));
   };
   page(
     h('h1', say('Puanlar', 'Points')),
-    h('p.dim', say('Puan konudan gelir: ilk doğru cevap 1, sonraki tekrarlar 2, 4, 8 … 64. Bu sayı konunun katsayısıyla çarpılır (Junior 1, Middle 2, Senior 4). Katsayıyı değiştirirsen sıralamadaki puanlar hemen yeniden hesaplanır.',
-      "Points come from topics: 1 for the first right answer, then 2, 4, 8 … 64 with the repeats, times the topic's multiplier (Junior 1, Middle 2, Senior 4). When you change it, the ranking is counted again at once.")),
+    h('p.dim', say('Puan konudan gelir: ilk doğru cevap 1, sonraki tekrarlar 2, 4, 8 … 32. Bu sayı konunun katsayısıyla çarpılır (Junior 1, Middle 2, Senior 4). Katsayıyı değiştirirsen sıralamadaki puanlar hemen yeniden hesaplanır.',
+      "Points come from topics: 1 for the first right answer, then 2, 4, 8 … 32 with the repeats, times the topic's multiplier (Junior 1, Middle 2, Senior 4). When you change it, the ranking is counted again at once.")),
     h('div.filters', h('input', { type: 'search', value: pointsSearch, placeholder: say('Konu ara', 'Search a topic'), oninput: (e) => { pointsSearch = e.target.value; draw(); } })),
     h('table', h('thead', h('tr', h('th', say('Konu', 'Topic')), h('th.number', say('Soru', 'Questions')), h('th.number', say('En çok puan', 'Most points')), h('th', say('Katsayı', 'Multiplier')))), rows));
   draw();

@@ -23,11 +23,11 @@ public class RulesTests
     }
 
     [Fact]
-    public void Points_double_and_stop_at_64() =>
-        Assert.Equal([0, 1, 2, 4, 8, 16, 32, 64, 64], Enumerable.Range(0, 9).Select(Rules.Points));
+    public void Points_double_and_stop_at_32() =>
+        Assert.Equal([0, 1, 2, 4, 8, 16, 32, 32], Enumerable.Range(0, 8).Select(Rules.Points));
 
     [Fact]
-    public void Seven_repeats_take_127_days()
+    public void Six_repeats_take_63_days()
     {
         var player = Someone();
         var days = new List<int>();
@@ -38,19 +38,19 @@ public class RulesTests
             Answer(player, $"q{day}", true, today);
             days.Add(day);
         }
-        Assert.Equal([0, 1, 3, 7, 15, 31, 63, 127], days);
+        Assert.Equal([0, 1, 3, 7, 15, 31, 63], days);
         Assert.Null(player.Progress("linq")!.Due);
-        Assert.Equal(new Moved(false, 8, 8, 0), Answer(player, "last", false, Start.AddDays(500)));
+        Assert.Equal(new Moved(false, 7, 7, 0), Answer(player, "last", false, Start.AddDays(500)));
     }
 
     [Fact]
     public void A_wrong_answer_goes_one_step_back_and_takes_its_points()
     {
-        var player = At(7, Start);
-        var today = Start.AddDays(64);
-        Assert.Equal(new Moved(false, 7, 6, -32), Answer(player, "q", false, today));
-        Assert.Equal(today.AddDays(32), player.Progress("linq")!.Due);
-        Assert.Equal(new Moved(true, 6, 7, 32), Answer(player, "q", true, today.AddDays(32)));
+        var player = At(6, Start);
+        var today = Start.AddDays(32);
+        Assert.Equal(new Moved(false, 6, 5, -16), Answer(player, "q", false, today));
+        Assert.Equal(today.AddDays(16), player.Progress("linq")!.Due);
+        Assert.Equal(new Moved(true, 5, 6, 16), Answer(player, "q", true, today.AddDays(16)));
     }
 
     [Fact]

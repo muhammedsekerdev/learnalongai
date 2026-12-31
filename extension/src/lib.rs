@@ -28,7 +28,7 @@ mod store;
 use learnalongai_engine::{
     choose, matching,
     packs::Index,
-    progress::{GREEN, Why},
+    progress::{GREEN, REPEATS, Why},
 };
 use bindings::{
     Event, Guest, TreeItem, export,
@@ -180,7 +180,7 @@ fn answered(app: &mut App, choice: &str) -> Result<(), String> {
         ranking::note(app, &card, option)?;
         if moved.to == GREEN && moved.from < GREEN {
             let title = app.topic(&card.topic).map(|t| t.title.get(app.turkish()).to_string()).unwrap_or_default();
-            host::notify(Tone::Success, &app.t(&format!("{title} yeşil oldu!"), &format!("{title} is green!")), Some(&app.t("7 tekrarın hepsini bildin. Konunun rozeti senin.", "You knew all 7 repeats. The topic's badge is yours.")));
+            host::notify(Tone::Success, &app.t(&format!("{title} yeşil oldu!"), &format!("{title} is green!")), Some(&app.t(&format!("{REPEATS} tekrarın hepsini bildin. Konu tamamlandı."), &format!("You knew all {REPEATS} repeats. The topic is done."))));
         }
         show(app);
         return Ok(());
