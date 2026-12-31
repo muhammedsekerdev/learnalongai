@@ -3,6 +3,21 @@ export type Both = { tr: string; en: string }
 /** A roadmap being studied, as every editor keeps it. */
 export type Chosen = { track: string; language: string | null; rank: string }
 
+/** A rank's badge, as the server has it: earned, or on the way. */
+export type Badge = {
+  track: string
+  language: string | null
+  rank: string
+  earnedOn: unknown
+  percent: number
+  /** Whether everyone can see it; only then there's a Markdown line for it. */
+  public: boolean
+  markdown: Both | null
+}
+
+/** By topic: the step it's on for badges, and the first day a right answer counts again. */
+export type Counts = Record<string, { step: number; next: number | null }>
+
 /** What the rules did with an answer. */
 export type Outcome = {
   right: boolean
@@ -30,7 +45,7 @@ export type Card = {
   options: Both[]
   answer: number
   explain: Both
-  why: 'Code' | 'Due' | 'Basics'
+  why: 'Code' | 'Due' | 'Basics' | 'Badge'
   step: number
   /** The changed lines it's about, each beginning with ` `, `+` or `-`. */
   code: { line: number; lines: string[] } | null
@@ -114,6 +129,14 @@ declare module 'claude-code' {
       /** What it's asked about with; only in memory. */
       started: { server: string; id: string; secret: string } | null
       profile: Profile | null
+      /** null: nobody is signed in, or the server has no badges. */
+      badges: Badge[] | null
+      /** What the server counts for them; null as above. */
+      counts: Counts | null
+      /** Whether green topics are asked again for the badges. */
+      isRepeating: boolean
+      /** The badge about to be shown to everyone, once the user says yes. */
+      sharing: string | null
       /** Until when no question comes by itself, in milliseconds since 1970. */
       pausedUntil: number
       /** Where the times to pause for are open. */

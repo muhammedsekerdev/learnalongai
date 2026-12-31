@@ -18,6 +18,7 @@ It is a Claude Code plugin for the Code tab of the Claude desktop app. It uses t
 - The code on a card is only in memory. It is never written to disk.
 - If you sign in, it takes your GitHub name, GitHub ID and picture. It asks for no other permission. The picture comes from `avatars.githubusercontent.com`, straight to your computer; it is not sent to our server.
 - The server gets: your sign-in, your card answers, your progress. It never gets code, file names or project names.
+- A badge is private until you make it public in the panel. Then everyone with its address sees your GitHub name and picture, your roadmap and rank, and your progress or the date you earned it. You can make it private again at any time. The plugin never writes to your GitHub.
 - Your key is encrypted by Windows for your user. On macOS and Linux you can't sign in yet; the rest works.
 - The questions are ready-made. No AI is asked, and it uses no tokens.
 

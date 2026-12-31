@@ -1,7 +1,7 @@
 // LearnAlongAI's rules, the Rust ones every editor uses, as WebAssembly (see ../engine).
 import type { EngineInterface } from 'claude-code'
 
-import type { Card, Chosen, Outcome, Roads, Skills } from '../types'
+import type { Card, Chosen, Outcome, Roads, Skills, Counts } from '../types'
 
 export type Progress = {
   topics?: Record<
@@ -18,7 +18,7 @@ type Calls = {
   open: [{ index: string }, Roads]
   needs: [{ tracks: Chosen[] }, Need[]]
   add: [{ id: string; text: string }, null]
-  pick: [Study & { path?: string; root?: string; hunks?: Hunk[]; topic?: string }, Pick | null]
+  pick: [Study & { path?: string; root?: string; hunks?: Hunk[]; topic?: string; counts?: Counts | null }, Pick | null]
   answer: [
     { progress: Progress; topic: string; question: string; choice: number; aboutCode: boolean; today: number },
     Outcome & { progress: Progress },

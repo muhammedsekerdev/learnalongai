@@ -9,16 +9,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Card, Chosen, Panel } from '../types'
+import type { Badge, Card, Chosen, Panel } from '../types'
 import { kindOf } from './art'
 import { type CardView, drawCard, drawWelcome, lasting, sayIn } from './draw'
 import { faceOf } from './face'
 import { letGo, rekey } from './focus'
 import { change, get, today } from './kept'
 import { hasAny, ready } from './packs'
-import { drawPanel } from './panel'
+import { badgeKey, drawPanel } from './panel'
 import { type Hunk, type Pick, type Progress, rules } from './rules'
-import { addressOf, checkSignIn, note, openBrowser, SignedOut, signOut, startSignIn, sync, whoAmI } from './server'
+import { addressOf, badgesOf, checkSignIn, hideBadge, note, openBrowser, showBadge, SignedOut, signOut, startSignIn, sync, whoAmI } from './server'
 
 const PANE = 'learnalongai'
 /** How long Claude has to write something to ask about, before a repeat or the next basic question. */
@@ -36,6 +36,10 @@ const panel = atom(
 const signIn = atom({ plugin: 'learnalongai', key: 'signIn' } as const, null)
 const started = atom({ plugin: 'learnalongai', key: 'started' } as const, null)
 const profile = atom({ plugin: 'learnalongai', key: 'profile' } as const, null)
+const badges = atom({ plugin: 'learnalongai', key: 'badges' } as const, null)
+const counts = atom({ plugin: 'learnalongai', key: 'counts' } as const, null)
+const isRepeating = atom({ plugin: 'learnalongai', key: 'isRepeating' } as const, false)
+const sharing = atom({ plugin: 'learnalongai', key: 'sharing' } as const, null)
 const pausedUntil = atom({ plugin: 'learnalongai', key: 'pausedUntil' } as const, 0)
 const choosing = atom({ plugin: 'learnalongai', key: 'choosing' } as const, null)
 const released = atom({ plugin: 'learnalongai', key: 'released' } as const, null)
@@ -74,6 +78,8 @@ const show = async ($: EngineInterface, more: { roads?: Panel['roads']; trouble?
   const skills = tracks.length === 0 ? null : await rules($, 'view', { tracks, progress, today: await today($) }).catch(() => null)
   const until = await get($, 'pausedUntil')
   await update($, pausedUntil, () => until)
+  const isOn = await get($, 'isRepeating')
+  await update($, isRepeating, () => isOn)
   await update($, panel, now => ({ ...now, ...more, tracks, english, skills, name: account?.name ?? null, waiting: account ? waiting.length : 0 }))
   $.ui.status(skills?.due ? sayIn(english)(`LearnAlongAI · ${skills.due} tekrar`, `LearnAlongAI · ${skills.due} to repeat`) : undefined)
 }
@@ -120,17 +126,56 @@ const showProfile = async ($: EngineInterface) => {
   await update($, profile, now => now && { ...now, face })
 }
 
+const noBadges = async ($: EngineInterface) => {
+  await update($, badges, () => null)
+  await update($, counts, () => null)
+}
+
+/** Without a connection the ones shown stay. */
+const showBadges = async ($: EngineInterface) => {
+  try {
+    const now = await badgesOf($, server())
+    if (!now) return await noBadges($)
+    await update($, badges, () => now.badges)
+    await update($, counts, () => now.counts)
+  } catch (error) {
+    $.ui.log(`LearnAlongAI: no badges: ${error}`, { to: 'debug' })
+  }
+}
+
+const copyBadge = async ($: EngineInterface, { markdown }: Badge) => {
+  const say = sayIn((await get($, 'settings')).english)
+  const { isCopied } = markdown ? await $.ui.copy({ text: say(markdown.tr, markdown.en) }) : { isCopied: false }
+  $.ui.toast(isCopied ? say("Kopyalandı. GitHub'daki README dosyana yapıştır.", 'Copied. Paste it into your README on GitHub.') : say('Kopyalanamadı, yeniden dene.', "It couldn't be copied, try again."))
+}
+
+/** Changes one badge at the server, and shows them as they are there now. */
+const withBadge = async ($: EngineInterface, work: () => Promise<Badge | void>) => {
+  try {
+    const shown = await work()
+    if (shown) await copyBadge($, shown)
+    await update($, sharing, () => null)
+  } catch (error) {
+    $.ui.log(`LearnAlongAI: ${error}`, { to: 'debug' })
+    const say = sayIn((await get($, 'settings')).english)
+    $.ui.toast(say('Rozet değiştirilemedi, sonra yeniden dene.', "The badge couldn't be changed, try again later."))
+  }
+  await showBadges($)
+}
+
 /** One at a time; nothing is said of a lost connection but in the panel. */
 const synced = ($: EngineInterface) =>
   (syncing ??= (async () => {
     try {
       if ((await get($, 'account')) === null) {
         await update($, profile, () => null)
+        await noBadges($)
         return
       }
       await sync($, server())
       await show($, { trouble: null })
       await showProfile($)
+      await showBadges($)
     } catch (error) {
       if (error instanceof SignedOut) await trouble($, error, 'Oturumun bitmiş, yeniden gir.', 'Your session has ended, sign in again.')
       else await trouble($, error, 'Ortak kayda ulaşılamadı, sonra yeniden denenecek.', "Couldn't reach your record, it will be tried again.")
@@ -146,7 +191,8 @@ const pick = async ($: EngineInterface, about: Partial<Change> & { topic?: strin
   if (tracks.length === 0) return null
   // Another session may have chosen others, and a change can come before the first ones are read.
   if (!(await have($, tracks))) return null
-  return rules($, 'pick', { tracks, progress: await get($, 'progress'), today: await today($), ...about, root: about.path === undefined ? '' : await $.session.cwd() })
+  const forBadges = (await get($, 'isRepeating')) ? await read($, counts) : null
+  return rules($, 'pick', { counts: forBadges, tracks, progress: await get($, 'progress'), today: await today($), ...about, root: about.path === undefined ? '' : await $.session.cwd() })
 }
 
 const put = async ($: EngineInterface, found: Pick, path: string | null) => {
@@ -403,7 +449,7 @@ export const register: Register = (on, options) => {
     const [say, isFull] = [sayIn(now.english), e.props.placement === 'full']
     const pausedFor = Math.max(0, (await read($, pausedUntil)) - (await $.clock.now()))
     const open = await read($, choosing)
-    const view = { pausedFor, isChoosing: open === 'panel', signIn: await read($, signIn), profile: await read($, profile), open: await read($, branch), shown: await read($, road), columns: e.props.bodyColumns, isFull }
+    const view = { badges: await read($, badges), isRepeating: await read($, isRepeating), sharing: await read($, sharing), pausedFor, isChoosing: open === 'panel', signIn: await read($, signIn), profile: await read($, profile), open: await read($, branch), shown: await read($, road), columns: e.props.bodyColumns, isFull }
     const set = (track: string, to: Partial<Chosen>) => void study($, tracks => tracks.map(c => (c.track === track ? { ...c, ...to } : c)))
     const drawn = rekey(drawPanel(elements, say, now, view, {
       speak: () => speak($),
@@ -422,9 +468,18 @@ export const register: Register = (on, options) => {
       signOut: async () => {
         await signOut($, server())
         await update($, profile, () => null)
+        await noBadges($)
         await show($, { trouble: null })
       },
       retry: () => openPanel($),
+      repeat: async () => {
+        const isOn = await change($, 'isRepeating', now => !now)
+        await update($, isRepeating, () => isOn)
+      },
+      share: badge => update($, sharing, () => badge && badgeKey(badge)),
+      showBadge: badge => withBadge($, () => showBadge($, server(), badge)),
+      copyBadge: badge => copyBadge($, badge),
+      hideBadge: badge => withBadge($, () => hideBadge($, server(), badge)),
       choose: () => choose($, 'panel'),
       pause: ms => pause($, ms),
       resume: () => pauseUntil($, 0),

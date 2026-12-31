@@ -55,8 +55,8 @@ export const lettersOf = (title: string) => {
 }
 
 /**
- * A topic: an eight-sided gem, a side lit for each right answer. Red sides
- * until the third, yellow until all eight, then green; `!` when it's to repeat.
+ * A topic: a gem with a side for each right answer it takes, lit as they come. Red
+ * until the third, yellow until the last, then green; `!` when it's to repeat.
  */
 export const gem = (title: string, { color }: Kind, step: number, sides: number, isDue: boolean) => {
   const [outer, inner] = [corners(sides, 26, 21), corners(sides, 26, 16)]

@@ -39,6 +39,8 @@ const world = async (on: On, entries: Record<string, unknown>) => {
   const remote = {
     /** What the server has, and what of it can't be had. */
     packs: { index: await indexOf(), net: PACK, arch: ARCH } as Record<string, string>, fails: new Set<string>(), logs: [] as string[],
+    /** null: a server from before there were any. */
+    badges: null as { track: string; language: string | null; rank: string; earnedOn: string | null; percent: number; public: boolean }[] | null, counts: [] as { id: string; step: number; next: number | null }[], copied: [] as string[],
     faces: [] as string[], cwd: 'C:\\x',
     isDown: false, isJoined: false, isOver: false, busy: 0, sent: [] as string[], kept: [] as string[], topics: [] as Topics,
     answers: [] as { topic: string; question: string; choice: number }[], calls: [] as string[], runs: [] as { argv: readonly string[]; stdin?: string }[],
@@ -65,6 +67,10 @@ const world = async (on: On, entries: Record<string, unknown>) => {
   on('session.cwd', () => ({ value: remote.cwd }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.copy', (_, e) => {
+    remote.copied.push(e.text)
+    return { value: { isCopied: true } }
+  })
   on('ui.toast', () => ({ value: undefined }))
   on('ui.status', () => ({ value: undefined }))
   on('ui.log', (_, e) => {
@@ -119,6 +125,15 @@ const world = async (on: On, entries: Record<string, unknown>) => {
       }
       return reply(204)
     }
+    const badge = /^(PUT|DELETE) \/me\/badges\/(\w+)\/(\w+)$/.exec(call)
+    const shown = (b: NonNullable<typeof remote.badges>[number]) => ({ ...b, markdown: b.public ? { tr: `<rozet ${b.rank}>`, en: `<badge ${b.rank}>` } : null })
+    if (call === 'GET /me/badges') return remote.badges ? reply(200, { badges: remote.badges.map(shown), topics: remote.counts }) : reply(404)
+    if (badge) {
+      const it = remote.badges?.find(b => b.track === badge[2] && b.rank === badge[3])
+      if (!it) return reply(404)
+      it.public = badge[1] === 'PUT'
+      return it.public ? reply(200, shown(it)) : reply(204)
+    }
     if (call === 'GET /me') return reply(200, { place: 1, gitHubId: 7, name: 'ada', score: remote.topics.reduce((sum, t) => sum + t.step, 0) })
     if (call === 'GET /me/progress') return reply(200, { topics: remote.topics })
     if (call === 'POST /answers') {
@@ -154,7 +169,7 @@ const PANEL = {
 
 type Panel = { find: (what: { type: 'Button'; key: string }) => Promise<{ props?: unknown } | undefined> }
 /** How far a topic is on the map, as its row says it. */
-const stepOf = async (panel: Panel, topic: string) => /\d\/8/.exec(JSON.stringify((await panel.find({ type: 'Button', key: `ask:${topic}` }))?.props ?? {}))?.[0]
+const stepOf = async (panel: Panel, topic: string) => /(\d)\/\d/.exec(JSON.stringify((await panel.find({ type: 'Button', key: `ask:${topic}` }))?.props ?? {}))?.[1]
 
 /** Claude edits a C# file with LINQ in it. */
 const edit = { tool: 'Edit', file_path: 'C:\\x\\Orders.cs', old_string: 'a', new_string: 'b' } as const
@@ -181,7 +196,7 @@ test('a change brings a question about it, and a click its answer', async ($, on
 
   await card.press({ key: (await until(clock, () => card.find({ type: 'Button', text: 'iyi' }))).key! })
   expect(await card.find({ type: 'Text', text: /Doğru/ })).toBeDefined()
-  expect(await card.find({ type: 'Text', text: /Sonraki tekrar 1 gün sonra \(1\/7\)/ })).toBeDefined()
+  expect(await card.find({ type: 'Text', text: /Sonraki tekrar 1 gün sonra \(1\/\d\)/ })).toBeDefined()
   // Nobody signed in: only questions were downloaded.
   expect(remote.calls).toEqual(['GET /packs/index.json', 'GET /packs/net.json'])
   await card.unmount()
@@ -266,9 +281,9 @@ test('signing in brings in what is known, and then the server has the record', a
   remote.topics = [{ id: 'linq', step: 4, level: 1, last: TODAY, up: TODAY, questions: [] }]
   await $.prompt.submit({ text: 'merhaba', wait: false, origin: { kind: 'human' } } as never)
   await clock.advance(10)
-  expect(await stepOf(panel, 'linq')).toBe('4/8')
-  expect(await panel.find({ type: 'Text', text: /^\d\/8 · 8 gün$/ })).toBeDefined()
-  expect(await stepOf(panel, 'types')).toBe('0/8')
+  expect(await stepOf(panel, 'linq')).toBe('4')
+  expect(await panel.find({ type: 'Text', text: /^\d\/\d · 8 gün$/ })).toBeDefined()
+  expect(await stepOf(panel, 'types')).toBe('0')
 
   // And an answer here goes there.
   await $.tool.call(edit)
@@ -318,8 +333,8 @@ test('a second computer: of each topic, the one that is further stays', async ($
   await until(clock, async () => (remote.calls.includes('GET /me/progress') ? panel.find({ type: 'Button', text: /@?Temel/ }) : undefined))
   // What waited is in the record that went.
   expect(remote.answers).toHaveLength(0)
-  expect(await stepOf(panel, 'linq')).toBe('3/8')
-  expect(await stepOf(panel, 'types')).toBe('2/8')
+  expect(await stepOf(panel, 'linq')).toBe('3')
+  expect(await stepOf(panel, 'types')).toBe('2')
   await panel.unmount()
 })
 
@@ -331,7 +346,7 @@ test('a session the server ended signs out here and keeps what is known', async 
   const panel = await $.ui.mount(PANEL)
   await until(clock, () => panel.find({ type: 'Text', text: /Oturumun bitmiş/ }))
   expect(await panel.find({ type: 'Button', key: 'sign-in' })).toBeDefined()
-  expect(await stepOf(panel, 'types')).toBe('2/8')
+  expect(await stepOf(panel, 'types')).toBe('2')
   await panel.unmount()
 })
 
@@ -342,7 +357,7 @@ test('a record the server did not take stays here', async ($, on) => {
   await clock.advance(10)
   const panel = await $.ui.mount(PANEL)
   await until(clock, () => panel.find({ type: 'Text', text: /sonra yeniden denenecek/ }))
-  expect(await stepOf(panel, 'types')).toBe('2/8')
+  expect(await stepOf(panel, 'types')).toBe('2')
   expect(remote.calls).not.toContain('GET /me/progress')
   await panel.unmount()
 })
@@ -653,4 +668,84 @@ test('a project in a folder named for secrets has ordinary files', async ($, on)
   await clock.advance(10)
   await until(clock, () => card.find({ type: 'Text', text: /yazılan koddan/ }))
   await card.unmount()
+})
+
+test('a badge is public only after a yes, its line is copied, and it can be made private again', async ($, on) => {
+  const { clock, remote } = await world(on, { account: ACCOUNT })
+  remote.badges = [
+    { track: 'dotnet', language: null, rank: 'junior', earnedOn: null, percent: 12, public: false },
+    { track: 'dotnet', language: null, rank: 'middle', earnedOn: null, percent: 0, public: false },
+  ]
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(10)
+  const panel = await $.ui.mount(PANEL)
+  await until(clock, () => panel.find({ type: 'Button', key: 'share:dotnet::junior' }))
+  // Only the rank aimed at, until another is earned.
+  expect(await panel.find({ type: 'Button', key: 'share:dotnet::middle' })).toBeUndefined()
+
+  await panel.press({ key: 'share:dotnet::junior' })
+  expect(await panel.find({ type: 'Text', text: /Rozeti herkes görebilir/ })).toBeDefined()
+  await panel.press({ key: 'keep:dotnet::junior' })
+  await panel.press({ key: 'share:dotnet::junior' })
+  expect(remote.calls.filter(c => c.startsWith('PUT'))).toEqual([])
+  expect(remote.copied).toEqual([])
+
+  await panel.press({ key: 'show-badge:dotnet::junior' })
+  await until(clock, () => panel.find({ type: 'Button', key: 'hide:dotnet::junior' }))
+  expect(remote.calls.filter(c => c.startsWith('PUT'))).toEqual(['PUT /me/badges/dotnet/junior'])
+  expect(remote.copied).toEqual(['<rozet junior>'])
+
+  await panel.press({ key: 'hide:dotnet::junior' })
+  await until(clock, () => panel.find({ type: 'Button', key: 'share:dotnet::junior' }))
+  expect(remote.badges[0]!.public).toBe(false)
+  await panel.press({ key: 'sign-out' })
+  await until(clock, () => panel.find({ type: 'Button', key: 'sign-in' }))
+  expect(await panel.find({ type: 'Text', text: 'Rozetler' })).toBeUndefined()
+  await panel.unmount()
+})
+
+test('a server without badges shows none and says nothing', async ($, on) => {
+  const { clock, remote } = await world(on, { account: ACCOUNT })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(10)
+  const panel = await $.ui.mount(PANEL)
+  await until(clock, async () => (remote.calls.includes('GET /me/badges') ? true : undefined))
+  await clock.settle()
+  expect(await panel.find({ type: 'Text', text: 'Rozetler' })).toBeUndefined()
+  expect(await panel.find({ type: 'Button', key: 'retry' })).toBeUndefined()
+  await panel.unmount()
+})
+
+test('a green topic is asked again for a badge, only when that is on and its day has come', async ($, on) => {
+  const green = (id: string) => ({ id, step: 8, level: 3, last: TODAY - 9, up: TODAY - 9, questions: [{ id: `${id}-1`, known: true, day: TODAY - 9 }] })
+  const { clock, remote } = await world(on, { account: ACCOUNT })
+  remote.topics = [green('types'), green('linq')]
+  remote.badges = [{ track: 'dotnet', language: null, rank: 'junior', earnedOn: null, percent: 12, public: false }]
+  remote.counts = [{ id: 'types', step: 2, next: TODAY + 1 }, { id: 'linq', step: 2, next: TODAY }]
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(10)
+  const [card, panel] = [await $.ui.mount(CARD), await $.ui.mount(PANEL)]
+  await until(clock, () => panel.find({ type: 'Button', key: 'repeat' }))
+  const work = async () => {
+    await $.prompt.submit(says())
+    await clock.advance(20_000)
+    for (let tries = 0; tries < 200; tries++) await clock.settle()
+  }
+  await work()
+  expect(await card.find({ type: 'Button', text: 'Sonra' })).toBeUndefined()
+
+  await panel.press({ key: 'repeat' })
+  expect(await panel.find({ type: 'Button', text: '✓ Rozet için tekrar sor' })).toBeDefined()
+  await work()
+  await until(clock, () => card.find({ type: 'Text', text: 'rozetin için tekrar' }))
+  expect(await card.find({ type: 'Text', text: 'LINQ' })).toBeDefined()
+  await card.press({ key: (await until(clock, () => card.find({ type: 'Button', text: 'iyi' }))).key! })
+  await until(clock, () => card.find({ type: 'Text', text: /Rozetin için sayılır/ }))
+  await until(clock, async () => (remote.answers.length > 0 ? true : undefined))
+  expect(remote.answers[0]).toMatchObject({ topic: 'linq', aboutCode: false })
+  // Once a day, and the other's day hasn't come.
+  await work()
+  expect(await card.find({ type: 'Text', text: 'rozetin için tekrar' })).toBeUndefined()
+  await card.unmount()
+  await panel.unmount()
 })

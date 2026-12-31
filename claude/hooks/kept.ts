@@ -22,6 +22,8 @@ type Kept = {
   waiting: Waiting[]
   /** Until when no question comes by itself, in milliseconds since 1970. */
   pausedUntil: number
+  /** Whether green topics are asked again for the badges. */
+  isRepeating: boolean
 }
 
 const fresh: Kept = {
@@ -30,6 +32,7 @@ const fresh: Kept = {
   account: null,
   waiting: [],
   pausedUntil: 0,
+  isRepeating: false,
 }
 
 export async function get<K extends keyof Kept>($: EngineInterface, key: K) {

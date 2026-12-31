@@ -3,7 +3,7 @@
 import type { EngineInterface, HttpResponse } from 'claude-code'
 
 import { type Account, change, get, setAt, type Waiting, versionOf } from './kept'
-import type { Profile } from '../types'
+import type { Badge, Counts, Profile } from '../types'
 import type { Progress } from './rules'
 import { open, seal } from './secret'
 
@@ -164,11 +164,41 @@ export async function sync($: EngineInterface, server: string): Promise<void> {
   if (!(await setAt($, 'progress', fromServer(JSON.parse(reply.text)), version))) return sync($, server)
 }
 
+/** One request for who's signed in; undefined when nobody is. */
+async function ask($: EngineInterface, server: string, method: string, path: string) {
+  const account = await get($, 'account')
+  return account ? send($, server, method, path, undefined, await keyOf($, account)) : undefined
+}
+
+/** null when the server has none: an older one doesn't know of them. */
+export async function badgesOf($: EngineInterface, server: string): Promise<{ badges: Badge[]; counts: Counts } | null> {
+  const reply = await ask($, server, 'GET', '/me/badges')
+  if (!reply || reply.status === 404) return null
+  if (reply.status !== 200) throw unexpected('badges', reply)
+  const { badges, topics } = JSON.parse(reply.text) as { badges: Badge[]; topics: { id: string; step: number; next: number | null }[] }
+  return { badges, counts: Object.fromEntries(topics.map(({ id, step, next }) => [id, { step, next }])) }
+}
+
+const pathOf = ({ track, language, rank }: Badge) =>
+  `/me/badges/${encodeURIComponent(track)}/${encodeURIComponent(rank)}${language === null ? '' : `?language=${encodeURIComponent(language)}`}`
+
+/** Shows it to everyone. Only for a user who was told what that shows, and said yes. */
+export async function showBadge($: EngineInterface, server: string, badge: Badge): Promise<Badge> {
+  const reply = await ask($, server, 'PUT', pathOf(badge))
+  if (reply?.status !== 200) throw new Error(`badge: HTTP ${reply?.status}`)
+  return JSON.parse(reply.text) as Badge
+}
+
+export async function hideBadge($: EngineInterface, server: string, badge: Badge) {
+  const reply = await ask($, server, 'DELETE', pathOf(badge))
+  // 404: it's gone already.
+  if (reply?.status !== 204 && reply?.status !== 404) throw new Error(`badge: HTTP ${reply?.status}`)
+}
+
 /** Who's signed in: the name, and the points and the place over all roadmaps. */
 export async function whoAmI($: EngineInterface, server: string): Promise<Omit<Profile, 'face'> | null> {
-  const account = await get($, 'account')
-  if (!account) return null
-  const reply = await send($, server, 'GET', '/me', undefined, await keyOf($, account))
+  const reply = await ask($, server, 'GET', '/me')
+  if (!reply) return null
   if (reply.status !== 200) throw unexpected('me', reply)
   const { gitHubId, name, score, place } = JSON.parse(reply.text) as Omit<Profile, 'face'>
   return { gitHubId, name, score, place }

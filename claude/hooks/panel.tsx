@@ -2,12 +2,19 @@
 // under them the branches, each with its crest and its topics as gems that
 // light up a side for each right answer. In a narrow panel the tree is one
 // path down; wide enough, the branches of a level stand side by side.
-import type { Both, Branch, Panel, Profile, Road, Skills, Topic } from '../types'
+import type { Badge, Both, Branch, Panel, Profile, Road, Skills, Topic } from '../types'
 import { badge, crest, gem, initial, INK, type Kind, kindOf, LANGUAGE, medal, metalOf, PAUSE, RESUME, roadKind, roots, SIGN_IN, SIGN_OUT, SOFT } from './art'
 import { LOGO } from './logo'
 import { drawPauses, drawSigned, type Elements, inDays, inPoints, lasting, of, type PauseActions, type Say } from './draw'
 
 export type PanelActions = PauseActions & {
+  /** Says what a badge shows to everyone, before it does; null: never mind. */
+  share: (badge: Badge | null) => Promise<unknown>
+  showBadge: (badge: Badge) => Promise<unknown>
+  copyBadge: (badge: Badge) => Promise<unknown>
+  hideBadge: (badge: Badge) => Promise<unknown>
+  /** Turns repeats for badges on, or off. */
+  repeat: () => Promise<unknown>
   resume: () => Promise<unknown>
   speak: () => Promise<unknown>
   ask: (topic?: string) => Promise<unknown>
@@ -26,6 +33,10 @@ export type PanelActions = PauseActions & {
 }
 
 export type PanelView = {
+  badges: Badge[] | null
+  isRepeating: boolean
+  /** The key of the badge the user is asked about. */
+  sharing: string | null
   profile: Profile | null
   signIn: { code: string; url: string } | null
   /** Milliseconds until questions come by themselves again; 0 when they do. */
@@ -81,6 +92,7 @@ export const drawPanel = (elements: Elements, say: Say, panel: Panel, view: Pane
         <Box key={`road:${road.track}`} flexDirection="column" gap="md">
           {drawRanks(elements, say, road, columns, on)}
           {drawLanguages(elements, say, road, panel, on)}
+          {drawBadges(elements, say, road, view, columns, on)}
           {drawTree(elements, say, road, skills.repeats, view, columns, on)}
         </Box>
       )}
@@ -217,6 +229,64 @@ const drawRoadmaps = (elements: Elements, say: Say, { roads, skills, tracks }: P
           </Box>
         )
       })}
+    </Box>
+  )
+}
+
+export const badgeKey = ({ track, language, rank }: Badge) => `${track}:${language ?? ''}:${rank}`
+
+/** The badge of the rank aimed at, and the ones earned or shown already. */
+const drawBadges = (elements: Elements, say: Say, { track, language, rank, ranks }: Road, { badges, isRepeating, sharing }: PanelView, columns: number, on: PanelActions) => {
+  const { Box, Button, Svg, Text } = elements
+  const here = (badges ?? []).filter(b => b.track === track && b.language === language && (b.rank === rank || b.earnedOn !== null || b.public))
+  if (here.length === 0) return null
+  return (
+    <Box key="badges" flexDirection="column" gap="xs">
+      <Text size="footnote" weight="semibold" dimColor>{say('Rozetler', 'Badges')}</Text>
+      {here.map(badge => {
+        const [key, place, isEarned] = [badgeKey(badge), Math.max(0, ranks.findIndex(r => r.id === badge.rank)), badge.earnedOn !== null]
+        const title = ranks[place] ? of(say, ranks[place].title) : badge.rank
+        return (
+          <Box key={`badge:${key}`} flexDirection="column" gap="xs" width={columns} padding="xs" borderStyle="round" borderColor={isEarned ? metalOf(place) : 'promptBorder'}>
+            <Box gap={1} alignItems="center">
+              <Svg source={medal(place, isEarned)} alt="" width={32} height={32} />
+              <Box flexDirection="column" flexGrow={1}>
+                <Text size="footnote" weight="semibold">{title}</Text>
+                <Text size="caption" dimColor>{(isEarned ? say('kazanıldı', 'earned') : say(`yolunda · %${badge.percent}`, `on the way · ${badge.percent}%`)) + (badge.public ? say(' · herkese açık', ' · public') : '')}</Text>
+              </Box>
+              {!badge.public && sharing !== key && <Button key={`share:${key}`} label={say("GitHub'a ekle", 'Add to GitHub')} onPress={() => on.share(badge)} />}
+            </Box>
+            {badge.public && (
+              <Box gap="sm" flexWrap="wrap">
+                <Button key={`copy:${key}`} label={say("README satırını kopyala", 'Copy the README line')} onPress={() => on.copyBadge(badge)} />
+                <Button key={`hide:${key}`} label={say('Herkese kapat', 'Make it private')} onPress={() => on.hideBadge(badge)} />
+              </Box>
+            )}
+            {!badge.public && sharing === key && (
+              <Box flexDirection="column" gap="xs">
+                <Text size="footnote">
+                  {say(
+                    "Rozeti herkes görebilir: GitHub adın, resmin, roadmap'in, kademen ve ilerlemen ya da kazandığın tarih. İstediğin zaman kapatabilirsin. GitHub resmin eski kopyasını bir süre daha gösterebilir.",
+                    'Everyone can see the badge: your GitHub name and picture, your roadmap and rank, and how far you are or the date you earned it. You can turn it off at any time. GitHub may show an old copy of the picture for a while.',
+                  )}
+                </Text>
+                {!isRepeating && !isEarned && <Text size="footnote" color={SOFT.gold}>{say('Rozeti tamamlamak için aşağıdaki "Rozet için tekrar sor"u da aç.', 'To complete the badge, turn on "Repeat for badges" below too.')}</Text>}
+                <Box gap="sm" flexWrap="wrap">
+                  <Button key={`show-badge:${key}`} variant="primary" label={say('Herkese aç ve kopyala', 'Make it public and copy')} onPress={() => on.showBadge(badge)} />
+                  <Button key={`keep:${key}`} label={say('Vazgeç', 'Cancel')} onPress={() => on.share(null)} />
+                </Box>
+              </Box>
+            )}
+          </Box>
+        )
+      })}
+      <Box gap={1} alignItems="center">
+        <Button key="repeat" label={isRepeating ? say('✓ Rozet için tekrar sor', '✓ Repeat for badges') : say('Rozet için tekrar sor', 'Repeat for badges')} onPress={on.repeat} />
+        <Text size="caption" dimColor>{isRepeating ? say('açık', 'on') : say('kapalı', 'off')}</Text>
+      </Box>
+      <Text size="caption" dimColor>
+        {say('Rozette yalnızca günü gelince verilen cevaplar sayılır. Açıkken yeşil konular da yeniden sorulur.', 'For a badge, only answers given when their day has come count. When on, green topics are asked again too.')}
+      </Text>
     </Box>
   )
 }

@@ -90,8 +90,9 @@ export const drawCard = (elements: Elements, say: Say, card: Card, { kind, sides
   const { Box, Button, Code, Link, Svg, Text } = elements
   const why = {
     Code: say('yazılan koddan', 'from this code'),
-    Due: say(`tekrar ${card.step}/7`, `repeat ${card.step}/7`),
+    Due: say(`tekrar ${card.step}/${sides - 1}`, `repeat ${card.step}/${sides - 1}`),
     Basics: card.step === 0 ? say('yeni konu', 'new topic') : say('yeni soru', 'new question'),
+    Badge: say('rozetin için tekrar', 'repeat for your badge'),
   }[card.why]
   const { outcome } = card
   const width = Math.max(30, Math.min(columns - 1, MOST))
@@ -179,7 +180,8 @@ export const inPoints = (say: Say, n: number) => say(`${n.toLocaleString('tr')} 
 const gained = (say: Say, n: number) => (n === 0 ? '' : `${n > 0 ? '+' : '−'}${inPoints(say, Math.abs(n))} · `)
 export const inDays = (n: number) => (n === 1 ? '1 day' : `${n} days`)
 
-const nextRepeat = (say: Say, { outcome }: Card) => {
+const nextRepeat = (say: Say, { outcome, why }: Card) => {
+  if (why === 'Badge' && outcome?.right) return say('Rozetin için sayılır', 'It counts for your badge')
   if (!outcome || outcome.inDays === null) {
     return outcome?.green ? say('Konu yeşil: bir daha sorulmaz', "The topic is green: it won't be asked again") : say('Bu konu yeniden sorulacak', 'This topic will be asked again')
   }

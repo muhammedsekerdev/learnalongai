@@ -11,7 +11,7 @@ use learnalongai_engine::{
     choose, matching,
     packs::{Index, Pack, Topic},
     private,
-    progress::{GREEN, Progress, REPEATS, Why, points},
+    progress::{Counts, GREEN, Progress, REPEATS, Why, points},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -66,6 +66,9 @@ enum Call {
         hunks: Vec<Hunk>,
         #[serde(default)]
         topic: Option<String>,
+        /// The server's notes for badges, for who wants repeats for them.
+        #[serde(default)]
+        counts: Option<Counts>,
     },
     Answer { progress: Progress, topic: String, question: String, choice: usize, about_code: bool, today: i64 },
     /// Whether each file is private, for an editor that reads them itself: it asks first.
@@ -200,13 +203,13 @@ impl Rules {
                 self.packs.push((sum, pack));
                 Ok(Value::Null)
             }
-            Call::Pick { tracks, progress, today, path, root, hunks, topic } => {
+            Call::Pick { tracks, progress, today, path, root, hunks, topic, counts } => {
                 let on: Vec<&Topic> = self.wanted(&tracks)?.iter().filter_map(|id| self.topic(id)).collect();
                 let pieces = pieces(&path, &root, &hunks);
                 let pick = if let Some(id) = topic {
                     self.topic(&id).and_then(|t| choose::from_topic(t, &progress, today))
                 } else if hunks.is_empty() {
-                    choose::next(&on, &[], &progress, today)
+                    choose::next_with_badges(&on, &[], &progress, counts.as_ref(), today)
                 } else {
                     let added: Vec<&str> = pieces.iter().flat_map(Piece::added).collect();
                     let about = matching::in_code(&self.studied(&tracks)?, extension_of(&path), &added.join("\n"));
