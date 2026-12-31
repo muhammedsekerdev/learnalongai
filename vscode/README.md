@@ -2,7 +2,7 @@
 
 Learn while AI writes your code.
 
-An AI agent writes code in your project. LearnAlongAI asks you one question about it, in its own view beside your code. Known topics come back after 1, 2, 4 … 64 days. After 7 repeats a topic is green.
+An AI agent writes code in your project. LearnAlongAI asks you one question about it, in its own view beside your code. Known topics come back after 1, 2, 4, 8, 16 and 32 days. After 6 repeats a topic is green.
 
 The questions are ready-made. No AI is asked, and it uses no tokens. It has the same questions and the same rules as LearnAlongAI in other editors.
 

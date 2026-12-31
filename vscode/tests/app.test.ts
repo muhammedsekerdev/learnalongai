@@ -160,3 +160,14 @@ test('a long file is looked at fast', async t => {
   t.diagnostic(`${Math.round(took)} ms`)
   assert.ok(took < 1_000, `${took} ms`)
 })
+
+test('a topic that was green before there was a repeat less stays green', async t => {
+  const s = await studying()
+  t.after(s.close)
+  const [branch] = s.shown().panel.skills!.roadmaps[0]!.branches
+  const { id } = branch!.topics[0]!
+  await s.store.change(now => ({ ...now, progress: { topics: { [id]: { step: 8, last: 1, up: 1, level: 1, questions: {} } } } }))
+  await s.app.show()
+  const { due, roadmaps } = s.shown().panel.skills!
+  assert.deepEqual([due, roadmaps[0]!.green, roadmaps[0]!.branches[0]!.green], [0, 1, 1])
+})

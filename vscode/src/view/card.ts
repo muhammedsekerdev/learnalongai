@@ -9,14 +9,15 @@ export const drawCard = (view: View, card: Card, shown: Shown) => {
   const { say, send, here, change } = view
   const { outcome } = card
   const isChoosing = here.choosing === card.id
-  const sides = (shown.panel.skills?.repeats ?? 7) + 1
+  const repeats = shown.panel.skills?.repeats ?? 6
+  const sides = repeats + 1
   const branch = shown.panel.skills?.roadmaps.flatMap(r => r.branches).find(b => b.topics.some(t => t.id === card.topic))
   const kind = kindOf(branch?.id ?? '')
   const title = of(say, card.title)
   const step = outcome ? (outcome.green ? sides : outcome.to) : card.step
   const why = {
     Code: say('yazılan koddan', 'from this code'),
-    Due: say(`tekrar ${card.step}/7`, `repeat ${card.step}/7`),
+    Due: say(`tekrar ${card.step}/${repeats}`, `repeat ${card.step}/${repeats}`),
     Basics: card.step === 0 ? say('yeni konu', 'new topic') : say('yeni soru', 'new question'),
     Badge: say('rozetin için tekrar', 'repeat for your badge'),
   }[card.why]
