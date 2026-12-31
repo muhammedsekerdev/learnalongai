@@ -2,7 +2,7 @@
 
 Learn while AI writes your code.
 
-Claude writes code. LearnAlongAI asks you one question about it, on a card above the message box. Known topics come back after 1, 2, 4 … 64 days. After 7 right answers a topic is green. Press Pause on a card or on the panel, and no question comes for 5 minutes, up to a month.
+Claude writes code. LearnAlongAI asks you one question about it, on a card above the message box. Known topics come back after 1, 2, 4 … 32 days. After 7 right answers a topic is green. Press Pause on a card or on the panel, and no question comes for 5 minutes, up to a month.
 
 It is a Claude Code plugin for the Code tab of the Claude desktop app. It uses the same questions and the same rules as LearnAlongAI in other editors.
 

@@ -364,7 +364,7 @@ const cardActions = ($: EngineInterface, id: string) => ({
 
 const cardView = ({ skills }: Panel, { topic }: Card, columns: number, isChoosing: boolean): CardView => {
   const place = skills?.roadmaps.flatMap(r => r.branches).find(b => b.topics.some(t => t.id === topic))
-  return { kind: kindOf(place?.id ?? ''), sides: (skills?.repeats ?? 7) + 1, columns, hasCode: written !== null, isChoosing }
+  return { kind: kindOf(place?.id ?? ''), sides: (skills?.repeats ?? 6) + 1, columns, hasCode: written !== null, isChoosing }
 }
 
 // ---- What happens when ----
