@@ -51,8 +51,9 @@ public static class SignInEndpoints
             return Results.Redirect(open.GitHub.AbsoluteUri);
         });
 
-        app.MapGet("/sign-in/github", async (string? state, string? code, SignInService signIns, HttpContext http, CancellationToken stop) =>
+        app.MapGet("/sign-in/github", async (string? state, string? code, SignInService signIns, IGitHub gitHub, IConfiguration settings, HttpContext http, CancellationToken stop) =>
         {
+            if (AdminAuth.IsAdminState(state)) return await AdminAuth.ComeBack(http, state!, code, gitHub, settings, stop);
             // Without a code the user pressed Cancel at GitHub.
             if (state is null || code is null) return Pages.Cancelled(http);
             return await signIns.ComeBack(state, http.Request.Cookies[BrowserCookie], code, stop) is { } signIn

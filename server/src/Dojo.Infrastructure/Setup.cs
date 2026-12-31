@@ -14,10 +14,13 @@ public static class Setup
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration settings, string root)
     {
         services.AddDbContext<DojoDb>(db => db.UseNpgsql(settings.GetConnectionString("Dojo")));
-        services.AddScoped<IDojoStore, DojoStore>();
+        services.AddScoped<IDojoStore, DojoStore>().AddScoped<IBankStore, BankStore>();
 
         var packs = Path.GetFullPath(settings["Packs"] ?? "packs", root);
-        services.AddSingleton<ICatalog>(_ => new PackCatalog(packs));
+        services.AddSingleton(_ => new PackSource(packs)).AddSingleton<QuestionBank>();
+        services.AddSingleton<ICatalog>(s => s.GetRequiredService<QuestionBank>());
+        services.AddSingleton<IPackFiles>(s => s.GetRequiredService<QuestionBank>());
+        services.AddSingleton<IBankReload>(s => s.GetRequiredService<QuestionBank>());
 
         services.Configure<GitHubOptions>(settings.GetSection("GitHub"));
         services.AddHttpClient<IGitHub, GitHubClient>(http =>
@@ -33,10 +36,13 @@ public static class Setup
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DojoDb>();
-        var catalog = scope.ServiceProvider.GetRequiredService<ICatalog>();
+        var bank = scope.ServiceProvider.GetRequiredService<QuestionBank>();
         await db.Database.MigrateAsync();
+        await bank.Import(db, default);
+        db.ChangeTracker.Clear();
+        await bank.Reload(default);
         await foreach (var topic in db.Topics.AsAsyncEnumerable())
-            topic.Recount(catalog.Times(topic.TopicId));
+            topic.Recount(bank.Times(topic.TopicId));
         await db.SaveChangesAsync();
     }
 }

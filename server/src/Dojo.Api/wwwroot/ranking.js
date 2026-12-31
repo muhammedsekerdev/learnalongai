@@ -1,20 +1,10 @@
 const $ = (id) => document.getElementById(id);
-const turkish = navigator.language.startsWith('tr');
-const say = (tr, en) => (turkish ? tr : en);
+const say = (tr, en) => (document.documentElement.lang === 'tr' ? tr : en);
 
-const names = {
-  dotnet: '.NET', laravel: 'PHP / Laravel', python: 'Python', go: 'Go', sql: 'SQL', backend: 'Backend',
+const names = () => ({
+  '': say('Hepsi', 'All'), dotnet: '.NET', laravel: 'PHP / Laravel', python: 'Python', go: 'Go', sql: 'SQL', backend: 'Backend',
   'software-architect': say('Yazılım Mimarı', 'Software Architect'),
-};
-
-if (turkish) {
-  document.documentElement.lang = 'tr';
-  document.title = 'Code Dojo sıralaması';
-  $('about').textContent = 'Yapay zekâ kod yazarken öğrenen geliştiriciler. Soruları sunucu sorar, cevapları o denetler.';
-  $('track-label').textContent = 'Roadmap';
-  $('name').textContent = 'Geliştirici';
-  $('score').textContent = 'Puan';
-}
+});
 
 function row({ place, gitHubId, name, score }) {
   const tr = document.createElement('tr');
@@ -24,11 +14,18 @@ function row({ place, gitHubId, name, score }) {
     if (number) td.className = 'number';
     return td;
   };
-  cell(place, true);
+  const badge = document.createElement('span');
+  badge.textContent = place;
+  // The first three have a color, also when two share a place.
+  const color = { 1: 'gold', 2: 'silver', 3: 'bronze' }[place];
+  if (color) badge.className = color;
+  const first = cell('');
+  first.className = 'place';
+  first.append(badge);
   const link = Object.assign(document.createElement('a'), { href: `https://github.com/${encodeURIComponent(name)}`, textContent: name });
   const face = Object.assign(document.createElement('img'), { src: `https://avatars.githubusercontent.com/u/${gitHubId}?s=56`, alt: '' });
   cell('').append(face, link);
-  cell(score.toLocaleString(), true);
+  cell(score.toLocaleString(document.documentElement.lang), true);
   return tr;
 }
 
@@ -48,8 +45,17 @@ async function show() {
   }
 }
 
-$('track').append(new Option(say('Hepsi', 'All'), ''));
+let tracks = [];
+function list() {
+  const chosen = $('track').value;
+  const named = names();
+  $('track').replaceChildren(...['', ...tracks].map((id) => new Option(named[id] ?? id, id)));
+  $('track').value = chosen;
+}
+
 $('track').addEventListener('change', show);
+document.addEventListener('language', () => { list(); show(); });
+list();
 show();
-const tracks = await fetch('tracks').then((r) => (r.ok ? r.json() : [])).catch(() => []);
-for (const id of tracks) $('track').append(new Option(names[id] ?? id, id));
+tracks = await fetch('tracks').then((r) => (r.ok ? r.json() : [])).catch(() => []);
+list();

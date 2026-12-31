@@ -37,37 +37,15 @@ namespace Dojo.Infrastructure.Data.Migrations
                     b.Property<bool>("Known")
                         .HasColumnType("boolean");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("PlayerId", "QuestionId");
 
                     b.ToTable("answered_questions", (string)null);
-                });
-
-            modelBuilder.Entity("Dojo.Domain.OpenQuestion", b =>
-                {
-                    b.Property<long>("PlayerId")
-                        .HasColumnType("bigint");
-
-                    b.Property<Guid>("Id")
-                        .IsConcurrencyToken()
-                        .HasColumnType("uuid");
-
-                    b.PrimitiveCollection<int[]>("Order")
-                        .IsRequired()
-                        .HasColumnType("integer[]");
-
-                    b.Property<string>("QuestionId")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
-                    b.Property<string>("TopicId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("PlayerId");
-
-                    b.ToTable("open_questions", (string)null);
                 });
 
             modelBuilder.Entity("Dojo.Domain.Player", b =>
@@ -83,9 +61,56 @@ namespace Dojo.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.ToTable("players", (string)null);
+                });
+
+            modelBuilder.Entity("Dojo.Domain.Report", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<long?>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.ToTable("reports", (string)null);
                 });
 
             modelBuilder.Entity("Dojo.Domain.Session", b =>
@@ -152,6 +177,89 @@ namespace Dojo.Infrastructure.Data.Migrations
                     b.ToTable("sign_ins", (string)null);
                 });
 
+            modelBuilder.Entity("Dojo.Domain.StoredQuestion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Edit")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Gone")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Original")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PackId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TopicId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TopicId");
+
+                    b.ToTable("questions", (string)null);
+                });
+
+            modelBuilder.Entity("Dojo.Domain.Term", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Endings")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Reading")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Language", "From")
+                        .IsUnique();
+
+                    b.ToTable("terms", (string)null);
+                });
+
             modelBuilder.Entity("Dojo.Domain.TopicProgress", b =>
                 {
                     b.Property<long>("PlayerId")
@@ -173,11 +281,34 @@ namespace Dojo.Infrastructure.Data.Migrations
                     b.Property<int>("Step")
                         .HasColumnType("integer");
 
+                    b.Property<DateOnly?>("Up")
+                        .HasColumnType("date");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("PlayerId", "TopicId");
 
                     b.HasIndex("TopicId");
 
                     b.ToTable("topic_progress", (string)null);
+                });
+
+            modelBuilder.Entity("Dojo.Domain.TopicWeight", b =>
+                {
+                    b.Property<string>("TopicId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Times")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TopicId");
+
+                    b.ToTable("topic_weights", (string)null);
                 });
 
             modelBuilder.Entity("Dojo.Domain.AnsweredQuestion", b =>
@@ -189,13 +320,12 @@ namespace Dojo.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Dojo.Domain.OpenQuestion", b =>
+            modelBuilder.Entity("Dojo.Domain.Report", b =>
                 {
                     b.HasOne("Dojo.Domain.Player", null)
-                        .WithOne("Open")
-                        .HasForeignKey("Dojo.Domain.OpenQuestion", "PlayerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Dojo.Domain.Session", b =>
@@ -219,8 +349,6 @@ namespace Dojo.Infrastructure.Data.Migrations
             modelBuilder.Entity("Dojo.Domain.Player", b =>
                 {
                     b.Navigation("Answered");
-
-                    b.Navigation("Open");
 
                     b.Navigation("Topics");
                 });

@@ -35,6 +35,7 @@ services:
       GitHub__ClientId: ${GITHUB_CLIENT_ID:-}
       GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET:-}
       PublicUrl: https://${SITE:?}
+      Admin__GitHubId: ${ADMIN_GITHUB_ID:-0}
       # Only the proxy reaches the port: what it says of the caller's address is true.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
 

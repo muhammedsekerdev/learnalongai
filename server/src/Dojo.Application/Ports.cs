@@ -34,7 +34,7 @@ public sealed record GitHubUser(long Id, string Name);
 
 public interface IDojoStore
 {
-    /// <summary>A player with their topics, answers and open question.</summary>
+    /// <summary>A player with their topics and answers.</summary>
     Task<Player?> Player(long id, CancellationToken stop);
     void Add(Player player);
 
@@ -49,6 +49,7 @@ public interface IDojoStore
     void Add(Session session);
     Task EndSession(byte[] key, CancellationToken stop);
 
+    /// <summary>Deletes sign-ins and sessions past their time, and reports closed long ago.</summary>
     Task RemoveExpired(DateTimeOffset now, CancellationToken stop);
 
     /// <exception cref="ConflictException">Another request changed the same thing first.</exception>

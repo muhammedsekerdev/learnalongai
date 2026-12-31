@@ -13,8 +13,6 @@ public sealed class SignInService(IDojoStore store, IGitHub gitHub, TimeProvider
     public async Task<StartedSignIn> Start(CancellationToken stop)
     {
         var now = clock.GetUtcNow();
-        await store.RemoveExpired(now, stop);
-
         var secret = Secrets.New();
         var signIn = new SignIn(Secrets.New(), Secrets.NewCode(), Secrets.Hash(secret), now);
         store.Add(signIn);

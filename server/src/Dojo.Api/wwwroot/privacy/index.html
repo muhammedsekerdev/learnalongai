@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gizlilik / Privacy · Dojo</title>
+  <link rel="stylesheet" href="/dojo.css?v=3">
+  <script src="/language.js?v=3"></script>
+</head>
+<body>
+<main class="text">
+<div class="top"><a class="brand" href="/">Dojo</a><button id="language" type="button" class="soft teal"><svg class="tile" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="8"/><path transform="translate(5 5) scale(.75)" d="M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17zM3.500 12h17M12 3.500c4.500 5 4.500 12 0 17M12 3.500c-4.500 5-4.500 12 0 17"/></svg><span></span></button></div>
+
+<article class="say" lang="tr">
+  <h1>Gizlilik</h1>
+  <p class="dim">Son güncelleme: 31 Aralık 2026</p>
+  <p>Dojo, yapay zekâ kod yazarken sana sorular sorar. Bu sayfa Dojo'nun neyi okuduğunu, neyi gönderdiğini, neyi sakladığını ve nasıl sildireceğini anlatır.</p>
+  <ul>
+    <li>Dojo, işinden yalnızca yapay zekânın değiştirdiği kodu okur. Kodun <strong>bize gelmez</strong>.</li>
+    <li>Sıralama isteğe bağlıdır. Katılmazsan cevapların bilgisayarında kalır.</li>
+    <li>Reklam ve izleme yok. Verini satmayız.</li>
+  </ul>
+
+  <h2>Dojo'yu kim işletiyor?</h2>
+  <p>Dojo'yu ve bu sunucuyu GitHub'daki <a href="https://github.com/muhammedsekerdev">@muhammedsekerdev</a> işletiyor. Kodu herkese açık: <a href="https://github.com/muhammedsekerdev/code-dojo">code-dojo</a>. Dojo'yu içinde kullandığın editör ayrı bir üründür, buradaki verileri almaz.</p>
+
+  <h2>Bilgisayarında okunan, bize gönderilmeyen</h2>
+  <p>Dojo'nun Kuana eklentisi <strong>yapay zekânın değiştirdiği kodu</strong> okur: soru seçmek ve ilgili satırları kartta göstermek için. Bunu yalnızca senin bilgisayarında yapar, kodu diske yazmaz.</p>
+  <p>Yazdığın promptları ve yapay zekânın yanıtlarını okumaz.</p>
+  <p><code>.env</code>, anahtar ve <code>secrets.json</code> gibi gizli dosyalar atlanır. Diğer dosyalarda şifreye benzeyen satırlar gizlenir. Bu kural adlara ve biçime bakar, bu yüzden bir şifreyi kaçırabilir. Kaçırsa bile o satır yalnızca senin kartında görünür, bize gelmez.</p>
+
+  <h2>Sıralamaya katılmasan da bize gelenler</h2>
+  <ul>
+    <li><strong>Yeni sorular için istek:</strong> günde bir kez. Hangi soru paketlerini indirdiğini görürüz, adını görmeyiz.</li>
+    <li><strong>Şikayet:</strong> yalnızca sen gönderirsen. Hangi soru olduğu, yazdığın açıklama, dilin ve tarih saklanır. Sıralamadaysan hesabın da şikayete bağlanır.</li>
+    <li><strong>IP adresin:</strong> her web sitesinde olduğu gibi her istekle gelir. Sunucunun kaydında IP adresi, saat, istenen adres ve programının kendini tanıttığı ad durur.</li>
+  </ul>
+
+  <h2>Sıralamaya katılınca saklananlar</h2>
+  <ul>
+    <li>GitHub kullanıcı adın, GitHub Id'n ve katıldığın tarih.</li>
+    <li>Cevapladığın her soru için: son cevabın doğru muydu, hangi gündü.</li>
+    <li>Her konu için: hangi adımdasın, kaç puanın var, bildiğin en yüksek seviye ve son günler. Katılmadan önce bilgisayarında biriken ilerlemen de buna dahil.</li>
+    <li>Giriş anahtarının özeti. Anahtarın kendisi yalnızca senin bilgisayarında durur.</li>
+  </ul>
+  <p>Her cevapla birlikte tıkladığın seçenek ve sorunun kodunla ilgili olup olmadığı da gelir. Puanı hesaplamak için kullanılır, saklanmaz.</p>
+  <p>GitHub'dan hiçbir izin istemeyiz; depolarını ve e-posta adresini okumayız. GitHub'ın verdiği geçici anahtarı bir kez kullanıp geri veririz, saklamayız.</p>
+
+  <h2>Herkesin görebildikleri</h2>
+  <p>Sıralamaya katılırsan GitHub adın, GitHub Id'n, puanın ve sıran herkese açıktır. Katılma tarihin ve tek tek cevapların açık değildir.</p>
+
+  <h2>Ne için kullanıyoruz?</h2>
+  <ul>
+    <li>Puanını hesaplamak, sıralamayı göstermek ve Dojo'yu kullandığın uygulamaları eşitlemek için.</li>
+    <li>Hatalı soruları düzeltmek için.</li>
+    <li>Sunucuyu çalışır ve güvenli tutmak, aşırı istekleri sınırlamak için.</li>
+  </ul>
+
+  <h2>Aradaki hizmetler</h2>
+  <ul>
+    <li><strong>GitHub:</strong> giriş orada yapılır. Ana sayfadaki profil resimleri de GitHub'dan yüklenir, bu yüzden sayfayı açtığında GitHub IP adresini görür. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Gizlilik bildirimi</a></li>
+    <li><strong>Cloudflare:</strong> sitenin önünde durur. Bütün istekler onun üzerinden geçer. <a href="https://www.cloudflare.com/privacypolicy/">Gizlilik bildirimi</a></li>
+    <li><strong>DigitalOcean:</strong> sunucuyu barındırır. Sunucu Almanya'da, Frankfurt'tadır. <a href="https://www.digitalocean.com/legal/privacy-policy">Gizlilik bildirimi</a></li>
+  </ul>
+
+  <h2>Çerezler</h2>
+  <p>Dojo sana yalnızca giriş yaparken bir çerez verir (<code>dojo-sign-in</code>). Girişi başlatan tarayıcının sen olduğunu doğrular, en çok 15 dakika kalır. Dil düğmesine basarsan seçimin tarayıcında saklanır, bize gönderilmez.</p>
+
+  <h2>Ne kadar saklanır?</h2>
+  <table>
+    <tr><th>Ne</th><th>Süre</th></tr>
+    <tr><td>Adın, ilerlemen ve cevapların</td><td>Sen sıralamadan ayrılana kadar</td></tr>
+    <tr><td>Giriş</td><td>180 gün. Sonra silinir ve yeniden girersin.</td></tr>
+    <tr><td>Yarım kalan giriş</td><td>15 dakika. En geç bir saat içinde silinir.</td></tr>
+    <tr><td>IP adresi kayıtları</td><td>Yaklaşık iki hafta</td></tr>
+    <tr><td>Şikayetler</td><td>Biz bakıp kapatana kadar, sonra 90 gün</td></tr>
+    <tr><td>Veritabanı yedekleri</td><td>Güncellemelerden önce alınır, 30 gün sonra silinir</td></tr>
+  </table>
+
+  <h2>Verini silmek</h2>
+  <ul>
+    <li><strong>Sıralamadan ayrıl:</strong> Kuana'da Dojo görünümünde, Sıralama altındaki adına tıkla ve bunu seç. Adın, GitHub Id'n, ilerlemen, cevapların ve bütün girişlerin sunucudan hemen silinir. Geri alınamaz.</li>
+    <li><strong>Şikayetlerin</strong> kalır ama artık sana bağlı değildir. Metnin içine adını yazdıysan o da kalır.</li>
+    <li><strong>Yedekler:</strong> daha önce alınmış bir yedekte bilgilerin en çok 30 gün daha kalabilir.</li>
+    <li><strong>Bilgisayarındaki ilerleme</strong> sana aittir, ayrılınca silinmez.</li>
+    <li><strong>Çıkış yap</strong> yalnızca o uygulamadaki girişi siler. Puanın sıralamada kalır.</li>
+  </ul>
+  <p>Dojo artık bilgisayarında yoksa aşağıdaki adresten, sıralamadaki GitHub hesabınla yaz. Hesabın sana ait olduğunu böyle anlarız ve kaydını elle sileriz.</p>
+
+  <h2>Bize ulaşmak</h2>
+  <p>Hakkında ne sakladığımızı sormak, düzelttirmek ya da sildirmek için <a href="https://github.com/muhammedsekerdev/code-dojo/issues">GitHub'da bir konu aç</a>. Orada yazdıklarını <strong>herkes görür</strong>, bu yüzden özel bilgi yazma.</p>
+</article>
+
+<article class="say" lang="en">
+  <h1>Privacy</h1>
+  <p class="dim">Last updated: 31 December 2026</p>
+  <p>Dojo asks you questions while an AI agent writes code. This page says what Dojo reads, what it sends, what it keeps and how to delete it.</p>
+  <ul>
+    <li>Of your work, Dojo reads only the code the agent changes. Your code <strong>never reaches us</strong>.</li>
+    <li>The ranking is optional. If you don't join, your answers stay on your computer.</li>
+    <li>No ads and no tracking. We don't sell your data.</li>
+  </ul>
+
+  <h2>Who runs Dojo?</h2>
+  <p><a href="https://github.com/muhammedsekerdev">@muhammedsekerdev</a> on GitHub runs Dojo and this server. The code is public: <a href="https://github.com/muhammedsekerdev/code-dojo">code-dojo</a>. The editor you use Dojo in is a separate product and doesn't get this data.</p>
+
+  <h2>Read on your computer, not sent to us</h2>
+  <p>Dojo's extension for Kuana reads <strong>the code the agent changes</strong>, to choose a question and show the lines on the card. It does this on your computer only and doesn't write the code to disk.</p>
+  <p>It doesn't read your prompts or the agent's answers.</p>
+  <p>Private files such as <code>.env</code>, keys and <code>secrets.json</code> are skipped. In other files, lines that look like a password are hidden. This goes by names and shapes, so it can miss a password. Even then, that line shows only on your own card and doesn't reach us.</p>
+
+  <h2>What reaches us even if you don't join the ranking</h2>
+  <ul>
+    <li><strong>A request for new questions:</strong> once a day. We see which question packs you download, not your name.</li>
+    <li><strong>A report:</strong> only if you send one. We keep the question, the text you write, your language and the date. If you are in the ranking, the report is linked to your account.</li>
+    <li><strong>Your IP address:</strong> it comes with every request, as on every website. The server's log has the IP address, the time, the address requested and the name your program gives itself.</li>
+  </ul>
+
+  <h2>What we keep if you join the ranking</h2>
+  <ul>
+    <li>Your GitHub user name, your GitHub ID and the date you joined.</li>
+    <li>For each question you answered: whether your last answer was right, and the day.</li>
+    <li>For each topic: your step, your points, the highest level you answered right and the last days. This includes the progress on your computer from before you joined.</li>
+    <li>A hash of your sign-in key. The key itself is only on your computer.</li>
+  </ul>
+  <p>Each answer also comes with the option you clicked and whether the question was about your code. We use these to count your points and don't keep them.</p>
+  <p>We ask GitHub for no permissions; we don't read your repositories or your email address. We use the temporary key GitHub gives us once, hand it back and don't keep it.</p>
+
+  <h2>What everyone can see</h2>
+  <p>If you join the ranking, your GitHub name, GitHub ID, score and place are public. The date you joined and your single answers are not.</p>
+
+  <h2>What we use it for</h2>
+  <ul>
+    <li>To count your points, show the ranking and keep the apps you use Dojo in up to date with each other.</li>
+    <li>To fix wrong questions.</li>
+    <li>To keep the server running and safe, and to limit too many requests.</li>
+  </ul>
+
+  <h2>Services in between</h2>
+  <ul>
+    <li><strong>GitHub:</strong> you sign in there. The profile pictures on the home page also come from GitHub, so GitHub sees your IP address when you open that page. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Privacy statement</a></li>
+    <li><strong>Cloudflare:</strong> stands in front of the site. All requests go through it. <a href="https://www.cloudflare.com/privacypolicy/">Privacy statement</a></li>
+    <li><strong>DigitalOcean:</strong> hosts the server, which is in Frankfurt, Germany. <a href="https://www.digitalocean.com/legal/privacy-policy">Privacy statement</a></li>
+  </ul>
+
+  <h2>Cookies</h2>
+  <p>Dojo gives you a cookie only while you sign in (<code>dojo-sign-in</code>). It checks that you are the one who started the sign-in, and stays for 15 minutes at most. If you press the language button, your choice is kept in your browser and isn't sent to us.</p>
+
+  <h2>How long do we keep it?</h2>
+  <table>
+    <tr><th>What</th><th>How long</th></tr>
+    <tr><td>Your name, progress and answers</td><td>Until you leave the ranking</td></tr>
+    <tr><td>A sign-in</td><td>180 days. Then it is deleted and you sign in again.</td></tr>
+    <tr><td>An unfinished sign-in</td><td>15 minutes. It is deleted within an hour after that.</td></tr>
+    <tr><td>IP address logs</td><td>About two weeks</td></tr>
+    <tr><td>Reports</td><td>Until we look at them and close them, then 90 days</td></tr>
+    <tr><td>Database backups</td><td>Made before updates, deleted after 30 days</td></tr>
+  </table>
+
+  <h2>Deleting your data</h2>
+  <ul>
+    <li><strong>Leave the ranking:</strong> in Kuana, open the Dojo view, click your name under Ranking and choose this. Your name, GitHub ID, progress, answers and all your sign-ins are deleted from the server at once. This can't be undone.</li>
+    <li><strong>Your reports</strong> stay, but are no longer linked to you. If you wrote your name in the text, that stays too.</li>
+    <li><strong>Backups:</strong> your data may stay in a backup made before for up to 30 days.</li>
+    <li><strong>The progress on your computer</strong> is yours. Leaving doesn't delete it.</li>
+    <li><strong>Sign out</strong> deletes only the sign-in of that app. Your score stays in the ranking.</li>
+  </ul>
+  <p>If you no longer have Dojo on your computer, write to us at the address below with the GitHub account that is in the ranking. That shows us the account is yours, and we delete your record by hand.</p>
+
+  <h2>Contact</h2>
+  <p>To ask what we keep about you, or to have it corrected or deleted, <a href="https://github.com/muhammedsekerdev/code-dojo/issues">open an issue on GitHub</a>. <strong>Everyone can see</strong> what you write there, so don't write private information.</p>
+</article>
+
+</main>
+</body>
+</html>

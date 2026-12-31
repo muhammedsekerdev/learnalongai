@@ -8,7 +8,7 @@ namespace Dojo.Infrastructure.Data;
 public sealed class DojoStore(DojoDb db) : IDojoStore
 {
     public Task<Player?> Player(long id, CancellationToken stop) =>
-        db.Players.Include(p => p.Topics).Include(p => p.Answered).Include(p => p.Open)
+        db.Players.Include(p => p.Topics).Include(p => p.Answered)
             .AsSplitQuery()
             .SingleOrDefaultAsync(p => p.Id == id, stop);
 
@@ -36,6 +36,8 @@ public sealed class DojoStore(DojoDb db) : IDojoStore
     {
         await db.SignIns.Where(s => s.ExpiresAt <= now).ExecuteDeleteAsync(stop);
         await db.Sessions.Where(s => s.ExpiresAt <= now).ExecuteDeleteAsync(stop);
+        var closed = now - Report.KeptClosed;
+        await db.Reports.Where(r => r.ClosedAt <= closed).ExecuteDeleteAsync(stop);
     }
 
     public async Task Save(CancellationToken stop)

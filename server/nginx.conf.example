@@ -16,7 +16,8 @@ server {
     ssl_certificate_key /etc/ssl/private/example.com.key;
     ssl_protocols TLSv1.2 TLSv1.3;
 
-    client_max_body_size 64k;
+    # What was learned before joining comes in one request.
+    client_max_body_size 512k;
 
     # The visitor's own address, not Cloudflare's: the limits are per address.
     # From https://www.cloudflare.com/ips/

@@ -13,11 +13,14 @@ public sealed class Server : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:16-alpine").Build();
 
+    public const long Admin = 99;
+
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
     protected override void ConfigureWebHost(IWebHostBuilder web)
     {
         web.UseSetting("ConnectionStrings:Dojo", _database.GetConnectionString());
+        web.UseSetting("Admin:GitHubId", Admin.ToString());
         web.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);

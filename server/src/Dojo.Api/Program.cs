@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Dojo.Api;
 using Dojo.Application;
@@ -6,10 +7,14 @@ using Dojo.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<SignInService>().AddScoped<QuizService>().AddScoped<RankingService>();
+builder.Services.AddScoped<SignInService>().AddScoped<AnswerService>().AddScoped<RankingService>()
+    .AddScoped<BankService>().AddScoped<GlossaryService>();
 
 builder.Services.AddAuthentication(SessionAuth.Scheme).AddScheme<SessionAuthOptions, SessionAuth>(SessionAuth.Scheme, null);
 builder.Services.AddAuthorization();
+builder.AddAdmin();
+builder.Services.AddHostedService<Cleanup>();
+builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ConflictHandler>();
 
@@ -25,6 +30,10 @@ builder.Services.AddRateLimiter(limits =>
             http.User.Identity?.Name ?? http.Connection.RemoteIpAddress?.ToString() ?? "",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
     limits.AddPolicy(SignInEndpoints.StartLimit, http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) }));
+    limits.AddPolicy(PackEndpoints.ReportLimit, http =>
         RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) }));
@@ -45,7 +54,13 @@ app.Use((http, next) =>
     return next(http);
 });
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // Asked for again each time (a 304 when it's the same): a page must not
+    // meet the styles of an older one. "private" keeps Cloudflare from
+    // setting hours of its own.
+    OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "private, no-cache",
+});
 app.UseRouting();
 app.UseCors();
 app.UseAuthentication();
@@ -54,8 +69,11 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => "ok");
 app.MapSignIn();
-app.MapQuiz();
+app.MapAnswers();
 app.MapRanking();
+app.MapPacks();
+app.MapAdminSignIn();
+app.MapAdmin();
 app.Run();
 
 public partial class Program;
