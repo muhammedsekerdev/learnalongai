@@ -8,7 +8,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/muhammedsekerdev/code-dojo",
+    "url": "https://github.com/muhammedsekerdev/learnalongai",
     "directory": "vscode"
   },
   "engines": {
@@ -88,7 +88,7 @@
         },
         "learnalongai.server": {
           "type": "string",
-          "default": "https://dojo.muhammedseker.net",
+          "default": "https://learnalongai.muhammedseker.net",
           "scope": "application",
           "description": "%server%"
         }
