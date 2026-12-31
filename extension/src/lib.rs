@@ -1,6 +1,6 @@
-//! Dojo in Kuana: asks about the code an agent is writing, in Kuana's own view
+//! LearnAlongAI in Kuana: asks about the code an agent is writing, in Kuana's own view
 //! and panel, and brings each topic back until it's known. The rules are in
-//! `dojo-engine`; here they meet Kuana.
+//! `learnalongai-engine`; here they meet Kuana.
 //!
 //! - `store`: what's kept in the extension's folder (progress, packs);
 //! - `cards`: the question, its answer, and the skill tree;
@@ -10,7 +10,7 @@
 //! - this file: what happens when.
 //!
 //! Build: `cargo build --release --target wasm32-wasip2`, then copy
-//! `target/wasm32-wasip2/release/kuana_dojo.wasm` to `kuana.wasm` beside
+//! `target/wasm32-wasip2/release/learnalongai.wasm` to `kuana.wasm` beside
 //! `extension.toml`.
 
 // The bindings' own functions have as many arguments as the calls do.
@@ -25,7 +25,7 @@ mod ninja;
 mod ranking;
 mod store;
 
-use dojo_engine::{
+use learnalongai_engine::{
     choose, matching,
     packs::Index,
     progress::{GREEN, Why},
@@ -52,7 +52,7 @@ const WAIT_FOR_CODE: u32 = 12;
 /// The most files of a turn looked at when it ends.
 const FILES: usize = 10;
 
-struct Dojo;
+struct LearnAlongAI;
 
 fn timer(session: &str) -> String {
     format!("ask:{session}")
@@ -88,7 +88,7 @@ fn offer(app: &mut App, session: &str, pick: Option<Question>, code: Option<Code
     }
     app.asked.insert(session.to_string());
     if let Some(card) = cards::of(app).filter(|_| app.setting("announce")) {
-        host::notify(Tone::Normal, &app.t(&format!("Soru hazır: {}", card.title), &format!("A question is ready: {}", card.title)), Some(&app.t("Açmak için durum çubuğunda Dojo'ya tıkla.", "Click Dojo in the status bar to open it.")));
+        host::notify(Tone::Normal, &app.t(&format!("Soru hazır: {}", card.title), &format!("A question is ready: {}", card.title)), Some(&app.t("Açmak için durum çubuğunda LearnAlongAI'a tıkla.", "Click LearnAlongAI in the status bar to open it.")));
     }
 }
 
@@ -276,19 +276,19 @@ fn update(app: &mut App) -> Result<(), String> {
 fn status(app: &App) {
     let due = choose::due(&app.on(), &app.kept.progress, store::today()).len();
     let (text, tone, does) = if app.kept.tracks.is_empty() {
-        (app.t("Dojo · roadmap seç", "Dojo · choose a roadmap"), Tone::Normal, app.t("roadmap seç", "choose a roadmap"))
+        (app.t("LearnAlongAI · roadmap seç", "LearnAlongAI · choose a roadmap"), Tone::Normal, app.t("roadmap seç", "choose a roadmap"))
     } else if unanswered(app) || app.exam.as_ref().is_some_and(ninja::Shown::waiting) {
         match app.open {
-            true => (app.t("Dojo · cevapla", "Dojo · answer"), Tone::Warning, app.t("şıkları göster", "show the options")),
-            false => (app.t("Dojo · soru hazır", "Dojo · a question"), Tone::Warning, app.t("soruyu aç", "open the question")),
+            true => (app.t("LearnAlongAI · cevapla", "LearnAlongAI · answer"), Tone::Warning, app.t("şıkları göster", "show the options")),
+            false => (app.t("LearnAlongAI · soru hazır", "LearnAlongAI · a question"), Tone::Warning, app.t("soruyu aç", "open the question")),
         }
     } else if due > 0 {
-        (app.t(&format!("Dojo · {due} tekrar"), &format!("Dojo · {due} to repeat")), Tone::Normal, app.t("soru sor", "ask me a question"))
+        (app.t(&format!("LearnAlongAI · {due} tekrar"), &format!("LearnAlongAI · {due} to repeat")), Tone::Normal, app.t("soru sor", "ask me a question"))
     } else {
-        ("Dojo".into(), Tone::Normal, app.t("soru sor", "ask me a question"))
+        ("LearnAlongAI".into(), Tone::Normal, app.t("soru sor", "ask me a question"))
     };
-    let status = Status { text, icon: Some("bolt".into()), tone, tooltip: Some(format!("Dojo: {does}")) };
-    host::set_status("dojo", Some(&status));
+    let status = Status { text, icon: Some("bolt".into()), tone, tooltip: Some(format!("LearnAlongAI: {does}")) };
+    host::set_status("question", Some(&status));
 }
 
 fn item(id: &str, label: &str, detail: Option<String>) -> PickItem {
@@ -465,7 +465,7 @@ fn command(app: &mut App, name: &str, target: Option<&str>) -> Result<(), String
             host::notify(Tone::Success, &app.t("Sorular güncel", "The questions are up to date"), None);
         }
         "ask" => return ask(app),
-        "dojo" => return status_clicked(app),
+        "status" => return status_clicked(app),
         "answer" => return match target {
             Some(choice) => answered(app, choice),
             None => status_clicked(app),
@@ -496,7 +496,7 @@ struct Told {
     files: Vec<String>,
 }
 
-impl Guest for Dojo {
+impl Guest for LearnAlongAI {
     fn activate() -> Result<(), String> {
         Ok(())
     }
@@ -552,4 +552,4 @@ impl Guest for Dojo {
     }
 }
 
-export!(Dojo with_types_in bindings);
+export!(LearnAlongAI with_types_in bindings);

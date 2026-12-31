@@ -1,4 +1,4 @@
-// Builds the downloadable packs from content/<pack>/*.dojo and refuses a pack
+// Builds the downloadable packs from content/<pack>/*.quiz and refuses a pack
 // with a broken question. `node tools/build.mjs [--links]`; --links also asks
 // every documentation link whether it still answers.
 //
@@ -127,7 +127,7 @@ for (const dir of packIds) {
   let topicCount = 0, questionCount = 0, longest = 0, choiceCount = 0;
   for (const id of pack.uses ?? []) if (!packIds.includes(id)) problems.push(`content/${dir}/pack.json: uses ${id}, which isn't there`);
   for (const branch of pack.branches) {
-    const file = `content/${dir}/${branch.id}.dojo`;
+    const file = `content/${dir}/${branch.id}.quiz`;
     let source;
     try {
       source = readFileSync(join(root, file), 'utf8');

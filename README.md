@@ -1,22 +1,27 @@
-# Code Dojo
+# LearnAlongAI
 
-Learn software development while an AI agent works in your project. Dojo asks you short questions about the code the
-agent writes, and shows what you know in a skill tree. In Turkish and English: click **Dil / Language** in the Dojo view to switch.
+**Learn while AI writes your code.**
+
+LearnAlongAI asks you short questions about the code an AI agent writes in your project, and shows
+what you know in a skill tree. In Turkish and English: click **Dil / Language** in the LearnAlongAI view to switch.
+
+The questions are written in advance, and each topic links to official documentation. No AI is asked while you work, and your
+code is given to none.
 
 The first version is an extension for the [Kuana](https://github.com/berkayakin/kuana-editor) editor.
 VS Code, Zed and Rider are planned. They are not here yet.
 
-No Kuana release tells extensions what an agent does. Without that Dojo works, but it can't ask about the agent's code. The
+No Kuana release tells extensions what an agent does. Without that LearnAlongAI works, but it can't ask about the agent's code. The
 small change Kuana needs is in [kuana-changes/](kuana-changes/README.md).
 
 ```text
 content/<pack>/pack.json      the pack: its branches, target versions, when it was last checked
-content/<pack>/<branch>.dojo  topics and questions
+content/<pack>/<branch>.quiz  topics and questions
 tracks.json                   roadmaps: which topics Junior, Middle, Senior and Ninja ask for
 tools/build.mjs               checks everything and writes packs/
 packs/                        what the extension downloads: index.json and one file per pack
 extension/                    the extension: src/ meets Kuana, engine/ has the rules, e2e/ runs the built one
-kuana-changes/                what Dojo needs from Kuana, as a patch
+kuana-changes/                what LearnAlongAI needs from Kuana, as a patch
 server/                       the questions, the ranking and the admin panel: ASP.NET Core and PostgreSQL
 ```
 
@@ -30,25 +35,25 @@ node tools/build.mjs --longest  # list questions whose right answer stands out b
 
 ```bash
 cd extension
-cargo test -p dojo-engine                           # the rules, and the real packs
+cargo test -p learnalongai-engine                           # the rules, and the real packs
 cargo build --release --target wasm32-wasip2
 cd e2e && cargo test                                # the built extension against a stand-in for Kuana
 ```
 
-Put `extension.toml` and `target/wasm32-wasip2/release/kuana_dojo.wasm` (as `kuana.wasm`) in
-`<Kuana's config folder>/extensions/kuana-dojo/`. The questions come from <https://dojo.muhammedseker.net/packs>. You can
-set another address in Settings → Extensions → Dojo.
+Put `extension.toml` and `target/wasm32-wasip2/release/learnalongai.wasm` (as `kuana.wasm`) in
+`<Kuana's config folder>/extensions/learnalongai/`. The questions come from <https://dojo.muhammedseker.net/packs>. You can
+set another address in Settings → Extensions → LearnAlongAI.
 
 `node tools/try.mjs [folder]` (or `dene.cmd`) does all of that: it opens the Kuana built in `../kuana-editor` with
 the extension, with settings of its own in `.try/`. Add `--local` to use the packs on your computer.
 
 ## Your code and your privacy
 
-Dojo reads one thing of your work: the files the agent changes. It compares each one with its last version in Git, on your
+LearnAlongAI reads one thing of your work: the files the agent changes. It compares each one with its last version in Git, on your
 computer, to choose a question about the new lines and to show them to you. **The code is never sent anywhere.** It stays in
 memory until the question or Kuana closes, and it is never written to disk.
 
-Dojo does not read your prompts or the agent's answers.
+LearnAlongAI does not read your prompts or the agent's answers.
 
 Files with passwords and keys are skipped: `.env`, `*.pem`, `*.key`, `*.pfx`, `id_rsa`, `secrets.json`, .NET user secrets,
 the `.ssh` folder and more. In other files, such as `appsettings.json`, a line that looks like a password or a key shows as
@@ -70,9 +75,9 @@ The [privacy page](https://dojo.muhammedseker.net/privacy/) says how long data i
 
 ## The ranking
 
-The ranking is optional. Open it under Ranking in the Dojo view, join with GitHub and compare your score with
+The ranking is optional. Open it under Ranking in the LearnAlongAI view, join with GitHub and compare your score with
 other developers. We ask GitHub for no permissions: we take only your user name and account number, never your code.
-After you join, your answers go to the server. It checks them and gives the same points as Dojo. What you
+After you join, your answers go to the server. It checks them and gives the same points as LearnAlongAI. What you
 learned before you join comes in too, from each editor you use. The ranking is at <https://dojo.muhammedseker.net>; see
 [server/](server/README.md).
 

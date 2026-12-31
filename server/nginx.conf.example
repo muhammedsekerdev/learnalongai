@@ -1,16 +1,16 @@
-# The Code Dojo ranking: the container on 127.0.0.1:5090 (compose.yml), behind Cloudflare.
+# The LearnAlongAI ranking: the container on 127.0.0.1:5090 (compose.yml), behind Cloudflare.
 
 server {
     listen 80;
     listen [::]:80;
-    server_name dojo.example.com;
-    return 301 https://dojo.example.com$request_uri;
+    server_name learnalongai.example.com;
+    return 301 https://learnalongai.example.com$request_uri;
 }
 
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    server_name dojo.example.com;
+    server_name learnalongai.example.com;
 
     ssl_certificate     /etc/ssl/certs/example.com.pem;
     ssl_certificate_key /etc/ssl/private/example.com.key;

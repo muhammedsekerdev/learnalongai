@@ -1,12 +1,12 @@
 //! The Ninja exam where the user sees it: its questions one after the other,
 //! how it ended, and its place under a roadmap. The rules are in
-//! `dojo_engine::exam`.
+//! `learnalongai_engine::exam`.
 //!
 //! Whether an answer was right isn't said until the end, and then only which
 //! topics were missed: some roadmaps have few more hard questions than an
 //! exam asks, and they'd be learned by heart for the next one.
 
-use dojo_engine::{
+use learnalongai_engine::{
     exam::{Closed, Ended, PASS, QUESTIONS, Road, WAIT},
     packs::Topic,
 };

@@ -1,4 +1,4 @@
-//! The Dojo server (`server/`): the ranking, under a row of its own in the
+//! The LearnAlongAI server (`server/`): the ranking, under a row of its own in the
 //! view, and reports about questions. The ranking is optional: until the user
 //! joins or asks to look, nothing is sent. Once joined, what's answered on the
 //! cards goes there too, with the option clicked: the server checks it and
@@ -8,7 +8,7 @@
 //! The session's key is in the system keychain; `ranking.json` has the name
 //! to show, the roadmap looked at and the answers that wait to be sent.
 
-use dojo_engine::progress::{Asked, TopicProgress, Why};
+use learnalongai_engine::progress::{Asked, TopicProgress, Why};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::json;
 
@@ -141,11 +141,11 @@ fn server(app: &App) -> Result<String, String> {
     let address = app.text_setting("server").trim_end_matches('/').to_string();
     let own = address.strip_prefix("http://127.0.0.1").is_some_and(|rest| rest.is_empty() || rest.starts_with(':'));
     if address.is_empty() {
-        Err(app.t("Dojo sunucusunun adresi ayarlarda boş", "The Dojo server's address is empty in the settings"))
+        Err(app.t("LearnAlongAI sunucusunun adresi ayarlarda boş", "The LearnAlongAI server's address is empty in the settings"))
     } else if own || address.starts_with("https://") {
         Ok(address)
     } else {
-        Err(app.t("Dojo sunucusunun adresi https:// ile başlamalı", "The Dojo server's address must begin with https://"))
+        Err(app.t("LearnAlongAI sunucusunun adresi https:// ile başlamalı", "The LearnAlongAI server's address must begin with https://"))
     }
 }
 
@@ -160,10 +160,10 @@ fn send(app: &App, method: &str, path: &str, key: Option<&str>, body: Option<ser
         b.to_string().into_bytes()
     });
     let reply = host::http_request(method, &format!("{}{path}", server(app)?), &headers, body.as_deref())
-        .map_err(|e| format!("{} ({e})", app.t("Dojo sunucusuna ulaşılamadı", "Couldn't reach the Dojo server")))?;
+        .map_err(|e| format!("{} ({e})", app.t("LearnAlongAI sunucusuna ulaşılamadı", "Couldn't reach the LearnAlongAI server")))?;
     match reply.status {
         429 => Err(app.t("Çok hızlı gidiyorsun, biraz sonra yeniden dene", "That's too fast: try again in a while")),
-        status @ 500.. => Err(app.t(&format!("Dojo sunucusu hata verdi ({status})"), &format!("The Dojo server failed ({status})"))),
+        status @ 500.. => Err(app.t(&format!("LearnAlongAI sunucusu hata verdi ({status})"), &format!("The LearnAlongAI server failed ({status})"))),
         status => Ok((status, reply.body)),
     }
 }
@@ -182,11 +182,11 @@ fn send_mine(app: &mut App, method: &str, path: &str, body: Option<serde_json::V
 }
 
 fn read<T: DeserializeOwned>(app: &App, body: &[u8]) -> Result<T, String> {
-    serde_json::from_slice(body).map_err(|e| format!("{}: {e}", app.t("Dojo sunucusunun cevabı anlaşılmadı", "The Dojo server's answer doesn't read")))
+    serde_json::from_slice(body).map_err(|e| format!("{}: {e}", app.t("LearnAlongAI sunucusunun cevabı anlaşılmadı", "The LearnAlongAI server's answer doesn't read")))
 }
 
 fn unexpected(app: &App, status: u16) -> String {
-    app.t(&format!("Dojo sunucusu beklenmeyen bir cevap verdi ({status})"), &format!("The Dojo server gave an unexpected answer ({status})"))
+    app.t(&format!("LearnAlongAI sunucusu beklenmeyen bir cevap verdi ({status})"), &format!("The LearnAlongAI server gave an unexpected answer ({status})"))
 }
 
 fn load(app: &mut App) -> Result<(), String> {

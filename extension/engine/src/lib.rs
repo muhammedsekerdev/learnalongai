@@ -1,4 +1,4 @@
-//! Dojo without Kuana: the packs' format (`packs`), what the user knows
+//! LearnAlongAI without Kuana: the packs' format (`packs`), what the user knows
 //! and when it comes back (`progress`), which question comes next (`choose`),
 //! the Ninja exam (`exam`), which topics a piece of code is about (`matching`),
 //! an agent's changes cut into pieces to read (`changes`) and what of them is

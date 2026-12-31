@@ -59,16 +59,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dojo-engine"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
- "similar",
-]
-
-[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -130,13 +120,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
-name = "kuana-dojo"
+name = "learnalongai"
 version = "0.1.0"
 dependencies = [
- "dojo-engine",
+ "learnalongai-engine",
  "serde",
  "serde_json",
  "wit-bindgen",
+]
+
+[[package]]
+name = "learnalongai-engine"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "similar",
 ]
 
 [[package]]

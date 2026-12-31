@@ -2,7 +2,7 @@
 members = ["engine"]
 
 [package]
-name = "kuana-dojo"
+name = "learnalongai"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -13,7 +13,7 @@ description = "Learn while an AI agent works: questions about the code being wri
 crate-type = ["cdylib"]
 
 [dependencies]
-dojo-engine = { path = "engine" }
+learnalongai-engine = { path = "engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wit-bindgen = "0.63"

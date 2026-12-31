@@ -1,3 +1,10 @@
 extension/target/
 extension/e2e/target/
 .try/
+vscode/node_modules/
+vscode/dist/
+*.vsix
+jetbrains/build/
+jetbrains/.gradle/
+jetbrains/.intellijPlatform/
+jetbrains/.kotlin/

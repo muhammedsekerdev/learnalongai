@@ -1,4 +1,4 @@
-//! What Dojo keeps in its folder: `progress.json` (what the user knows, which
+//! What LearnAlongAI keeps in its folder: `progress.json` (what the user knows, which
 //! roadmap, what's off), `ranking.json` (see `ranking`), and `packs/`. The
 //! question asked now is only in memory, with the user's code it's about. A
 //! file is written beside itself and moved into place, so a crash never
@@ -13,7 +13,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use dojo_engine::{
+use learnalongai_engine::{
     changes::Sign,
     exam::{self, Exams, Road},
     packs::{Branch, Index, Pack, Question, Topic, Track},
@@ -29,7 +29,7 @@ use crate::{
 };
 
 const KEPT: &str = "progress.json";
-/// Where Dojo used to keep the cards.
+/// Where LearnAlongAI used to keep the cards.
 const SESSIONS: &str = "sessions.json";
 pub const RANKING: &str = "ranking.json";
 const INDEX: &str = "packs/index.json";
@@ -171,7 +171,7 @@ impl App {
         if let Some(track) = kept.track.take().filter(|_| kept.tracks.is_empty()) {
             kept.tracks.push(Chosen { track, language: kept.language.take(), rank: std::mem::take(&mut kept.rank) });
         }
-        // An older Dojo kept the code of its cards there.
+        // An older LearnAlongAI kept the code of its cards there.
         for old in [SESSIONS.to_string(), format!("{SESSIONS}.new")] {
             fs::remove_file(old).ok();
         }
@@ -321,8 +321,8 @@ impl App {
         let source = self.settings["source"].as_str().unwrap_or_default().trim_end_matches('/');
         if source.is_empty() {
             return Err(self.t(
-                "Soru paketlerinin adresi yok. Ayarlar → Eklentiler → Dojo → \"Where packs come from\" alanına yaz.",
-                "There's no address for the question packs. Set it in Settings → Extensions → Dojo → \"Where packs come from\".",
+                "Soru paketlerinin adresi yok. Ayarlar → Eklentiler → LearnAlongAI → \"Where packs come from\" alanına yaz.",
+                "There's no address for the question packs. Set it in Settings → Extensions → LearnAlongAI → \"Where packs come from\".",
             ));
         }
         let url = format!("{source}/{file}");

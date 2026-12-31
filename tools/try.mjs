@@ -3,7 +3,7 @@
 // come from the server, or with --local from packs/, served on this computer
 // until Kuana closes.
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,18 +25,25 @@ for (const file of [kuana, wasm]) {
   }
 }
 
-const config = join(root, '.try', 'kuana');
-const extension = join(config, 'extensions', id);
-mkdirSync(extension, { recursive: true });
-copyFileSync(join(root, 'extension', 'extension.toml'), join(extension, 'extension.toml'));
-copyFileSync(wasm, join(extension, 'kuana.wasm'));
-const settings = join(config, 'settings.json');
-const kept = existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : { auto_update: false };
-const before = JSON.stringify(kept);
-const chosen = ((kept.extensions ??= {})[id] ??= {});
-if (local) chosen.source = source;
-else if (chosen.source === source) delete chosen.source;
-if (!existsSync(settings) || JSON.stringify(kept) !== before) writeFileSync(settings, JSON.stringify(kept, null, 2) + '\n');
+// Only once no other window of it is open.
+function prepare() {
+  const config = join(root, '.try', 'kuana');
+  // What was learned under its old name comes along; the old files stay.
+  const work = (name) => join(config, 'extensions', 'work', name);
+  if (existsSync(work('kuana-dojo')) && !existsSync(work(id))) cpSync(work('kuana-dojo'), work(id), { recursive: true });
+  if (id !== 'kuana-dojo') rmSync(join(config, 'extensions', 'kuana-dojo'), { recursive: true, force: true });
+  const extension = join(config, 'extensions', id);
+  mkdirSync(extension, { recursive: true });
+  copyFileSync(join(root, 'extension', 'extension.toml'), join(extension, 'extension.toml'));
+  copyFileSync(wasm, join(extension, 'kuana.wasm'));
+  const settings = join(config, 'settings.json');
+  const kept = existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : { auto_update: false };
+  const before = JSON.stringify(kept);
+  const chosen = ((kept.extensions ??= {})[id] ??= {});
+  if (local) chosen.source = source;
+  else if (chosen.source === source) delete chosen.source;
+  if (!existsSync(settings) || JSON.stringify(kept) !== before) writeFileSync(settings, JSON.stringify(kept, null, 2) + '\n');
+}
 
 const server = createServer((request, reply) => {
   const name = /^\/([a-z-]+\.json)$/.exec(request.url)?.[1];
@@ -49,6 +56,7 @@ server.on('error', (error) => {
   process.exit(1);
 });
 server.listen(PORT, '127.0.0.1', () => {
+  prepare();
   const app = spawn(kuana, process.argv.slice(2).filter((a) => a !== '--local'), { env: { ...process.env, APPDATA: join(root, '.try') }, stdio: 'inherit' });
   app.on('exit', (code) => process.exit(code ?? 0));
 });

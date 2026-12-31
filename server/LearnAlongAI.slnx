@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LearnAlongAI.Api/LearnAlongAI.Api.csproj" />
+    <Project Path="src/LearnAlongAI.Application/LearnAlongAI.Application.csproj" />
+    <Project Path="src/LearnAlongAI.Domain/LearnAlongAI.Domain.csproj" />
+    <Project Path="src/LearnAlongAI.Infrastructure/LearnAlongAI.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LearnAlongAI.Tests/LearnAlongAI.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,5 +1,5 @@
-id = "kuana-dojo"
-name = "Dojo"
+id = "learnalongai"
+name = "LearnAlongAI"
 version = "0.1.0"
 schema_version = 1
 description = "Learn while an agent codes: questions about the code being written, repeats, and a skill tree. In Turkish and English."
@@ -19,7 +19,7 @@ process = ["git", "explorer", "xdg-open", "open"]
 network = ["dojo.muhammedseker.net", "127.0.0.1"]
 
 [kuana.views.skills]
-title = "Dojo"
+title = "LearnAlongAI"
 icon = "check"
 
 [kuana.commands.choose-track]
@@ -43,7 +43,7 @@ title = "Choose Rank…"
 [kuana.commands.ninja]
 title = "Take the Ninja Exam"
 
-[kuana.commands.dojo]
+[kuana.commands.status]
 title = "Open or Answer the Question"
 
 [kuana.commands.answer]
@@ -178,10 +178,10 @@ command = "turn-on"
 when = "kind == 'topic-off' || kind == 'branch-off'"
 
 [kuana.panels.question]
-title = "Dojo"
+title = "LearnAlongAI"
 
-[kuana.status.dojo]
-command = "dojo"
+[kuana.status.question]
+command = "status"
 
 [kuana.settings.questions]
 title = "Ask while an agent works"
@@ -202,7 +202,7 @@ type = "string"
 default = "https://dojo.muhammedseker.net/packs"
 
 [kuana.settings.server]
-title = "Dojo server"
+title = "LearnAlongAI server"
 description = "Where the ranking and reports about questions go. Nothing is sent until you join the ranking or report a question."
 type = "string"
 default = "https://dojo.muhammedseker.net"

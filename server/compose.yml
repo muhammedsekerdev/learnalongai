@@ -1,6 +1,7 @@
 # The ranking and its database, for a proxy on the same computer (127.0.0.1:5090); see nginx.conf.example.
 # Without one, `--profile https` adds Caddy, which gets the HTTPS certificate itself.
 # Copy .env.example to .env, fill it in, then: docker compose up -d --build
+# This name, and the database's below, are from before the rename: with new ones Docker would start an empty database.
 name: code-dojo
 
 services:
@@ -20,7 +21,7 @@ services:
       retries: 12
 
   api:
-    image: code-dojo-api
+    image: learnalongai-api
     build:
       context: ..
       dockerfile: server/Dockerfile
@@ -31,7 +32,7 @@ services:
       database:
         condition: service_healthy
     environment:
-      ConnectionStrings__Dojo: Host=database;Database=dojo;Username=dojo;Password=${DATABASE_PASSWORD}
+      ConnectionStrings__Database: Host=database;Database=dojo;Username=dojo;Password=${DATABASE_PASSWORD}
       GitHub__ClientId: ${GITHUB_CLIENT_ID:-}
       GitHub__ClientSecret: ${GITHUB_CLIENT_SECRET:-}
       PublicUrl: https://${SITE:?}

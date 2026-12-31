@@ -1,6 +1,6 @@
-# Dojo server
+# LearnAlongAI server
 
-The questions, the ranking and the admin panel of Dojo. The ranking is optional: your answers stay on your computer until
+The questions, the ranking and the admin panel of LearnAlongAI. The ranking is optional: your answers stay on your computer until
 you sign in.
 
 - **You sign in with GitHub.** We ask GitHub for no permissions. We only take your user name and account number.
@@ -26,22 +26,22 @@ The panel is at `/admin`. Only one GitHub account can open it: `ADMIN_GITHUB_ID`
 ## Parts
 
 ```text
-src/Dojo.Domain           the rules: steps, repeats, points
-src/Dojo.Application      what the server does: sign in, check answers, rank
-src/Dojo.Infrastructure   PostgreSQL, the question packs and GitHub
-src/Dojo.Api              the web addresses, the ranking page and the panel
-tests/Dojo.Tests          the rules, and the real server on a real PostgreSQL (needs Docker)
+src/LearnAlongAI.Domain           the rules: steps, repeats, points
+src/LearnAlongAI.Application      what the server does: sign in, check answers, rank
+src/LearnAlongAI.Infrastructure   PostgreSQL, the question packs and GitHub
+src/LearnAlongAI.Api              the web addresses, the ranking page and the panel
+tests/LearnAlongAI.Tests          the rules, and the real server on a real PostgreSQL (needs Docker)
 ```
 
-Each part knows only the ones above it. `Dojo.Domain` knows nothing about databases or the web.
+Each part knows only the ones above it. `LearnAlongAI.Domain` knows nothing about databases or the web.
 
 ## Run it on your computer
 
 You need .NET 10 and Docker.
 
 ```bash
-docker run -d --name dojo-db -p 127.0.0.1:5433:5432 -e POSTGRES_USER=dojo -e POSTGRES_PASSWORD=dojo -e POSTGRES_DB=dojo postgres:16-alpine
-dotnet run --project src/Dojo.Api      # http://127.0.0.1:5179
+docker run -d --name learnalongai-db -p 127.0.0.1:5433:5432 -e POSTGRES_USER=dojo -e POSTGRES_PASSWORD=dojo -e POSTGRES_DB=dojo postgres:16-alpine
+dotnet run --project src/LearnAlongAI.Api      # http://127.0.0.1:5179
 dotnet test
 ```
 
@@ -49,9 +49,9 @@ To sign in you need a GitHub OAuth app with the callback URL `http://127.0.0.1:5
 of the repository:
 
 ```bash
-dotnet user-secrets --project src/Dojo.Api set GitHub:ClientId <id>
-dotnet user-secrets --project src/Dojo.Api set GitHub:ClientSecret <secret>
-dotnet user-secrets --project src/Dojo.Api set Admin:GitHubId <your account number>
+dotnet user-secrets --project src/LearnAlongAI.Api set GitHub:ClientId <id>
+dotnet user-secrets --project src/LearnAlongAI.Api set GitHub:ClientSecret <secret>
+dotnet user-secrets --project src/LearnAlongAI.Api set Admin:GitHubId <your account number>
 ```
 
 ## Addresses
@@ -84,6 +84,6 @@ If nginx already runs there, leave out `--profile https` and use [nginx.conf.exa
 
 The ranking page is then at `https://<SITE>/`.
 
-The [privacy page](src/Dojo.Api/wwwroot/privacy/index.html) says who runs the server, where it is and how long data is kept. If you
+The [privacy page](src/LearnAlongAI.Api/wwwroot/privacy/index.html) says who runs the server, where it is and how long data is kept. If you
 run your own, change it to fit. The server deletes old sign-ins and closed reports by itself. Your web log and your
 database backups are up to you: here they go after two weeks and 30 days.

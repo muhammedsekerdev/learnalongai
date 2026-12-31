@@ -7,7 +7,7 @@
 //! up on events that wait two minutes. So a question isn't read in one: it
 //! only takes the answer.
 
-use dojo_engine::{
+use learnalongai_engine::{
     changes::Sign,
     packs::{Branch, Question, Topic},
     progress::{GREEN, Moved, REPEATS, TopicProgress, Why},
@@ -206,7 +206,7 @@ pub fn panel(app: &App, card: &Card) -> Vec<String> {
     }
     out.push(String::new());
     if card.note.is_empty() && !card.choices.is_empty() {
-        out.push(app.t("Cevap için Dojo görünümünde bir şıkka ya da durum çubuğunda Dojo'ya tıkla.", "To answer, click an option in the Dojo view, or Dojo in the status bar."));
+        out.push(app.t("Cevap için LearnAlongAI görünümünde bir şıkka ya da durum çubuğunda LearnAlongAI'a tıkla.", "To answer, click an option in the LearnAlongAI view, or LearnAlongAI in the status bar."));
     }
     paragraphs(&mut out, &card.note);
     out

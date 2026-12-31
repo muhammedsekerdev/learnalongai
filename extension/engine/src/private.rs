@@ -1,4 +1,4 @@
-//! Keeps passwords and keys out of what Dojo asks about and shows. A file
+//! Keeps passwords and keys out of what LearnAlongAI asks about and shows. A file
 //! that holds them by its name is left out whole; in any other file, a line
 //! that looks like it has one becomes `…`. It goes by names and shapes, so it
 //! hides some harmless lines, and it can miss a password under a name that

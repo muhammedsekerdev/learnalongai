@@ -1,9 +1,9 @@
-# The built extension (kuana_dojo.wasm) run against a stand-in for Kuana.
+# The built extension (learnalongai.wasm) run against a stand-in for Kuana.
 # Apart from the extension's own workspace, since it brings wasmtime.
 [workspace]
 
 [package]
-name = "dojo-e2e"
+name = "learnalongai-e2e"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

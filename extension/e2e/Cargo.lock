@@ -413,16 +413,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dojo-e2e"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "sha2",
- "wasmtime",
- "wasmtime-wasi",
-]
-
-[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -826,6 +816,16 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "learnalongai-e2e"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "wasmtime",
+ "wasmtime-wasi",
 ]
 
 [[package]]

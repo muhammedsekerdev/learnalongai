@@ -1,10 +1,10 @@
 [package]
-name = "dojo-engine"
+name = "learnalongai-engine"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
-description = "Dojo without Kuana: packs, repeats, which question comes next"
+description = "LearnAlongAI without Kuana: packs, repeats, which question comes next"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

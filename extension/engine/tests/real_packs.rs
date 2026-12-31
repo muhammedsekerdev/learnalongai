@@ -1,6 +1,6 @@
 //! The packs `tools/build.mjs` wrote, read as the extension reads them.
 
-use dojo_engine::{
+use learnalongai_engine::{
     matching,
     exam::{self, Exams, Road},
     packs::{Index, Pack, Topic},

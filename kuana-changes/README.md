@@ -1,6 +1,6 @@
-# What Dojo needs from Kuana
+# What LearnAlongAI needs from Kuana
 
-Dojo is an ordinary Kuana extension: it asks its questions with Kuana's own view, panel and pick list. One thing is
+LearnAlongAI is an ordinary Kuana extension: it asks its questions with Kuana's own view, panel and pick list. One thing is
 missing in Kuana 0.6.0: an extension can't know what an AI agent does. `agent-events.patch` adds three events:
 
 - `agent-started`: an agent begins to work on a prompt.
@@ -9,14 +9,14 @@ missing in Kuana 0.6.0: an extension can't know what an AI agent does. `agent-ev
 
 They tell the session, the agent's name and the paths of the files. They don't tell the code, the prompt or the agent's
 answer, and they leave out files such as `.env` or keys. An extension needs the `workspace-files` permission for them, so
-the user is asked first. Dojo then reads the changed file itself.
+the user is asked first. LearnAlongAI then reads the changed file itself.
 
 ## Try it
 
 ```bash
 git clone --branch v0.6.0 https://github.com/berkayakin/kuana-editor
 cd kuana-editor
-git apply --ignore-whitespace ../code-dojo/kuana-changes/agent-events.patch
+git apply --ignore-whitespace ../learnalongai/kuana-changes/agent-events.patch
 cargo build
 ```
 
