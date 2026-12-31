@@ -66,20 +66,6 @@ pub fn in_code(packs: &[Pack], extension: &str, lines: &str) -> Vec<(String, f32
     ranked(topics(&packs).map(|t| (t.id.clone(), score(t))).collect())
 }
 
-/// The topics a prompt names: only telling words count ("in" and "new" are
-/// just English), or a topic's own name.
-pub fn in_prompt(packs: &[Pack], prompt: &str) -> Vec<(String, f32)> {
-    let packs: Vec<&Pack> = packs.iter().collect();
-    let shared = shared(&packs);
-    let prompt_lower = prompt.to_lowercase();
-    let score = |t: &Topic| {
-        let words: f32 = t.words.iter().filter(|w| telling(w) >= 4. && contains(prompt, w)).map(|w| telling(w) / shared[w.as_str()]).sum();
-        let named = [&t.title.tr, &t.title.en].iter().any(|name| contains(&prompt_lower, &name.to_lowercase()));
-        words + if named { 8. } else { 0. }
-    };
-    ranked(topics(&packs).map(|t| (t.id.clone(), score(t))).collect())
-}
-
 /// The line with the topic's most telling word, to show around it.
 pub fn best_line(topic: &Topic, lines: &[&str]) -> Option<usize> {
     let score = |line: &str| topic.words.iter().filter(|w| contains(line, w)).map(|w| telling(w)).fold(0., f32::max);
@@ -128,13 +114,6 @@ mod tests {
         assert!(in_code(&sample(), "cs", "static int x; foreach (var a in b) {}").is_empty());
         assert!(in_code(&sample(), "js", code).is_empty(), "a C# pack isn't about JavaScript");
         assert!(in_code(&sample(), "cs", "TaskList awaiting;").is_empty(), "whole words only");
-    }
-
-    #[test]
-    fn prompts_name_topics() {
-        assert_eq!(ids(in_prompt(&sample(), "Bunu linq ile yaz")), ["linq"]);
-        assert_eq!(ids(in_prompt(&sample(), "Use TimeProvider in the service")), ["testable"]);
-        assert!(in_prompt(&sample(), "make a new class in the static folder").is_empty());
     }
 
     #[test]

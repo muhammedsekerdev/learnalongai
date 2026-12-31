@@ -1,11 +1,12 @@
 //! What Dojo keeps in its folder: `progress.json` (what the user knows, which
-//! roadmap, what's off), `sessions.json` (what each agent session's card
-//! shows), `ranking.json` (see `ranking`), and `packs/`. A file is written beside itself and moved into
-//! place, so a crash never leaves half of one.
+//! roadmap, what's off), `ranking.json` (see `ranking`), and `packs/`. The
+//! question asked now is only in memory, with the user's code it's about. A
+//! file is written beside itself and moved into place, so a crash never
+//! leaves half of one.
 
 use std::{
     cell::RefCell,
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::{BTreeSet, HashSet},
     fs,
     hash::{BuildHasher, Hasher, RandomState},
     io,
@@ -13,7 +14,7 @@ use std::{
 };
 
 use dojo_engine::{
-    changes::{Piece, Sign},
+    changes::Sign,
     exam::{self, Exams, Road},
     packs::{Branch, Index, Pack, Question, Topic, Track},
     progress::{Moved, Progress, Why, points},
@@ -24,22 +25,21 @@ use serde_json::Value;
 use crate::{
     bindings::kuana::extension::host,
     ninja,
-    ranking::{self, Asked, Ranking},
+    ranking::{self, Ranking},
 };
 
 const KEPT: &str = "progress.json";
+/// Where Dojo used to keep the cards.
 const SESSIONS: &str = "sessions.json";
 pub const RANKING: &str = "ranking.json";
 const INDEX: &str = "packs/index.json";
-/// Sessions whose card is remembered.
-const MAX_SESSIONS: usize = 20;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Kept {
     /// The roadmaps questions come from.
     pub tracks: Vec<Chosen>,
-    /// The one the map draws; the first when there's none.
+    /// The one a command is about when it names none; the first when there's none.
     pub shown: Option<String>,
     // The only one, from before there could be several.
     #[serde(skip_serializing)]
@@ -53,6 +53,10 @@ pub struct Kept {
     pub progress: Progress,
     /// The Ninja exams, of roadmaps that are on or not.
     pub exams: Exams,
+    /// The language of all that shows, once it's been switched.
+    pub english: Option<bool>,
+    /// The day the questions were last brought up to date.
+    updated: i64,
 }
 
 /// A roadmap the user studies.
@@ -65,30 +69,8 @@ pub struct Chosen {
     pub rank: String,
 }
 
-#[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Sessions {
-    /// The one a prompt went to last, where a question asked for shows.
-    pub last: Option<String>,
-    pub by_id: BTreeMap<String, SessionState>,
-}
-
-#[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SessionState {
-    /// Whether this prompt brought its question.
-    pub asked: bool,
-    pub card: Option<CardState>,
-    pub reading: Option<Reading>,
-    /// The Ninja exam, over everything else.
-    pub exam: Option<ninja::Shown>,
-    /// A ranking question, over whatever else the card has.
-    pub ranked: Option<Asked>,
-    /// The changes are on the card, not a question.
-    pub reading_open: bool,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
+/// The question asked now.
+#[derive(Clone)]
 pub struct CardState {
     pub topic: String,
     pub question: String,
@@ -102,7 +84,7 @@ pub struct CardState {
 }
 
 /// The user's own code a question is about.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone)]
 pub struct Code {
     pub path: String,
     pub line: u32,
@@ -115,25 +97,15 @@ impl Code {
     }
 }
 
-/// A turn's changes, read piece by piece.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Reading {
-    /// The agent's closing words.
-    pub said: String,
-    pub pieces: Vec<ReadingPiece>,
-    pub at: usize,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-pub struct ReadingPiece {
-    pub path: String,
-    pub piece: Piece,
-    pub topic: Option<String>,
-}
-
 pub struct App {
     pub kept: Kept,
-    pub sessions: Sessions,
+    pub card: Option<CardState>,
+    /// The Ninja exam, over any other question.
+    pub exam: Option<ninja::Shown>,
+    /// Whether the user has opened the question.
+    pub open: bool,
+    /// Agents' sessions whose turn has brought its question.
+    pub asked: HashSet<String>,
     pub ranking: Ranking,
     pub index: Option<Index>,
     /// The index as downloaded, until its packs are here too.
@@ -159,9 +131,14 @@ pub fn with<T>(f: impl FnOnce(&mut App) -> Result<T, String>) -> Result<T, Strin
     })
 }
 
+/// Seconds since 1970, UTC.
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
 /// Whole days since 1970, UTC.
 pub fn today() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as i64)
+    (now() / 86_400) as i64
 }
 
 /// 0 to `len` in a random order.
@@ -194,10 +171,12 @@ impl App {
         if let Some(track) = kept.track.take().filter(|_| kept.tracks.is_empty()) {
             kept.tracks.push(Chosen { track, language: kept.language.take(), rank: std::mem::take(&mut kept.rank) });
         }
-        // Cards are only what was showing: a broken file starts over.
-        let sessions = read(SESSIONS).ok().flatten().unwrap_or_default();
+        // An older Dojo kept the code of its cards there.
+        for old in [SESSIONS.to_string(), format!("{SESSIONS}.new")] {
+            fs::remove_file(old).ok();
+        }
         let index = fs::read_to_string(INDEX).ok().and_then(|text| Index::read(&text).ok());
-        let mut app = App { kept, sessions, ranking: Ranking::new(ranking::load_kept()?), index, unsaved_index: None, packs: Vec::new(), settings: Value::Null };
+        let mut app = App { kept, card: None, exam: None, open: false, asked: HashSet::new(), ranking: Ranking::new(ranking::load_kept()?), index, unsaved_index: None, packs: Vec::new(), settings: Value::Null };
         if !app.kept.tracks.is_empty() {
             app.packs = app.needs().into_iter().filter_map(|(id, sha256)| Pack::read(&fs::read(format!("packs/{id}.json")).ok()?, &sha256).ok()).collect();
         }
@@ -208,26 +187,14 @@ impl App {
         write(KEPT, &serde_json::to_vec(&self.kept).map_err(|e| e.to_string())?)
     }
 
-    pub fn save_sessions(&mut self) -> Result<(), String> {
-        // Their ids begin with when they began: the oldest go first.
-        while self.sessions.by_id.len() > MAX_SESSIONS {
-            self.sessions.by_id.pop_first();
-        }
-        write(SESSIONS, &serde_json::to_vec(&self.sessions).map_err(|e| e.to_string())?)
-    }
-
     pub fn save_ranking(&self) -> Result<(), String> {
         write(RANKING, &serde_json::to_vec(&self.ranking.kept).map_err(|e| e.to_string())?)
-    }
-
-    pub fn session(&mut self, id: &str) -> &mut SessionState {
-        self.sessions.by_id.entry(id.to_string()).or_default()
     }
 
     // ---- Settings ----
 
     pub fn turkish(&self) -> bool {
-        self.settings["language"] != "en"
+        !self.kept.english.unwrap_or(self.settings["language"] == "en")
     }
 
     pub fn t(&self, turkish: &str, english: &str) -> String {
@@ -248,7 +215,7 @@ impl App {
         self.kept.tracks.iter().find(|c| c.track == track)
     }
 
-    /// The roadmap the map draws, and that ranks and languages are changed of.
+    /// The roadmap whose rank and language are changed when none is named.
     pub fn shown(&self) -> Option<&Chosen> {
         self.kept.shown.as_deref().and_then(|id| self.chosen(id)).or(self.kept.tracks.first())
     }
@@ -354,8 +321,8 @@ impl App {
         let source = self.settings["source"].as_str().unwrap_or_default().trim_end_matches('/');
         if source.is_empty() {
             return Err(self.t(
-                "Soru paketlerinin adresi yok. Ayarlar → Eklentiler → Kuana Dojo → \"Where packs come from\" alanına yaz.",
-                "There's no address for the question packs. Set it in Settings → Extensions → Kuana Dojo → \"Where packs come from\".",
+                "Soru paketlerinin adresi yok. Ayarlar → Eklentiler → Dojo → \"Where packs come from\" alanına yaz.",
+                "There's no address for the question packs. Set it in Settings → Extensions → Dojo → \"Where packs come from\".",
             ));
         }
         let url = format!("{source}/{file}");
@@ -374,6 +341,12 @@ impl App {
         self.index = Some(index);
         self.unsaved_index = Some(bytes);
         Ok(())
+    }
+
+    /// Whether the questions are from another day: a fix on the server should
+    /// reach everyone.
+    pub fn stale(&self) -> bool {
+        !self.kept.tracks.is_empty() && self.kept.updated != today()
     }
 
     /// Adds a roadmap, or changes the language and rank of one there is, and
@@ -430,6 +403,7 @@ impl App {
         if let Some(bytes) = &self.unsaved_index {
             write(INDEX, bytes)?;
             self.unsaved_index = None;
+            self.kept.updated = today();
         }
         for pack in self.index.iter().flat_map(|i| &i.packs).filter(|p| !needs.iter().any(|(id, _)| *id == p.id)) {
             fs::remove_file(format!("packs/{}.json", pack.id)).ok();
@@ -455,10 +429,6 @@ impl App {
         let Some(index) = &self.index else { return Vec::new() };
         let roadmaps: Vec<_> = self.kept.tracks.iter().map(|c| (c.track.as_str(), self.language_of(c), c.rank.as_str())).collect();
         index.together(&roadmaps).into_iter().map(str::to_string).collect()
-    }
-
-    pub fn is_on(&self, topic: &str) -> bool {
-        !self.kept.off.contains(topic) && self.wanted().iter().any(|id| id == topic)
     }
 
     /// The topics questions come from: wanted and not turned off.

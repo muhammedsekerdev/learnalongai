@@ -243,29 +243,6 @@ fn code_finds_the_topic_a_developer_would_name() {
         }
     }
     assert!(missed.is_empty(), "{missed:#?}");
-    for (topic, prompt) in [
-        ("arch-saga-outbox", "Sipariş akışına saga pattern ekle"),
-        ("arch-event-sourcing", "Move orders to event sourcing"),
-        ("arch-sharding", "sharding planı çıkar"),
-        ("solid", "Refactor this to follow SOLID"),
-        ("clean-architecture", "Projeyi Clean Architecture ile kur"),
-        ("arch-hexagonal", "Use hexagonal architecture here"),
-        ("fastapi-depends", "Add dependency injection with Depends()"),
-        ("sa-n-plus-one", "Use selectinload( for the order list"),
-        ("go-worker-pool", "Bu işleri errgroup.WithContext( ile yap"),
-        ("go-goroutines", "sync.WaitGroup ile bekle"),
-        ("go-iterators", "iter.Seq döndüren bir fonksiyon ekle"),
-        ("go-grpc", "Servise gRPC ekle"),
-        ("go-migrations", "goose.NewProvider( ile migration ekle"),
-        ("git-commits", "Değişiklikleri git commit ile kaydet"),
-        ("git-pull-requests", "Bunun için bir pull request aç"),
-        ("git-rebase", "Branch'imi main üstüne git rebase yap"),
-        ("git-conflicts", "Solve the merge conflict in Cart.cs"),
-        ("sql-recursive-cte", "Kategori ağacını recursive CTE ile getir"),
-    ] {
-        let found = matching::in_prompt(&packs, prompt);
-        assert_eq!(found.first().map(|(id, _)| id.as_str()), Some(topic), "{prompt}: {found:?}");
-    }
     // Everyday code isn't taken for architecture.
     for (extension, code) in [("cs", "internal class Cart { int capacity; }"), ("py", "f = lambda x: x + 1\nsession.get(url)"), ("js", "const view = document.cookie;")] {
         let found = matching::in_code(&packs, extension, code);
@@ -287,17 +264,6 @@ fn code_finds_the_topic_a_developer_would_name() {
     ] {
         let found = matching::in_code(&packs, extension, code);
         assert!(!found.iter().any(|(id, _)| id.starts_with("git-")), "{code}: {found:?}");
-    }
-    for prompt in [
-        "Merge these two lists",
-        "Add a tag field to the product",
-        "Read the settings from .env",
-        "Bu fonksiyonu geri al ve testi düzelt",
-        "Release the lock after the job",
-        "Sepete şube seçimi ekle",
-    ] {
-        let found = matching::in_prompt(&packs, prompt);
-        assert!(!found.iter().any(|(id, _)| id.starts_with("git-")), "{prompt}: {found:?}");
     }
     // Every Go function handles an error and takes a context: alone, they say nothing.
     for code in [

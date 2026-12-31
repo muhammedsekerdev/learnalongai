@@ -1,29 +1,37 @@
-//! The ranking: optional, in a view of its own. Until the user joins or asks
-//! to look, nothing is sent. The server (`server/`) asks these questions and
-//! checks the answers itself, so its score isn't the one kept here.
+//! The Dojo server (`server/`): the ranking, under a row of its own in the
+//! view, and reports about questions. The ranking is optional: until the user
+//! joins or asks to look, nothing is sent. Once joined, what's answered on the
+//! cards goes there too, with the option clicked: the server checks it and
+//! goes by the same rules. What was known before joining goes there first.
+//! The server's own notes come back, with what was learned in other editors.
 //!
-//! The session's key is in the system keychain; `ranking.json` has only the
-//! name to show and the roadmap looked at.
+//! The session's key is in the system keychain; `ranking.json` has the name
+//! to show, the roadmap looked at and the answers that wait to be sent.
 
-use dojo_engine::packs::Both;
+use dojo_engine::progress::{Asked, TopicProgress, Why};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::json;
 
 use crate::{
     bindings::kuana::extension::{
         host,
-        types::{Card, CardChoice, PickItem, Tone, TreeItem},
+        types::{PickItem, Tone, TreeItem},
     },
-    cards,
-    store::{self, App},
+    cards, ninja,
+    store::{self, App, CardState},
 };
 
-pub const VIEW: &str = "ranking";
+/// The row it opens under, and the kind of its rows with a menu.
+pub const ROW: &str = "ranking";
 pub const TIMER: &str = "sign-in";
-/// Clicks on a ranking question's card begin with this.
-const OPTION: &str = "rank:";
-const MORE: &str = "rank-more";
-const LATER: &str = "rank-later";
+/// Sends what waits to be sent.
+pub const SYNC: &str = "sync";
+/// Seconds until that's tried again without a connection.
+const AGAIN: u32 = 300;
+/// Seconds after which an agent's turn looks for what was learned elsewhere.
+const FRESH: u64 = 600;
+/// The most answers that wait; past it the oldest go.
+const MOST_WAITING: usize = 500;
 /// How often the server is asked whether the browser is done.
 const ASK_EVERY: u32 = 3;
 const KEY: &str = "ranking";
@@ -36,6 +44,10 @@ pub struct Kept {
     pub name: Option<String>,
     /// The roadmap whose ranking shows; none: all of them.
     pub track: Option<String>,
+    /// Whether what was known before joining has been sent.
+    brought: bool,
+    /// Answers to send.
+    waiting: Vec<Answer>,
 }
 
 #[derive(Default)]
@@ -43,6 +55,8 @@ pub struct Ranking {
     pub kept: Kept,
     signing_in: Option<Started>,
     shown: Option<Shown>,
+    /// When the server's notes were last taken over, in seconds.
+    fetched: Option<u64>,
 }
 
 impl Ranking {
@@ -78,35 +92,45 @@ struct Standing {
     score: u32,
 }
 
-/// A question the server asked, on a session's card.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Asked {
-    id: String,
-    topic: Both,
-    text: Both,
-    code: Option<String>,
-    options: Vec<Both>,
-    /// The option clicked, and what the server said of it.
-    #[serde(default)]
-    answer: Option<(usize, Answer)>,
-}
-
-impl Asked {
-    pub fn waiting(&self) -> bool {
-        self.answer.is_none()
-    }
-}
-
+/// An answer to a card, as the server takes it.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Answer {
-    right: bool,
-    right_choice: usize,
-    why: Both,
-    docs: Vec<String>,
-    points: i32,
-    /// The day of the next repeat, "2027-01-02" (UTC).
-    due: Option<String>,
+    topic: String,
+    question: String,
+    /// The option's place in the pack.
+    choice: usize,
+    about_code: bool,
+    /// Whole days since 1970, UTC.
+    day: i64,
+}
+
+/// What the server knows of the user.
+#[derive(Deserialize)]
+struct Known {
+    topics: Vec<KnownTopic>,
+}
+
+#[derive(Deserialize)]
+struct KnownTopic {
+    id: String,
+    step: u8,
+    level: u8,
+    last: i64,
+    up: Option<i64>,
+    questions: Vec<KnownQuestion>,
+}
+
+#[derive(Deserialize)]
+struct KnownQuestion {
+    id: String,
+    known: bool,
+    day: i64,
+}
+
+#[derive(Deserialize)]
+struct Moved {
+    to: u8,
 }
 
 // ---- The server ----
@@ -117,11 +141,11 @@ fn server(app: &App) -> Result<String, String> {
     let address = app.text_setting("server").trim_end_matches('/').to_string();
     let own = address.strip_prefix("http://127.0.0.1").is_some_and(|rest| rest.is_empty() || rest.starts_with(':'));
     if address.is_empty() {
-        Err(app.t("Sıralama sunucusu henüz yayında değil", "The ranking server isn't online yet"))
+        Err(app.t("Dojo sunucusunun adresi ayarlarda boş", "The Dojo server's address is empty in the settings"))
     } else if own || address.starts_with("https://") {
         Ok(address)
     } else {
-        Err(app.t("Sıralama sunucusunun adresi https:// ile başlamalı", "The ranking server's address must begin with https://"))
+        Err(app.t("Dojo sunucusunun adresi https:// ile başlamalı", "The Dojo server's address must begin with https://"))
     }
 }
 
@@ -136,10 +160,10 @@ fn send(app: &App, method: &str, path: &str, key: Option<&str>, body: Option<ser
         b.to_string().into_bytes()
     });
     let reply = host::http_request(method, &format!("{}{path}", server(app)?), &headers, body.as_deref())
-        .map_err(|e| format!("{} ({e})", app.t("Sıralama sunucusuna ulaşılamadı", "Couldn't reach the ranking server")))?;
+        .map_err(|e| format!("{} ({e})", app.t("Dojo sunucusuna ulaşılamadı", "Couldn't reach the Dojo server")))?;
     match reply.status {
         429 => Err(app.t("Çok hızlı gidiyorsun, biraz sonra yeniden dene", "That's too fast: try again in a while")),
-        status @ 500.. => Err(app.t(&format!("Sıralama sunucusu hata verdi ({status})"), &format!("The ranking server failed ({status})"))),
+        status @ 500.. => Err(app.t(&format!("Dojo sunucusu hata verdi ({status})"), &format!("The Dojo server failed ({status})"))),
         status => Ok((status, reply.body)),
     }
 }
@@ -158,11 +182,11 @@ fn send_mine(app: &mut App, method: &str, path: &str, body: Option<serde_json::V
 }
 
 fn read<T: DeserializeOwned>(app: &App, body: &[u8]) -> Result<T, String> {
-    serde_json::from_slice(body).map_err(|e| format!("{}: {e}", app.t("Sıralama sunucusunun cevabı anlaşılmadı", "The ranking server's answer doesn't read")))
+    serde_json::from_slice(body).map_err(|e| format!("{}: {e}", app.t("Dojo sunucusunun cevabı anlaşılmadı", "The Dojo server's answer doesn't read")))
 }
 
 fn unexpected(app: &App, status: u16) -> String {
-    app.t(&format!("Sıralama sunucusu beklenmeyen bir cevap verdi ({status})"), &format!("The ranking server gave an unexpected answer ({status})"))
+    app.t(&format!("Dojo sunucusu beklenmeyen bir cevap verdi ({status})"), &format!("The Dojo server gave an unexpected answer ({status})"))
 }
 
 fn load(app: &mut App) -> Result<(), String> {
@@ -202,20 +226,30 @@ fn sign_in(app: &mut App) -> Result<(), String> {
     }
     app.ranking.signing_in = Some(started);
     host::set_timer(TIMER, ASK_EVERY, true);
-    host::refresh(VIEW, None);
+    host::refresh(crate::VIEW, None);
     open_browser(app)
 }
 
-/// Opens the sign-in page in the user's own browser; when that can't be done
-/// here, shows its address to copy.
 fn open_browser(app: &App) -> Result<(), String> {
     let Some(started) = &app.ranking.signing_in else { return Ok(()) };
-    let address = format!("{}/sign-in/{}", server(app)?, started.id);
+    open_page(app, &format!("/sign-in/{}", started.id))
+}
+
+/// Opens a page of the server in the user's own browser.
+fn open_page(app: &App, path: &str) -> Result<(), String> {
+    open_address(app, &format!("{}{path}", server(app)?))
+}
+
+/// Opens an address in the user's own browser; when that can't be done here,
+/// shows it to copy.
+pub fn open_address(app: &App, address: &str) -> Result<(), String> {
+    // Nothing a program could take for more than an address.
+    let plain = address.starts_with("http") && address.chars().all(|c| c.is_ascii_alphanumeric() || "/:.-_~#?=&%+".contains(c));
     // Windows, Linux, macOS: only one of them is there. What it answers says
     // nothing (explorer's is 1 when all is well); the server knows.
-    let opened = ["explorer", "xdg-open", "open"].iter().any(|program| host::run_process(program, std::slice::from_ref(&address), None).is_ok());
+    let opened = plain && ["explorer", "xdg-open", "open"].iter().any(|program| host::run_process(program, &[address.to_string()], None).is_ok());
     if !opened {
-        host::ask_input(&app.t("Bu adresi tarayıcında aç", "Open this address in your browser"), &address, false);
+        host::ask_input(&app.t("Bu adresi tarayıcında aç", "Open this address in your browser"), address, false);
     }
     Ok(())
 }
@@ -235,7 +269,9 @@ pub fn check_sign_in(app: &mut App) -> Result<(), String> {
             let SignedIn { key, name } = read(app, &body)?;
             host::secret_set(KEY, Some(&key))?;
             app.ranking.kept.name = Some(name.clone());
-            app.ranking.shown = None;
+            (app.ranking.kept.brought, app.ranking.shown, app.ranking.fetched) = (false, None, None);
+            app.ranking.kept.waiting.clear();
+            host::set_timer(SYNC, 1, false);
             app.save_ranking()?;
             host::notify(Tone::Success, &app.t(&format!("Sıralamaya @{name} olarak katıldın"), &format!("You joined the ranking as @{name}")), None);
         }
@@ -244,7 +280,7 @@ pub fn check_sign_in(app: &mut App) -> Result<(), String> {
             host::notify(Tone::Normal, &app.t("Sıralamaya giriş tamamlanmadı", "The sign-in wasn't finished"), None);
         }
     }
-    host::refresh(VIEW, None);
+    host::refresh(crate::VIEW, None);
     Ok(())
 }
 
@@ -257,13 +293,10 @@ fn stop_waiting(app: &mut App) {
 fn forget(app: &mut App) -> Result<(), String> {
     host::secret_set(KEY, None)?;
     app.ranking.kept.name = None;
-    app.ranking.shown = None;
+    (app.ranking.kept.brought, app.ranking.shown) = (false, None);
+    app.ranking.kept.waiting.clear();
     app.save_ranking()?;
-    for state in app.sessions.by_id.values_mut() {
-        state.ranked = None;
-    }
-    app.save_sessions()?;
-    host::refresh(VIEW, None);
+    host::refresh(crate::VIEW, None);
     Ok(())
 }
 
@@ -271,21 +304,23 @@ pub fn command(app: &mut App, name: &str) -> Result<(), String> {
     match name {
         "rank-join" => sign_in(app),
         "rank-browser" => open_browser(app),
+        "rank-privacy" => open_page(app, "/privacy/"),
         "rank-cancel" => {
             stop_waiting(app);
-            host::refresh(VIEW, None);
+            host::refresh(crate::VIEW, None);
             Ok(())
         }
         "rank-refresh" => {
+            if app.ranking.kept.name.is_some() {
+                send_waiting(app)?;
+                fetch(app)?;
+            }
             load(app)?;
-            host::refresh(VIEW, None);
+            host::refresh(crate::VIEW, None);
             Ok(())
         }
         "rank-track" => choose_track(app),
-        "rank-ask" => {
-            let session = crate::last_session(app)?;
-            ask(app, &session)
-        }
+        "rank-me" => me(app),
         "rank-sign-out" => {
             if app.ranking.kept.name.is_none() {
                 return Ok(());
@@ -315,6 +350,19 @@ pub fn command(app: &mut App, name: &str) -> Result<(), String> {
     }
 }
 
+/// What can be done from the user's own row.
+fn me(app: &mut App) -> Result<(), String> {
+    let Some(name) = app.ranking.kept.name.clone() else { return Ok(()) };
+    let row = |id: &str, label: String, detail: Option<String>| PickItem { id: id.into(), label, detail, icon: None };
+    let items = [
+        row("rank-refresh", app.t("Sıralamayı yenile", "Refresh the ranking"), None),
+        row("rank-sign-out", app.t("Çıkış yap", "Sign out"), Some(app.t("puanın sıralamada kalır", "your score stays in the ranking"))),
+        row("rank-leave", app.t("Sıralamadan ayrıl", "Leave the ranking"), Some(app.t("sunucudaki puanın silinir", "your score on the server is deleted"))),
+        row("rank-privacy", app.t("Gizlilik", "Privacy"), Some(app.t("ne gönderilir, ne saklanır", "what is sent and kept"))),
+    ];
+    host::pick(&format!("@{name}"), &items).map_or(Ok(()), |picked| command(app, &picked))
+}
+
 fn choose_track(app: &mut App) -> Result<(), String> {
     let row = |id: &str, label: String| PickItem { id: id.into(), label, detail: None, icon: None };
     let mut items = vec![row("all", app.t("Hepsi", "All of them"))];
@@ -323,113 +371,153 @@ fn choose_track(app: &mut App) -> Result<(), String> {
     app.ranking.kept.track = (picked != "all").then_some(picked);
     app.save_ranking()?;
     load(app)?;
-    host::refresh(VIEW, None);
+    host::refresh(crate::VIEW, None);
     Ok(())
 }
 
-// ---- Questions ----
+// ---- Answers and reports ----
 
-fn ask(app: &mut App, session: &str) -> Result<(), String> {
-    if app.kept.tracks.is_empty() {
-        return Err(app.t("Önce bir roadmap seç", "Choose a roadmap first"));
+/// Notes an answer to a card for the ranking, for who joined it. It's sent
+/// once the explanation shows.
+pub fn note(app: &mut App, card: &CardState, choice: usize) -> Result<(), String> {
+    if app.ranking.kept.name.is_none() {
+        return Ok(());
     }
-    let roadmaps: Vec<_> = app.kept.tracks.iter().map(|c| json!({ "track": c.track, "language": app.language_of(c), "rank": c.rank })).collect();
-    let body = json!({ "roadmaps": roadmaps, "off": app.kept.off });
-    match send_mine(app, "POST", "/questions/next", Some(body))? {
-        (200, body) => {
-            let asked = read(app, &body)?;
-            let state = app.session(session);
-            // Asked for: an exam showing goes on when the user goes back to it.
-            (state.exam, state.ranked) = (None, Some(asked));
-            app.save_sessions()?;
-            crate::show(app, session)
+    let waiting = &mut app.ranking.kept.waiting;
+    waiting.push(Answer { topic: card.topic.clone(), question: card.question.clone(), choice, about_code: card.why == Why::Code, day: store::today() });
+    waiting.drain(..waiting.len().saturating_sub(MOST_WAITING));
+    host::set_timer(SYNC, 1, false);
+    app.save_ranking()
+}
+
+/// A window opened, or an agent began: sends what still waits, and looks for
+/// what was learned in another editor since.
+pub fn wake(app: &App) {
+    let fresh = app.ranking.fetched.is_some_and(|at| store::now().saturating_sub(at) < FRESH);
+    if app.ranking.kept.name.is_some() && !fresh {
+        host::set_timer(SYNC, 2, false);
+    }
+}
+
+/// The timer: sends what waits, and tries again later when that can't be done now.
+pub fn sync(app: &mut App) -> Result<(), String> {
+    if app.ranking.kept.name.is_none() {
+        return Ok(());
+    }
+    match send_waiting(app).and_then(|moved_alike| if moved_alike && app.ranking.fetched.is_some() { Ok(()) } else { fetch(app) }) {
+        Ok(()) => {}
+        // The session has ended: the user should know.
+        Err(e) if app.ranking.kept.name.is_none() => return Err(e),
+        Err(_) => host::set_timer(SYNC, AGAIN, false),
+    }
+    // The view loads the new places when it's drawn.
+    app.ranking.shown = None;
+    host::refresh(crate::VIEW, None);
+    Ok(())
+}
+
+/// Takes over the server's notes of what the user knows. Only once nothing
+/// waits to be sent: they have it all then.
+fn fetch(app: &mut App) -> Result<(), String> {
+    let (status, body) = send_mine(app, "GET", "/me/progress", None)?;
+    if status != 200 {
+        return Err(unexpected(app, status));
+    }
+    let known: Known = read(app, &body)?;
+    app.ranking.fetched = Some(store::now());
+    let mut changed = false;
+    for topic in known.topics {
+        let theirs = TopicProgress { step: topic.step, last: topic.last, up: topic.up, level: topic.level, questions: topic.questions.into_iter().map(|q| (q.id, Asked { known: q.known, day: q.day })).collect() };
+        if app.kept.progress.of(&topic.id) != theirs {
+            app.kept.progress.topics.insert(topic.id, theirs);
+            changed = true;
         }
-        (204, _) => {
-            host::notify(Tone::Normal, &app.t("Bugünlük sıralama sorusu kalmadı", "No more ranking questions for today"), Some(&app.t("Tekrarların günü gelince yeniden sorulur.", "Repeats come back on their day.")));
+    }
+    if changed {
+        app.save_kept()?;
+        crate::progressed(app);
+    }
+    Ok(())
+}
+
+/// Whether every answer moved its topic to where it is here.
+fn send_waiting(app: &mut App) -> Result<bool, String> {
+    let mut alike = app.ranking.kept.brought;
+    if !app.ranking.kept.brought {
+        let topics = app.kept.progress.topics.iter().map(|(id, t)| {
+            let questions: Vec<_> = t.questions.iter().map(|(id, q)| json!({ "id": id, "known": q.known, "day": q.day })).collect();
+            json!({ "id": id, "step": t.step, "level": t.level, "last": t.last, "up": t.up, "questions": questions })
+        });
+        let body = json!({ "topics": topics.collect::<Vec<_>>() });
+        match send_mine(app, "POST", "/me/progress", Some(body))?.0 {
+            // The answers that wait are in it.
+            204 => app.ranking.kept.waiting.clear(),
+            status => return Err(unexpected(app, status)),
+        }
+        app.ranking.kept.brought = true;
+        app.save_ranking()?;
+    }
+    while let Some(answer) = app.ranking.kept.waiting.first().cloned() {
+        let body = serde_json::to_value(&answer).map_err(|e| e.to_string())?;
+        match send_mine(app, "POST", "/answers", Some(body))? {
+            (200, body) => alike &= read::<Moved>(app, &body)?.to == app.kept.progress.of(&answer.topic).step,
+            // A question the server doesn't have (any more) can't count.
+            (400 | 404, _) => {}
+            (status, _) => return Err(unexpected(app, status)),
+        }
+        app.ranking.kept.waiting.remove(0);
+        app.save_ranking()?;
+    }
+    Ok(alike)
+}
+
+/// Something is wrong with the question asked now: asks what, and tells
+/// the server. It has the user's name only if they joined the ranking.
+pub fn report(app: &App) -> Result<(), String> {
+    let question = match (&app.exam, &app.card) {
+        (Some(ninja::Shown::Question { question, .. }), _) => question.clone(),
+        (None, Some(card)) => card.question.clone(),
+        _ => return Ok(()),
+    };
+    let Some(note) = host::ask_input(&app.t("Bu soruda yanlış olan ne? (kısaca yaz)", "What's wrong with this question? (a few words)"), "", false) else { return Ok(()) };
+    let note: String = note.trim().chars().take(1000).collect();
+    if note.chars().count() < 3 {
+        return Err(app.t("Şikayet gönderilmedi: ne olduğunu birkaç kelimeyle yaz", "Not sent: say what's wrong in a few words"));
+    }
+    let body = json!({ "question": question, "note": note, "language": if app.turkish() { "tr" } else { "en" } });
+    match send(app, "POST", "/reports", host::secret_get(KEY).as_deref(), Some(body))?.0 {
+        204 => {
+            host::notify(Tone::Success, &app.t("Şikayetin iletildi, teşekkürler", "Your report was sent, thank you"), Some(&app.t("Soru düzeltilirse güncellemeyle sana da gelir.", "If the question is fixed, you get it with an update.")));
             Ok(())
         }
-        (status, _) => Err(unexpected(app, status)),
+        404 => Err(app.t("Sunucu bu soruyu tanımıyor. Soruları güncelle.", "The server doesn't know this question. Update the questions.")),
+        status => Err(unexpected(app, status)),
     }
 }
 
-/// A click on the card of a ranking question.
-pub fn answered(app: &mut App, session: &str, choice: &str) -> Result<(), String> {
-    if choice == MORE {
-        return ask(app, session);
-    }
-    if choice == LATER {
-        // It stays open on the server, and comes first the next time.
-        app.session(session).ranked = None;
-        app.save_sessions()?;
-        return crate::show(app, session);
-    }
-    let Some(picked) = choice.strip_prefix(OPTION).and_then(|n| n.parse::<usize>().ok()) else { return Ok(()) };
-    let Some(asked) = app.session(session).ranked.clone().filter(Asked::waiting) else { return Ok(()) };
-    match send_mine(app, "POST", &format!("/questions/{}/answer", asked.id), Some(json!({ "choice": picked })))? {
-        (200, body) => {
-            let answer = read(app, &body)?;
-            app.session(session).ranked = Some(Asked { answer: Some((picked, answer)), ..asked });
-            app.save_sessions()?;
-            // The view loads the new places when it's drawn.
-            app.ranking.shown = None;
-            host::refresh(VIEW, None);
-            crate::show(app, session)
-        }
-        // Answered already, perhaps on another computer.
-        (404 | 409, _) => ask(app, session),
-        (status, _) => Err(unexpected(app, status)),
+// ---- In the view ----
+
+/// The row the ranking opens under.
+pub fn head(app: &App) -> TreeItem {
+    let mine = app.ranking.shown.as_ref().and_then(|s| s.mine.as_ref()).filter(|m| m.score > 0);
+    let detail = match (&app.ranking.kept.name, mine) {
+        (_, Some(m)) => app.t(&format!("{}. sıra", m.place), &format!("place {}", m.place)),
+        (Some(name), None) => format!("@{name}"),
+        (None, _) => app.t("isteğe bağlı", "optional"),
+    };
+    TreeItem {
+        id: ROW.into(),
+        label: app.t("Sıralama", "Ranking"),
+        detail: Some(detail),
+        icon: Some("hash".into()),
+        tone: Tone::Normal,
+        kind: Some(ROW.into()),
+        expandable: true,
+        command: None,
     }
 }
 
-pub fn card(app: &App, asked: &Asked) -> Card {
-    let turkish = app.turkish();
-    let mut text = cards::plain(asked.text.get(turkish));
-    if let Some(code) = &asked.code {
-        text.push_str(&format!("\n\n```\n{code}\n```"));
-    }
-    let choice = |id: &str, label: String, tone| CardChoice { id: id.into(), label, tone };
-    let choices = asked.options.iter().enumerate().map(|(ix, option)| {
-        let (mark, tone) = match &asked.answer {
-            Some((_, answer)) if ix == answer.right_choice => ("✓ ", Tone::Success),
-            Some((picked, _)) if ix == *picked => ("✗ ", Tone::Error),
-            Some(_) => ("", Tone::Muted),
-            None => ("", Tone::Normal),
-        };
-        choice(&format!("{OPTION}{ix}"), format!("{mark}{}", option.get(turkish)), tone)
-    });
-    let note = asked.answer.as_ref().map(|(_, answer)| {
-        let head = if answer.right { app.t("Doğru.", "Right.") } else { app.t("Yanlış.", "Not quite.") };
-        let points = cards::in_points(app, answer.points.unsigned_abs());
-        let mut parts = Vec::new();
-        match answer.points {
-            1.. => parts.push(format!("**+{points}**")),
-            0 => {}
-            _ => parts.push(format!("**−{points}**")),
-        }
-        if let Some(due) = &answer.due {
-            parts.push(app.t(&format!("Sonraki tekrar: {due}"), &format!("Next repeat: {due}")));
-        }
-        if let Some(url) = answer.docs.first() {
-            parts.push(format!("[{}]({url})", app.t("Resmi doküman", "Official documentation")));
-        }
-        format!("**{head}** {}\n\n{}", cards::plain(answer.why.get(turkish)), parts.join(" · "))
-    });
-    let more = choice(MORE, app.t("Bir sıralama sorusu daha", "Another ranking question"), Tone::Normal);
-    let later = |done: bool| choice(LATER, if done { app.t("Bitti", "Done") } else { app.t("Sonra", "Later") }, Tone::Muted);
-    Card {
-        title: asked.topic.get(turkish).to_string(),
-        detail: Some(app.t("sıralama sorusu", "ranking question")),
-        text,
-        code_title: None,
-        code: vec![],
-        choices: choices.collect(),
-        note,
-        actions: if asked.waiting() { vec![later(false)] } else { vec![more, later(true)] },
-    }
-}
-
-// ---- The view ----
-
+/// What's under it.
 pub fn tree(app: &mut App) -> Vec<TreeItem> {
     // Only who joined is asked for without a click.
     let failed = if app.ranking.kept.name.is_some() && app.ranking.shown.is_none() { load(app).err() } else { None };
@@ -454,10 +542,10 @@ pub fn tree(app: &mut App) -> Vec<TreeItem> {
             0 => app.t("henüz puanın yok", "no points yet"),
             score => format!("{} · {}", app.t(&format!("{}. sıra", m.place), &format!("place {}", m.place)), cards::in_points(app, score)),
         });
-        items.push(row("me", format!("@{name}"), detail, "circle-check", Tone::Success, None));
-        items.push(row("ask", app.t("Sıralama sorusu sor", "Ask me a ranking question"), None, "play", Tone::Normal, Some("rank-ask")));
+        items.push(row("me", format!("@{name}"), detail, "circle-check", Tone::Success, Some("rank-me")));
     } else {
-        items.push(row("join", app.t("GitHub ile katıl", "Join with GitHub"), Some(app.t("yalnızca adın alınır", "only your name is taken")), "link", Tone::Normal, Some("rank-join")));
+        items.push(row("join", app.t("GitHub ile katıl", "Join with GitHub"), Some(app.t("adın ve puanın herkese açık olur", "your name and score become public")), "link", Tone::Normal, Some("rank-join")));
+        items.push(row("privacy", app.t("Gizlilik", "Privacy"), Some(app.t("ne gönderilir, ne saklanır", "what is sent and kept")), "shield-check", Tone::Muted, Some("rank-privacy")));
     }
     if let Some(failed) = failed {
         items.push(row("failed", failed, None, "triangle-alert", Tone::Warning, Some("rank-refresh")));

@@ -1,7 +1,6 @@
 //! An agent's change to a file, cut into pieces small enough to read one by
 //! one, each with its removed and added lines.
 
-use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 
 /// The most lines a piece has; a longer change is cut into several.
@@ -9,14 +8,14 @@ pub const PIECE: usize = 32;
 /// Unchanged lines shown around a change.
 const CONTEXT: usize = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sign {
     Same,
     Added,
     Removed,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Piece {
     /// Its first line in the new text, 1-based: where the file opens.
     pub line: u32,

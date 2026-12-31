@@ -1,6 +1,6 @@
 //! What `tools/build.mjs` writes to `packs/`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -23,6 +23,9 @@ pub struct Index {
     pub packs: Vec<PackInfo>,
     pub ranks: Vec<Rank>,
     pub tracks: Vec<Track>,
+    /// What a topic's points are multiplied by, where the server changed it.
+    #[serde(default)]
+    pub times: HashMap<String, u32>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -102,8 +105,11 @@ impl Index {
     /// What a topic's rank multiplies its points by: Junior 1, Middle 2,
     /// Senior 4. It has the same rank in every roadmap, so it counts alike
     /// whichever are on; the easiest if they ever differ, and 1 for a topic
-    /// no roadmap has any more.
+    /// no roadmap has any more. The server may give one topic another number.
     pub fn times(&self, topic: &str) -> u32 {
+        if let Some(times) = self.times.get(topic) {
+            return *times;
+        }
         let on = |asks: fn(&Track) -> &Vec<String>| self.tracks.iter().any(|t| asks(t).iter().any(|id| id == topic));
         if on(|t| &t.junior) {
             1

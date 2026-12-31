@@ -1,14 +1,13 @@
 # Code Dojo
 
 Learn software development while an AI agent works in your project. Dojo asks you short questions about the code the
-agent writes, and shows what you know on a skill map. In Turkish and English.
+agent writes, and shows what you know in a skill tree. In Turkish and English: click **Dil / Language** in the Dojo view to switch.
 
-![The skill map](docs/screenshots/skill-map.png)
-
-The first version is **Kuana Dojo**, an extension for the [Kuana](https://github.com/berkayakin/kuana-editor) editor.
+The first version is an extension for the [Kuana](https://github.com/berkayakin/kuana-editor) editor.
 VS Code, Zed and Rider are planned. They are not here yet.
 
-No Kuana release can run it yet: it needs a few changes to Kuana, which are in [kuana-changes/](kuana-changes/README.md).
+No Kuana release tells extensions what an agent does. Without that Dojo works, but it can't ask about the agent's code. The
+small change Kuana needs is in [kuana-changes/](kuana-changes/README.md).
 
 ```text
 content/<pack>/pack.json      the pack: its branches, target versions, when it was last checked
@@ -18,7 +17,7 @@ tools/build.mjs               checks everything and writes packs/
 packs/                        what the extension downloads: index.json and one file per pack
 extension/                    the extension: src/ meets Kuana, engine/ has the rules, e2e/ runs the built one
 kuana-changes/                what Dojo needs from Kuana, as a patch
-server/                       the ranking, optional: ASP.NET Core and PostgreSQL
+server/                       the questions, the ranking and the admin panel: ASP.NET Core and PostgreSQL
 ```
 
 ```bash
@@ -37,21 +36,47 @@ cd e2e && cargo test                                # the built extension agains
 ```
 
 Put `extension.toml` and `target/wasm32-wasip2/release/kuana_dojo.wasm` (as `kuana.wasm`) in
-`<Kuana's config folder>/extensions/kuana-dojo/`. Set where packs come from in Settings → Extensions → Kuana Dojo:
-the address of the `packs/` folder. Until it's published, serve it on your computer
-(`python -m http.server 8124 --bind 127.0.0.1 --directory packs`, then `http://127.0.0.1:8124`).
+`<Kuana's config folder>/extensions/kuana-dojo/`. The questions come from <https://dojo.muhammedseker.net/packs>. You can
+set another address in Settings → Extensions → Dojo.
 
 `node tools/try.mjs [folder]` (or `dene.cmd`) does all of that: it opens the Kuana built in `../kuana-editor` with
-the extension, with settings of its own in `.try/`.
+the extension, with settings of its own in `.try/`. Add `--local` to use the packs on your computer.
 
-Progress, packs and the cards showing (with the code on them) stay in the extension's folder on your computer. It
-downloads packs, and asks the ranking server only if you use the ranking.
+## Your code and your privacy
+
+Dojo reads one thing of your work: the files the agent changes. It compares each one with its last version in Git, on your
+computer, to choose a question about the new lines and to show them to you. **The code is never sent anywhere.** It stays in
+memory until the question or Kuana closes, and it is never written to disk.
+
+Dojo does not read your prompts or the agent's answers.
+
+Files with passwords and keys are skipped: `.env`, `*.pem`, `*.key`, `*.pfx`, `id_rsa`, `secrets.json`, .NET user secrets,
+the `.ssh` folder and more. In other files, such as `appsettings.json`, a line that looks like a password or a key shows as
+`…`. This goes by names and shapes, so it is not perfect: it can miss a password with an unusual name, or one that is split
+over several lines. The rules are in [private.rs](extension/engine/src/private.rs).
+
+What stays in the extension's folder on your computer: your progress, your roadmaps and the question packs.
+
+What goes to the server:
+
+- **Everyone:** a request for new questions, once a day. It names the question packs you use, not you. Like every website, the
+  server sees your IP address; its web log keeps addresses for about two weeks.
+- **If you send a report:** the question, the text you write and your language. If you joined the ranking, also who you are.
+- **If you join the ranking:** your GitHub name and account number, your progress in each topic (also from before you
+  joined), and your answers: the question, the option you clicked, the day, and whether the question was about
+  your code. The code itself is not sent.
+
+The [privacy page](https://dojo.muhammedseker.net/privacy/) says how long data is kept and how to delete it.
 
 ## The ranking
 
-The Ranking view is optional. Join with GitHub and compare your score with other developers. We ask GitHub for no
-permissions: we take only your user name and account number, never your code. The server asks its own questions and
-checks the answers, so everyone starts at zero. It is not online yet; see [server/](server/README.md).
+The ranking is optional. Open it under Ranking in the Dojo view, join with GitHub and compare your score with
+other developers. We ask GitHub for no permissions: we take only your user name and account number, never your code.
+After you join, your answers go to the server. It checks them and gives the same points as Dojo. What you
+learned before you join comes in too, from each editor you use. The ranking is at <https://dojo.muhammedseker.net>; see
+[server/](server/README.md).
+
+If a question is wrong, click **Report** under it and say why. This works without joining.
 
 ## Writing questions
 

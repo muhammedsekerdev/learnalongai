@@ -1,43 +1,40 @@
 id = "kuana-dojo"
-name = "Kuana Dojo"
+name = "Dojo"
 version = "0.1.0"
 schema_version = 1
 description = "Learn while an agent codes: questions about the code being written, repeats, and a skill tree. In Turkish and English."
-authors = ["Kuana Dojo"]
+authors = ["muhammedsekerdev"]
 
 [kuana]
 api = "0.2"
-# Hearing agents and showing cards; opening a changed file from a card;
-# opening the browser to join the ranking.
-permissions = ["agent-sessions", "workspace-files", "process"]
+# Hearing which files an agent changed, and reading them; what they were, from
+# Git; opening the browser for documentation and to join the ranking.
+permissions = ["workspace-files", "process"]
 events = ["project-opened", "settings-changed", "agent-started", "agent-edited", "agent-finished"]
 
-# To download question packs, and to the ranking for those who join it. The
-# user's code is sent nowhere.
+# To download question packs, for reports about a question, and for the
+# ranking of those who join it. The user's code is sent nowhere.
 [kuana.allow]
-process = ["explorer", "xdg-open", "open"]
-network = ["raw.githubusercontent.com", "127.0.0.1"]
+process = ["git", "explorer", "xdg-open", "open"]
+network = ["dojo.muhammedseker.net", "127.0.0.1"]
 
 [kuana.views.skills]
 title = "Dojo"
 icon = "check"
 
-[kuana.views.ranking]
-title = "Ranking"
-icon = "hash"
-
 [kuana.commands.choose-track]
 title = "Roadmaps…"
 icon = "settings"
 
-[kuana.commands.show-track]
-title = "Show on the Map"
-
 [kuana.commands.drop-track]
 title = "Stop This Roadmap"
 
+[kuana.commands.speak]
+title = "Türkçe / English"
+icon = "type"
+
 [kuana.commands.language]
-title = "Choose Language…"
+title = "Choose Programming Language…"
 icon = "code-xml"
 
 [kuana.commands.rank]
@@ -46,9 +43,11 @@ title = "Choose Rank…"
 [kuana.commands.ninja]
 title = "Take the Ninja Exam"
 
-[kuana.commands.map]
-title = "Skill Map"
-icon = "folder-tree"
+[kuana.commands.dojo]
+title = "Open or Answer the Question"
+
+[kuana.commands.answer]
+title = "Answer"
 
 [kuana.commands.ask]
 title = "Ask Me Now"
@@ -79,12 +78,11 @@ title = "Join the Ranking"
 [kuana.commands.rank-browser]
 title = "Open the Browser Again"
 
+[kuana.commands.rank-privacy]
+title = "Privacy"
+
 [kuana.commands.rank-cancel]
 title = "Cancel the Sign-in"
-
-[kuana.commands.rank-ask]
-title = "Ask Me a Ranking Question"
-icon = "play"
 
 [kuana.commands.rank-track]
 title = "Choose the Ranking's Roadmap…"
@@ -94,6 +92,9 @@ icon = "folder-tree"
 title = "Refresh the Ranking"
 icon = "refresh-cw"
 
+[kuana.commands.rank-me]
+title = "My Place in the Ranking…"
+
 [kuana.commands.rank-sign-out]
 title = "Sign Out of the Ranking"
 
@@ -102,28 +103,24 @@ title = "Leave the Ranking and Delete My Data…"
 icon = "trash"
 
 [[kuana.menus]]
-place = "view-toolbar:ranking"
-command = "rank-ask"
-
-[[kuana.menus]]
-place = "view-toolbar:ranking"
+place = "view-item:skills"
 command = "rank-track"
+when = "kind == 'ranking'"
 
 [[kuana.menus]]
-place = "view-toolbar:ranking"
+place = "view-item:skills"
 command = "rank-refresh"
+when = "kind == 'ranking'"
 
 [[kuana.menus]]
-place = "view-toolbar:ranking"
+place = "view-item:skills"
 command = "rank-sign-out"
+when = "kind == 'ranking'"
 
 [[kuana.menus]]
-place = "view-toolbar:ranking"
+place = "view-item:skills"
 command = "rank-leave"
-
-[[kuana.menus]]
-place = "view-toolbar:skills"
-command = "map"
+when = "kind == 'ranking'"
 
 [[kuana.menus]]
 place = "view-toolbar:skills"
@@ -135,7 +132,7 @@ command = "choose-track"
 
 [[kuana.menus]]
 place = "view-toolbar:skills"
-command = "language"
+command = "speak"
 
 [[kuana.menus]]
 place = "view-toolbar:skills"
@@ -144,11 +141,6 @@ command = "update"
 [[kuana.menus]]
 place = "view-toolbar:skills"
 command = "all-on"
-
-[[kuana.menus]]
-place = "view-item:skills"
-command = "show-track"
-when = "kind == 'track'"
 
 [[kuana.menus]]
 place = "view-item:skills"
@@ -185,25 +177,21 @@ place = "view-item:skills"
 command = "turn-on"
 when = "kind == 'topic-off' || kind == 'branch-off'"
 
-[kuana.status.dojo]
-command = "map"
+[kuana.panels.question]
+title = "Dojo"
 
-[kuana.settings.language]
-title = "Language"
-description = "What questions and cards are written in."
-type = "enum"
-values = ["tr", "en"]
-default = "tr"
+[kuana.status.dojo]
+command = "dojo"
 
 [kuana.settings.questions]
 title = "Ask while an agent works"
-description = "A question on a card after each prompt. Off: only when you ask for one."
+description = "A question after each prompt, about the code when there is something to ask. Off: only when you ask for one."
 type = "boolean"
 default = true
 
-[kuana.settings.show-changes]
-title = "Read the changes"
-description = "When the agent is done, go through what it changed, old and new, piece by piece."
+[kuana.settings.announce]
+title = "Tell me when a question is ready"
+description = "Off: only the status bar shows it."
 type = "boolean"
 default = true
 
@@ -211,10 +199,10 @@ default = true
 title = "Where packs come from"
 description = "The address of the packs folder (index.json and the packs)."
 type = "string"
-default = ""
+default = "https://dojo.muhammedseker.net/packs"
 
 [kuana.settings.server]
-title = "Ranking server"
-description = "The address of the ranking server. Nothing is sent to it until you join or look at the ranking."
+title = "Dojo server"
+description = "Where the ranking and reports about questions go. Nothing is sent until you join the ranking or report a question."
 type = "string"
-default = ""
+default = "https://dojo.muhammedseker.net"
