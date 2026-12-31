@@ -4,38 +4,111 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LearnAlongAI</title>
-  <link rel="stylesheet" href="learnalongai.css?v=1">
-  <script src="language.js?v=4"></script>
-  <script src="ranking.js?v=4" type="module"></script>
+  <link rel="icon" href="/art/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/learnalongai.css?v=6">
+  <script src="/language.js?v=6"></script>
+  <script src="/sample.js?v=6" type="module"></script>
+  <script src="/ranking.js?v=6" type="module"></script>
 </head>
 <body>
+  <header class="bar"><div class="inside">
+    <a class="brand" href="/"><img src="/art/logo.svg" alt="">LearnAlongAI</a>
+    <nav class="links">
+      <a href="/#ranking"><span class="say" lang="tr">Sıralama</span><span class="say" lang="en">Ranking</span></a>
+      <a href="/privacy/"><span class="say" lang="tr">Gizlilik</span><span class="say" lang="en">Privacy</span></a>
+      <a href="https://github.com/muhammedsekerdev/learnalongai">GitHub</a>
+    </nav>
+    <button id="language" type="button" class="soft teal"><svg class="tile" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="8"/><path transform="translate(5 5) scale(.75)" d="M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17zM3.500 12h17M12 3.500c4.500 5 4.500 12 0 17M12 3.500c-4.500 5-4.500 12 0 17"/></svg><span></span></button>
+  </div></header>
   <main>
-    <div class="top"><a class="brand" href="/">LearnAlongAI</a><button id="language" type="button" class="soft teal"><svg class="tile" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="8"/><path transform="translate(5 5) scale(.75)" d="M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17zM3.500 12h17M12 3.500c4.500 5 4.500 12 0 17M12 3.500c-4.500 5-4.500 12 0 17"/></svg><span></span></button></div>
-    <section class="panel gold">
-      <div class="hero">
-        <svg class="shield" viewBox="0 0 52 52" aria-hidden="true"><path class="plate" d="M26 5l17 6v14c0 11-7 18-17 22C16 43 9 36 9 25V11z"/><path transform="translate(15.200 14) scale(.9)" d="M4 18l8 5 8-5M4 11.500l8 5 8-5M4 5l8 5 8-5"/></svg>
-        <div>
-          <h1><span class="say" lang="tr">Sıralama</span><span class="say" lang="en">Ranking</span></h1>
-          <p>
-            <span class="say" lang="tr">Yapay zekâ kod yazarken öğrenen geliştiriciler. Puanlar, çalışırken gelen hazır sorulara verilen cevaplardan gelir.</span>
-            <span class="say" lang="en">Developers who learn while an AI agent writes code. The points come from the ready-made questions they answer while they work.</span>
-          </p>
+    <div class="welcome"><div class="inside">
+      <div>
+        <h1><span class="say" lang="tr">Yapay zekâ kodunu yazarken öğren</span><span class="say" lang="en">Learn while AI writes your code</span></h1>
+        <p class="lead"><span class="say" lang="tr">LearnAlongAI, yapay zekâ çalışırken sana yazdığı kodla ilgili kısa sorular sorar. Sorular önceden hazırlanmıştır, yapay zekâya sorulmaz.</span><span class="say" lang="en">While AI works, LearnAlongAI asks you short questions about the code it writes. The questions are written beforehand; no AI is asked for them.</span></p>
+        <div class="actions">
+          <a class="button first" href="#ranking"><span class="say" lang="tr">Sıralamayı gör</span><span class="say" lang="en">See the ranking</span></a>
+          <a class="button" href="https://github.com/muhammedsekerdev/learnalongai"><span class="say" lang="tr">GitHub'da incele</span><span class="say" lang="en">View on GitHub</span></a>
         </div>
+        <dl class="counts" id="counts" hidden>
+          <div><dt><span class="say" lang="tr">hazır soru</span><span class="say" lang="en">ready-made questions</span></dt><dd id="count-questions"></dd></div>
+          <div><dt><span class="say" lang="tr">konu</span><span class="say" lang="en">topics</span></dt><dd id="count-topics"></dd></div>
+          <div><dt><span class="say" lang="tr">roadmap</span><span class="say" lang="en">roadmaps</span></dt><dd id="count-tracks"></dd></div>
+        </dl>
+      </div>
+      <!-- Starts with a real question of the .NET pack, ef-core.quiz: n-plus-one. The server gives the others. -->
+      <section class="sample violet" id="sample" aria-labelledby="sample-text">
+        <div class="picks" id="pick-track" role="group" aria-label="Roadmap">
+          <button type="button" class="violet" value="dotnet" aria-pressed="true"><img src="/art/dotnet.svg" alt="">.NET</button>
+          <button type="button" class="coral" value="laravel" aria-pressed="false"><img src="/art/laravel.svg" alt="">PHP Laravel</button>
+          <button type="button" class="yellow" value="python" aria-pressed="false"><img src="/art/python.svg" alt="">Python</button>
+          <button type="button" class="cyan" value="go" aria-pressed="false"><img src="/art/go.svg" alt="">Go</button>
+          <button type="button" class="blue" value="sql" aria-pressed="false"><img src="/art/sql.svg" alt="">SQL</button>
+          <button type="button" class="green" value="software-architect" aria-pressed="false"><img src="/art/software-architect.svg" alt=""><span class="say" lang="tr">Yazılım Mimarı</span><span class="say" lang="en">Software Architect</span></button>
+          <button type="button" class="pink" value="backend" aria-pressed="false"><img src="/art/backend.svg" alt="">Backend</button>
+        </div>
+        <div class="picks ranks" id="pick-rank" role="group" aria-label="Junior, Middle, Senior">
+          <button type="button" class="bronze" value="junior" aria-pressed="true">Junior</button>
+          <button type="button" class="silver" value="middle" aria-pressed="false">Middle</button>
+          <button type="button" class="gold" value="senior" aria-pressed="false">Senior</button>
+        </div>
+        <div class="question">
+          <header>
+            <img id="sample-art" src="/art/dotnet.svg" alt="">
+            <div><strong id="sample-topic"><span class="say" lang="tr">İlişkili veri ve N+1</span><span class="say" lang="en">Related data and N+1</span></strong><small><span class="say" lang="tr">örnek soru, cevaplayabilirsin</span><span class="say" lang="en">a sample question, try it</span></small></div>
+          </header>
+          <pre id="sample-code"><code>foreach (var b in db.Blogs.ToList())
+    db.Posts.Where(p => p.BlogId == b.Id).ToList();</code></pre>
+          <h2 id="sample-text" aria-live="polite"><span class="say" lang="tr">Üç blog varsa bu kod veritabanına kaç sorgu gönderir?</span><span class="say" lang="en">With three blogs, how many queries does this code send?</span></h2>
+          <div class="choices short" id="choices">
+            <button type="button"><i class="blue">A</i><span>1</span></button>
+            <button type="button"><i class="violet">B</i><span>3</span></button>
+            <button type="button" data-right><i class="teal">C</i><span>4</span></button>
+          </div>
+          <div aria-live="polite"><p class="told" id="told" hidden><strong id="verdict"></strong> <span id="why"><span class="say" lang="tr">Bloglar için 1, her blog için 1 sorgu: 1 + 3. Bu N+1 problemidir, 1000 blogda 1001 sorgu olur.</span><span class="say" lang="en">One for the blogs and one for each blog: 1 + 3. That is the N+1 problem, and 1000 blogs make 1001 queries.</span></span></p></div>
+        </div>
+        <p class="trouble" id="sample-trouble" role="status" hidden><span class="say" lang="tr">Yeni soru şu an getirilemiyor.</span><span class="say" lang="en">Another question can't be brought right now.</span></p>
+        <button type="button" class="button" id="another"><span class="say" lang="tr">Başka soru</span><span class="say" lang="en">Another question</span></button>
+      </section>
+    </div></div>
+
+    <section class="inside part" id="ranking">
+      <h2><span class="say" lang="tr">Sıralama</span><span class="say" lang="en">Ranking</span></h2>
+      <p class="lead"><span class="say" lang="tr">Puanlar, çalışırken gelen hazır sorulara verilen cevaplardan gelir. Bir roadmap seç, o alandaki sıralamayı gör ya da birini GitHub adıyla ara.</span><span class="say" lang="en">The points come from the ready-made questions developers answer while they work. Choose a roadmap to see its ranking, or search for someone by their GitHub name.</span></p>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Roadmap"></div>
+      <div class="board orange" id="board" role="tabpanel" tabindex="0">
+        <div class="head"><h3 id="title"></h3><input id="find" type="search" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <ol class="best" id="best"></ol>
+        <table id="rest" hidden>
+          <thead><tr>
+            <th>#</th>
+            <th><span class="say" lang="tr">Geliştirici</span><span class="say" lang="en">Developer</span></th>
+            <th class="reach"></th>
+            <th class="number"><span class="say" lang="tr">Puan</span><span class="say" lang="en">Score</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="note" class="note" aria-live="polite"></p>
       </div>
     </section>
-    <section class="panel list">
-      <label>Roadmap <select id="track"></select></label>
-      <table>
-        <thead><tr>
-          <th class="place">#</th>
-          <th><span class="say" lang="tr">Geliştirici</span><span class="say" lang="en">Developer</span></th>
-          <th class="number"><span class="say" lang="tr">Puan</span><span class="say" lang="en">Score</span></th>
-        </tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <p id="note" class="dim" aria-live="polite"></p>
+
+    <section class="inside part" id="how">
+      <h2><span class="say" lang="tr">Nasıl çalışır?</span><span class="say" lang="en">How it works</span></h2>
+      <ol class="steps">
+        <li><img src="/art/code.svg" alt=""><h3><span class="say" lang="tr">Yapay zekâ kod yazar</span><span class="say" lang="en">AI writes code</span></h3><p><span class="say" lang="tr">LearnAlongAI yalnızca yapay zekânın değiştirdiği dosyaları okur ve bunu senin bilgisayarında yapar.</span><span class="say" lang="en">LearnAlongAI reads only the files the AI changed, and does it on your own computer.</span></p></li>
+        <li><img src="/art/gem-half.svg" alt=""><h3><span class="say" lang="tr">Bir soru gelir</span><span class="say" lang="en">A question comes</span></h3><p><span class="say" lang="tr">O kodla ilgili, önceden hazırlanmış bir soru çıkar. Cevaplayınca doğrusunu ve nedenini görürsün.</span><span class="say" lang="en">It's about that code and was written beforehand. Once you answer, you see the right option and why.</span></p></li>
+        <li><img src="/art/gem-done.svg" alt=""><h3><span class="say" lang="tr">Konu yeşile döner</span><span class="say" lang="en">The topic turns green</span></h3><p><span class="say" lang="tr">Bildiğin konu aralıklarla yeniden sorulur. Sekiz doğru cevapla tamamlanır.</span><span class="say" lang="en">What you know is asked again after some days. Eight right answers complete a topic.</span></p></li>
+      </ol>
+      <div class="side">
+        <img src="/art/safe.svg" alt="">
+        <div><h2><span class="say" lang="tr">Kodun bize gelmez</span><span class="say" lang="en">Your code never reaches us</span></h2><p><span class="say" lang="tr">Yazdığın promptlar ve yapay zekânın yanıtları okunmaz, <code>.env</code> gibi gizli dosyalar atlanır. Sıralamaya katılmak isteğe bağlıdır.</span><span class="say" lang="en">Your prompts and the AI's answers aren't read, and private files such as <code>.env</code> are skipped. Joining the ranking is optional.</span></p></div>
+        <a class="button" href="/privacy/"><span class="say" lang="tr">Gizlilik sayfası</span><span class="say" lang="en">Privacy page</span></a>
+      </div>
     </section>
-    <p class="small"><a href="/privacy/"><span class="say" lang="tr">Gizlilik</span><span class="say" lang="en">Privacy</span></a></p>
   </main>
+  <footer class="foot"><div class="inside">
+    <a class="brand" href="/"><img src="/art/logo.svg" alt="">LearnAlongAI</a>
+    <a href="/privacy/"><span class="say" lang="tr">Gizlilik</span><span class="say" lang="en">Privacy</span></a>
+    <a href="https://github.com/muhammedsekerdev/learnalongai"><span class="say" lang="tr">GitHub'da açık kaynak</span><span class="say" lang="en">Open source on GitHub</span></a>
+  </div></footer>
 </body>
 </html>

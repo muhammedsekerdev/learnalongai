@@ -16,7 +16,13 @@ public interface ICatalog
 
     /// <summary>What a topic's rank multiplies its points by: Junior 1, Middle 2, Senior 4.</summary>
     int Times(string topic);
+
+    /// <summary>A topic's choice questions, whole.</summary>
+    IReadOnlyList<Sample> SamplesOf(string topic);
 }
+
+/// <summary>A question with all that's shown of it, as in the packs.</summary>
+public sealed record Sample(string Id, Both Topic, int Level, Both Text, string? Code, string? Since, IReadOnlyList<Both> Options, int Answer, Both Why);
 
 public interface IGitHub
 {
@@ -57,6 +63,9 @@ public interface IAppStore
 
     /// <summary>The best players by the points of <paramref name="topics"/>, or of all when null.</summary>
     Task<IReadOnlyList<Standing>> Best(IReadOnlyCollection<string>? topics, int count, CancellationToken stop);
+
+    /// <summary>The players with <paramref name="name"/> in their names, whichever case, with their places among everyone.</summary>
+    Task<IReadOnlyList<Standing>> Find(string name, IReadOnlyCollection<string>? topics, int count, CancellationToken stop);
 
     /// <summary>One player's place; none when they aren't in the ranking.</summary>
     Task<Standing?> StandingOf(long playerId, IReadOnlyCollection<string>? topics, CancellationToken stop);

@@ -113,7 +113,7 @@ function signIn() {
   $('page').replaceChildren(
     h('h1', say('Yönetim paneli', 'Admin panel')),
     h('p', say('Bu panel yalnızca LearnAlongAI\'ın sahibine açık.', "This panel is only for LearnAlongAI's owner.")),
-    h('p', h('a', { href: '/admin/sign-in' }, say('GitHub ile gir', 'Sign in with GitHub'))));
+    h('p', h('a.button.first', { href: '/admin/sign-in' }, say('GitHub ile gir', 'Sign in with GitHub'))));
 }
 
 const page = (...nodes) => $('page').replaceChildren(...nodes.flat());

@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SignInService>().AddScoped<AnswerService>().AddScoped<RankingService>()
-    .AddScoped<BankService>().AddScoped<GlossaryService>();
+    .AddScoped<SampleService>().AddScoped<BankService>().AddScoped<GlossaryService>();
 
 builder.Services.AddAuthentication(SessionAuth.Scheme).AddScheme<SessionAuthOptions, SessionAuth>(SessionAuth.Scheme, null);
 builder.Services.AddAuthorization();
@@ -47,7 +47,7 @@ app.UseStatusCodePages();
 app.Use((http, next) =>
 {
     http.Response.Headers.ContentSecurityPolicy =
-        "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src https://avatars.githubusercontent.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+        "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' https://avatars.githubusercontent.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
     http.Response.Headers.XContentTypeOptions = "nosniff";
     // The sign-in's address must not reach another site.
     http.Response.Headers["Referrer-Policy"] = "no-referrer";

@@ -4,19 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gizlilik / Privacy · LearnAlongAI</title>
-  <link rel="stylesheet" href="/learnalongai.css?v=1">
-  <script src="/language.js?v=4"></script>
+  <link rel="icon" href="/art/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/learnalongai.css?v=6">
+  <script src="/language.js?v=6"></script>
 </head>
 <body>
+  <header class="bar"><div class="inside">
+    <a class="brand" href="/"><img src="/art/logo.svg" alt="">LearnAlongAI</a>
+    <nav class="links">
+      <a href="/#ranking"><span class="say" lang="tr">Sıralama</span><span class="say" lang="en">Ranking</span></a>
+      <a href="/privacy/" aria-current="page"><span class="say" lang="tr">Gizlilik</span><span class="say" lang="en">Privacy</span></a>
+      <a href="https://github.com/muhammedsekerdev/learnalongai">GitHub</a>
+    </nav>
+    <button id="language" type="button" class="soft teal"><svg class="tile" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="8"/><path transform="translate(5 5) scale(.75)" d="M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17zM3.500 12h17M12 3.500c4.500 5 4.500 12 0 17M12 3.500c-4.500 5-4.500 12 0 17"/></svg><span></span></button>
+  </div></header>
 <main class="text">
-<div class="top"><a class="brand" href="/">LearnAlongAI</a><button id="language" type="button" class="soft teal"><svg class="tile" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="8"/><path transform="translate(5 5) scale(.75)" d="M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17zM3.500 12h17M12 3.500c4.500 5 4.500 12 0 17M12 3.500c-4.500 5-4.500 12 0 17"/></svg><span></span></button></div>
-
 <article class="say" lang="tr">
   <h1>Gizlilik</h1>
   <p class="dim">Son güncelleme: 31 Aralık 2026</p>
   <p>LearnAlongAI, yapay zekâ kod yazarken sana sorular sorar. Bu sayfa LearnAlongAI'ın neyi okuduğunu, neyi gönderdiğini, neyi sakladığını ve nasıl sildireceğini anlatır.</p>
   <ul>
-    <li>LearnAlongAI, işinden yalnızca yapay zekânın değiştirdiği kodu okur. Kodun <strong>bize gelmez</strong>.</li>
+    <li>LearnAlongAI, işinden yalnızca yapay zekânın değiştirdiği dosyaları okur. Kodun <strong>bize gelmez</strong>.</li>
     <li>Sıralama isteğe bağlıdır. Katılmazsan cevapların bilgisayarında kalır.</li>
     <li>Reklam ve izleme yok. Verini satmayız.</li>
   </ul>
@@ -59,7 +67,7 @@
 
   <h2>Aradaki hizmetler</h2>
   <ul>
-    <li><strong>GitHub:</strong> giriş orada yapılır. Ana sayfadaki profil resimleri de GitHub'dan yüklenir, bu yüzden sayfayı açtığında GitHub IP adresini görür. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Gizlilik bildirimi</a></li>
+    <li><strong>GitHub:</strong> giriş orada yapılır. Ana sayfadaki profil resimleri de GitHub'dan yüklenir, bu yüzden sayfayı açtığında GitHub IP adresini görür. Claude eklentisinde giriş yaparsan profil fotoğrafın da GitHub'dan (<code>avatars.githubusercontent.com</code>) doğrudan bilgisayarına indirilir ve panelde gösterilir. O istekte GitHub Id'n bulunur ve GitHub IP adresini görür. Fotoğraf sunucumuza gönderilmez. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Gizlilik bildirimi</a></li>
     <li><strong>Cloudflare:</strong> sitenin önünde durur. Bütün istekler onun üzerinden geçer. <a href="https://www.cloudflare.com/privacypolicy/">Gizlilik bildirimi</a></li>
     <li><strong>DigitalOcean:</strong> sunucuyu barındırır. Sunucu Almanya'da, Frankfurt'tadır. <a href="https://www.digitalocean.com/legal/privacy-policy">Gizlilik bildirimi</a></li>
   </ul>
@@ -97,7 +105,7 @@
   <p class="dim">Last updated: 31 December 2026</p>
   <p>LearnAlongAI asks you questions while an AI agent writes code. This page says what LearnAlongAI reads, what it sends, what it keeps and how to delete it.</p>
   <ul>
-    <li>Of your work, LearnAlongAI reads only the code the agent changes. Your code <strong>never reaches us</strong>.</li>
+    <li>Of your work, LearnAlongAI reads only the files the agent changes. Your code <strong>never reaches us</strong>.</li>
     <li>The ranking is optional. If you don't join, your answers stay on your computer.</li>
     <li>No ads and no tracking. We don't sell your data.</li>
   </ul>
@@ -140,7 +148,7 @@
 
   <h2>Services in between</h2>
   <ul>
-    <li><strong>GitHub:</strong> you sign in there. The profile pictures on the home page also come from GitHub, so GitHub sees your IP address when you open that page. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Privacy statement</a></li>
+    <li><strong>GitHub:</strong> you sign in there. The profile pictures on the home page also come from GitHub, so GitHub sees your IP address when you open that page. If you sign in within the Claude plugin, your own picture is also downloaded from GitHub (<code>avatars.githubusercontent.com</code>), straight to your computer, and shown in the panel. That request has your GitHub ID in it, and GitHub sees your IP address. The picture isn't sent to our server. <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Privacy statement</a></li>
     <li><strong>Cloudflare:</strong> stands in front of the site. All requests go through it. <a href="https://www.cloudflare.com/privacypolicy/">Privacy statement</a></li>
     <li><strong>DigitalOcean:</strong> hosts the server, which is in Frankfurt, Germany. <a href="https://www.digitalocean.com/legal/privacy-policy">Privacy statement</a></li>
   </ul>
@@ -172,7 +180,11 @@
   <h2>Contact</h2>
   <p>To ask what we keep about you, or to have it corrected or deleted, <a href="https://github.com/muhammedsekerdev/learnalongai/issues">open an issue on GitHub</a>. <strong>Everyone can see</strong> what you write there, so don't write private information.</p>
 </article>
-
 </main>
+  <footer class="foot"><div class="inside">
+    <a class="brand" href="/"><img src="/art/logo.svg" alt="">LearnAlongAI</a>
+    <a href="/privacy/"><span class="say" lang="tr">Gizlilik</span><span class="say" lang="en">Privacy</span></a>
+    <a href="https://github.com/muhammedsekerdev/learnalongai"><span class="say" lang="tr">GitHub'da açık kaynak</span><span class="say" lang="en">Open source on GitHub</span></a>
+  </div></footer>
 </body>
 </html>

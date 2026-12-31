@@ -1,12 +1,14 @@
 :root { --bad: var(--red); --good: var(--green); }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; background: var(--page); }
-.grow { flex: 1; }
+.bar .inside { flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+.bar .brand { margin-right: 16px; }
+#language { margin-left: auto; }
 nav { display: flex; flex-wrap: wrap; gap: 4px; }
-nav button { border-color: transparent; padding: 6px 12px; }
-nav button[aria-current=page] { border-color: var(--main); color: var(--main); }
-header > button:not(.soft) { padding: 4px 12px; font-size: 14px; }
-main.wide { max-width: 1040px; padding: 24px 20px 80px; }
-h1 { font-size: 24px; margin: 0 0 4px; }
+nav button { border-color: transparent; padding: 6px 12px; color: var(--dim); font-size: 15px; }
+nav button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+nav button[aria-current=page] { color: var(--main); border-color: color-mix(in srgb, var(--main) 50%, transparent); background: color-mix(in srgb, var(--main) 13%, transparent); font-weight: 600; }
+#sign-out { min-height: 38px; padding: 4px 12px; font-size: 14px; }
+main.wide { width: 100%; max-width: 1120px; margin: 0 auto; padding: 36px 24px 80px; }
+h1 { font-size: 30px; margin: 0 0 6px; }
 h2 { font-size: 18px; margin: 28px 0 8px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .filters label { display: flex; align-items: center; gap: 6px; }
@@ -16,16 +18,21 @@ input[type=number] { width: 84px; }
 textarea { width: 100%; resize: vertical; field-sizing: content; min-height: 44px; }
 textarea.mono, pre { font: 14px/1.5 ui-monospace, monospace; }
 :focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
-.card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 10px 0; background: var(--panel); overflow-wrap: anywhere; }
+.card { border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 12px 0; background: var(--panel); overflow-wrap: anywhere; }
 .card p { margin: 4px 0; }
 .card pre { overflow-x: auto; margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--deep); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .row > .text { flex: 1 1 260px; }
+.card > .row:not(:first-child) { margin-top: 14px; }
 .tag { display: inline-block; font-size: 13px; border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; color: var(--dim); }
 .tag.bad { color: var(--bad); border-color: currentColor; }
 .tag.good { color: var(--good); border-color: currentColor; }
 .quote { border-left: 3px solid var(--main); padding-left: 12px; white-space: pre-wrap; }
-button.small { padding: 4px 12px; color: inherit; }
+button.small, button.main { padding: 6px 14px; }
+button.small { color: inherit; }
+button.small:not(:disabled):hover { border-color: var(--main); }
+button.main:not(:disabled) { color: #fff; border-color: transparent; background: #6d4fd0; }
+button.main:not(:disabled):hover { background: #5d41ba; }
 button:disabled, input:disabled { opacity: .5; cursor: default; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .option { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 10px; align-items: center; margin: 8px 0; }
@@ -41,3 +48,5 @@ td input[type=number] { padding: 4px 8px; }
 #toast { position: fixed; bottom: 20px; left: 50%; translate: -50% 0; max-width: 90vw; background: light-dark(#1d1d1f, #eee); color: light-dark(#fff, #1d1d1f); border-radius: 8px; padding: 10px 18px; }
 #toast:empty { display: none; }
 @media (max-width: 720px) { .two, .pair { grid-template-columns: 1fr; } .two > :last-child { order: -1; } .option { grid-template-columns: auto 1fr auto; } .option textarea:nth-of-type(2) { grid-column: 2; } }
+.filters select { max-width: 100%; }
+@media (max-width: 600px) { .bar nav { order: 1; width: 100%; } .bar nav button { padding: 6px 8px; font-size: 14px; } main.wide { padding: 28px 16px 64px; } }

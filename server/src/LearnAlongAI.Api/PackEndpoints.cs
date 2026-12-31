@@ -4,7 +4,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace LearnAlongAI.Api;
 
-/// <summary>What every editor uses, in the ranking or not: the question packs, and reports about questions.</summary>
+/// <summary>What everyone uses, in the ranking or not: the question packs, one question to try, and reports about questions.</summary>
 public static class PackEndpoints
 {
     public const string ReportLimit = "report";
@@ -17,6 +17,14 @@ public static class PackEndpoints
             // Kept, but asked about each time: the index names the packs' hashes.
             http.Response.Headers.CacheControl = "no-cache";
             return Results.Bytes(file.Bytes, "application/json", entityTag: new EntityTagHeaderValue($"\"{file.Sha256}\""));
+        });
+
+        // For the site: a whole pack is a lot to download for one question.
+        app.MapGet("/sample", (string? track, string? rank, string? not, SampleService samples, HttpContext http) =>
+        {
+            if (samples.Any(track ?? "", rank ?? "", not) is not { } question) return Results.NotFound();
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(question);
         });
 
         // Without a name unless they're signed in.

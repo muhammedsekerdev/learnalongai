@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using LearnAlongAI.Application;
 using LearnAlongAI.Domain;
 using LearnAlongAI.Infrastructure.Data;
 using LearnAlongAI.Infrastructure.Packs;
@@ -97,6 +98,9 @@ public class AdminTests(Server server) : ServerTest(server)
         Assert.Equal("Yeni \"soru\" %1_?", (string?)after["text"]!["tr"]);
         Assert.Equal((string?)before["text"]!["en"], (string?)after["text"]!["en"]);
         Assert.Equal((int)edit["answer"]!, DotNet[0].Questions.Single(q => q.Id == id).Answer);
+        // The site's question to try is the edited one too.
+        var catalog = Server.Services.GetRequiredService<ICatalog>();
+        Assert.Equal("Yeni \"soru\" %1_?", catalog.SamplesOf(DotNet[0].Id).Single(q => q.Id == id).Text.Tr);
         var found = await admin.GetFromJsonAsync<JsonElement>($"/admin/api/questions?state=Edited&text={Uri.EscapeDataString("\"SORU\" %1_")}");
         Assert.Equal(1, found.GetProperty("total").GetInt32());
 
@@ -110,6 +114,7 @@ public class AdminTests(Server server) : ServerTest(server)
         hide["hidden"] = true;
         await admin.PutAsJsonAsync($"/admin/api/questions/{id}", new { edit = hide });
         Assert.Null(await Downloaded(id));
+        Assert.DoesNotContain(catalog.SamplesOf(DotNet[0].Id), q => q.Id == id);
         await admin.DeleteAsync($"/admin/api/questions/{id}/edit");
         Assert.NotNull(await Downloaded(id));
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync("/admin/api/questions/none", new { edit })).StatusCode);

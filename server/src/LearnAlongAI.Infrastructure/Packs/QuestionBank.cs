@@ -30,6 +30,7 @@ public sealed class QuestionBank(PackSource source, IServiceScopeFactory scopes)
     public IReadOnlyList<TopicInfo> Topics => Now.Infos;
     public PackFile? File(string name) => Now.Files.GetValueOrDefault(name);
     public Topic? Topic(string id) => Now.Topics.GetValueOrDefault(id);
+    public IReadOnlyList<Sample> SamplesOf(string topic) => Now.Samples.GetValueOrDefault(topic, []);
     public int Times(string topic) => Now.Times.GetValueOrDefault(topic, 1);
 
     public IReadOnlyList<Topic> TopicsOf(IReadOnlyList<Roadmap> roadmaps)
@@ -103,6 +104,7 @@ public sealed class QuestionBank(PackSource source, IServiceScopeFactory scopes)
 
         var files = new Dictionary<string, PackFile>();
         var topics = new Dictionary<string, Topic>();
+        var samples = new Dictionary<string, IReadOnlyList<Sample>>();
         var infos = new List<TopicInfo>();
         var times = new Dictionary<string, int>();
         foreach (var info in index["packs"]!.AsArray().Select(p => p!.AsObject()))
@@ -123,8 +125,9 @@ public sealed class QuestionBank(PackSource source, IServiceScopeFactory scopes)
                 count += nodes.Length;
 
                 var read = topic.Deserialize<TopicJson>(QuestionEdit.Json)!;
-                topics.Add(topicId, new Topic(topicId, read.Title, [.. read.Questions.Where(q => q.Kind == "choice")
-                    .Select(q => new Question(q.Id, q.Level, q.Options!, q.Answer))]));
+                var choices = read.Questions.Where(q => q.Kind == "choice").ToList();
+                topics.Add(topicId, new Topic(topicId, read.Title, [.. choices.Select(q => new Question(q.Id, q.Level, q.Options!, q.Answer))]));
+                samples.Add(topicId, [.. choices.Select(q => new Sample(q.Id, read.Title, q.Level, q.Text, q.Code, q.Since, q.Options!, q.Answer, q.Why!))]);
                 var byRank = rankTimes.GetValueOrDefault(topicId, 1);
                 times[topicId] = weights.GetValueOrDefault(topicId, byRank);
                 infos.Add(new TopicInfo(topicId, id, read.Title, nodes.Length, byRank, times[topicId]));
@@ -138,7 +141,7 @@ public sealed class QuestionBank(PackSource source, IServiceScopeFactory scopes)
             .Select(w => KeyValuePair.Create(w.Key, (JsonNode?)JsonValue.Create(w.Value))));
         files.Add("index", Pack(index));
 
-        return new Shown(files.ToFrozenDictionary(), topics.ToFrozenDictionary(), times.ToFrozenDictionary(), infos,
+        return new Shown(files.ToFrozenDictionary(), topics.ToFrozenDictionary(), samples.ToFrozenDictionary(), times.ToFrozenDictionary(), infos,
             [.. tracks.Select(t => (string)t["id"]!)], tracks.ToFrozenDictionary(t => (string)t["id"]!));
     }
 
@@ -160,9 +163,10 @@ public sealed class QuestionBank(PackSource source, IServiceScopeFactory scopes)
     }
 
     private sealed record Shown(
-        FrozenDictionary<string, PackFile> Files, FrozenDictionary<string, Topic> Topics, FrozenDictionary<string, int> Times,
+        FrozenDictionary<string, PackFile> Files, FrozenDictionary<string, Topic> Topics,
+        FrozenDictionary<string, IReadOnlyList<Sample>> Samples, FrozenDictionary<string, int> Times,
         IReadOnlyList<TopicInfo> Infos, IReadOnlyList<string> TrackIds, FrozenDictionary<string, JsonObject> Tracks);
 
     private sealed record TopicJson(string Id, Both Title, List<QuestionJson> Questions);
-    private sealed record QuestionJson(string Id, string Kind, int Level, List<Both>? Options, int Answer);
+    private sealed record QuestionJson(string Id, string Kind, int Level, Both Text, string? Code, string? Since, List<Both>? Options, int Answer, Both? Why);
 }

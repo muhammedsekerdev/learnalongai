@@ -77,6 +77,19 @@ public sealed class AppStore(AppDb db) : IAppStore
         return best;
     }
 
+    public async Task<IReadOnlyList<Standing>> Find(string name, IReadOnlyCollection<string>? topics, int count, CancellationToken stop)
+    {
+        var small = name.ToLowerInvariant();
+        var scores = Scores(topics);
+        return await scores
+            .Join(db.Players, s => s.PlayerId, p => p.Id, (s, p) => new { p.Id, p.Name, s.Points })
+            .Where(p => p.Name.ToLower().Contains(small))
+            .OrderByDescending(p => p.Points).ThenBy(p => p.Id)
+            .Take(count)
+            .Select(p => new Standing(scores.Count(s => s.Points > p.Points) + 1, p.Id, p.Name, p.Points))
+            .ToListAsync(stop);
+    }
+
     public async Task<Standing?> StandingOf(long playerId, IReadOnlyCollection<string>? topics, CancellationToken stop)
     {
         var name = await db.Players.Where(p => p.Id == playerId).Select(p => p.Name).SingleOrDefaultAsync(stop);

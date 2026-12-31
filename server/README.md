@@ -64,6 +64,8 @@ dotnet user-secrets --project src/LearnAlongAI.Api set Admin:GitHubId <your acco
 | `POST /me/progress` | What you learned in an editor before you joined there; in each topic, what is further stays |
 | `GET /me/progress` | What you know now, in the same form: this is how your editors agree |
 | `GET /ranking?track=dotnet` | The best 100, of one roadmap or of all. Everyone can read it |
+| `GET /ranking?track=dotnet&name=ada` | The players with this in their names, 20 at most, with their places |
+| `GET /sample?track=dotnet&rank=junior` | A question to try on the site; `not` is the one shown now |
 | `GET /me`, `DELETE /me` | Your place; leave and delete everything |
 | `DELETE /session` | Signs out |
 | `GET /packs/index.json`, `GET /packs/{id}.json` | The questions, as editors download them |

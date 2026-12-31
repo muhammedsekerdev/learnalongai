@@ -9,8 +9,9 @@ public static class RankingEndpoints
 
     public static void MapRanking(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/ranking", async (string? track, int? count, RankingService ranking, CancellationToken stop) =>
-            await ranking.Best(track, count ?? RankingService.MostRows, stop) is { } best ? Results.Ok(best) : Results.NotFound())
+        app.MapGet("/ranking", async (string? track, int? count, string? name, RankingService ranking, CancellationToken stop) =>
+            await (string.IsNullOrEmpty(name) ? ranking.Best(track, count ?? RankingService.MostRows, stop) : ranking.Find(name, track, stop))
+                is { } players ? Results.Ok(players) : Results.NotFound())
             .RequireCors(Public);
 
         app.MapGet("/tracks", (ICatalog catalog) => catalog.Tracks).RequireCors(Public);
