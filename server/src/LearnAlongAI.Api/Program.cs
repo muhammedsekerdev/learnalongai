@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SignInService>().AddScoped<AnswerService>().AddScoped<RankingService>()
-    .AddScoped<SampleService>().AddScoped<BankService>().AddScoped<GlossaryService>();
+    .AddScoped<SampleService>().AddScoped<BankService>().AddScoped<BadgeService>().AddScoped<GlossaryService>();
 
 builder.Services.AddAuthentication(SessionAuth.Scheme).AddScheme<SessionAuthOptions, SessionAuth>(SessionAuth.Scheme, null);
 builder.Services.AddAuthorization();
@@ -71,6 +71,7 @@ app.MapGet("/health", () => "ok");
 app.MapSignIn();
 app.MapAnswers();
 app.MapRanking();
+app.MapBadges();
 app.MapPacks();
 app.MapAdminSignIn();
 app.MapAdmin();

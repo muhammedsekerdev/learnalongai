@@ -50,7 +50,23 @@ pub enum Why {
     Due,
     /// Next from the basics up.
     Basics,
+    /// It counts for a badge again, by the server's own notes.
+    Badge,
 }
+
+/// Where a topic is for its badges, by what the server saw itself: slower than
+/// here, where questions about code count early. A topic it has no notes of
+/// counts at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Counted {
+    pub step: u8,
+    /// The first day a right answer counts again; none once green.
+    #[serde(default)]
+    pub next: Option<i64>,
+}
+
+/// By topic.
+pub type Counts = BTreeMap<String, Counted>;
 
 /// Days between the answer before and repeat `step` (1 to 7).
 pub fn interval(step: u8) -> i64 {

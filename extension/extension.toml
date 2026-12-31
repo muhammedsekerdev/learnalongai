@@ -95,6 +95,12 @@ icon = "refresh-cw"
 [kuana.commands.rank-me]
 title = "My Place in the Ranking…"
 
+[kuana.commands.rank-badge]
+title = "Show or Hide a Badge…"
+
+[kuana.commands.rank-repeat]
+title = "Ask Again for Badges: On or Off"
+
 [kuana.commands.rank-sign-out]
 title = "Sign Out of the Ranking"
 

@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 
 use crate::{
     packs::{Question, Topic},
-    progress::{Progress, TopicProgress, Why},
+    progress::{Counts, GREEN, Progress, TopicProgress, Why},
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -50,9 +50,29 @@ fn of_topic<'a>(topic: &'a Topic, p: &TopicProgress, upto: u8, today: i64) -> Op
     fresh(topic, p, upto, today).or_else(|| oldest(topic, p, today))
 }
 
+/// A question of a topic known here whose answer counts for a badge today,
+/// green or not: the longest waiting first, then those the server has no notes
+/// of. Not one asked about today: only a day's first answer counts.
+fn for_badge<'a>(topics: &[&'a Topic], progress: &Progress, counts: &Counts, upto: u8, today: i64) -> Option<Pick<'a>> {
+    let mut waiting: Vec<_> = topics
+        .iter()
+        .map(|t| (*t, progress.of(&t.id), counts.get(&t.id)))
+        .filter(|(_, p, _)| p.step > 0 && p.questions.values().all(|q| q.day != today))
+        .filter(|(_, _, c)| c.is_none_or(|c| c.step < GREEN && c.next.is_none_or(|day| day <= today)))
+        .collect();
+    waiting.sort_by_key(|(_, _, c)| c.and_then(|c| c.next).unwrap_or(i64::MAX));
+    waiting.into_iter().find_map(|(topic, p, _)| of_topic(topic, &p, upto, today).map(|question| Pick { topic, question, why: Why::Badge }))
+}
+
 /// `topics`: the ones that are on, in the roadmap's order. `about`: how much
 /// the code is about each, the most first (`matching`).
 pub fn next<'a>(topics: &[&'a Topic], about: &[(String, f32)], progress: &Progress, today: i64) -> Option<Pick<'a>> {
+    next_with_badges(topics, about, progress, None, today)
+}
+
+/// As `next`. With `counts`, for who wants repeats for their badges, those
+/// come after the repeats that are due and before anything new.
+pub fn next_with_badges<'a>(topics: &[&'a Topic], about: &[(String, f32)], progress: &Progress, counts: Option<&Counts>, today: i64) -> Option<Pick<'a>> {
     let on: Vec<(&'a Topic, TopicProgress)> = topics.iter().map(|t| (*t, progress.of(&t.id))).filter(|(_, p)| !p.green()).collect();
 
     // Topics that can still go up today come before ones that already did.
@@ -71,6 +91,10 @@ pub fn next<'a>(topics: &[&'a Topic], about: &[(String, f32)], progress: &Progre
         if let Some(question) = of_topic(topic, p, band, today) {
             return Some(Pick { topic, question, why: Why::Due });
         }
+    }
+
+    if let Some(pick) = counts.and_then(|counts| for_badge(topics, progress, counts, band, today)) {
+        return Some(pick);
     }
 
     // Level by level; in one, topics not begun first, in the roadmap's order.
@@ -152,6 +176,36 @@ mod tests {
         assert_eq!(asked(&on, &[], &p, 1), Some(("a2".into(), Why::Basics)));
         p.answer("a", "a2", 3, true, Why::Basics, 1);
         assert_eq!(asked(&on, &[], &p, 1), Some(("a3".into(), Why::Basics)));
+    }
+
+    #[test]
+    fn badges_ask_again_what_the_server_still_waits_for() {
+        use crate::progress::Counted;
+        let (a, b, c) = (topic("a", &[1, 1]), topic("b", &[1, 1]), topic("c", &[1, 1]));
+        let on = [&a, &b, &c];
+        let mut p = Progress::default();
+        p.answer("a", "a0", 1, true, Why::Basics, 1);
+        p.topics.get_mut("a").unwrap().step = GREEN;
+        p.answer("b", "b0", 1, true, Why::Basics, 9);
+        p.topics.get_mut("b").unwrap().step = 4;
+        let ask = |p: &Progress, counts: &[(&str, u8, Option<i64>)], today| {
+            let counts: Counts = counts.iter().map(|(id, step, next)| (id.to_string(), Counted { step: *step, next: *next })).collect();
+            next_with_badges(&on, &[], p, Some(&counts), today).map(|pick| (pick.question.id.clone(), pick.why))
+        };
+        // The green topic too, once its day has come; the longest waiting first.
+        assert_eq!(ask(&p, &[("a", 2, Some(10)), ("b", 1, Some(9))], 10), Some(("b1".into(), Why::Badge)));
+        assert_eq!(ask(&p, &[("a", 2, Some(10)), ("b", 1, Some(11))], 10), Some(("a1".into(), Why::Badge)));
+        // Nothing counts today, or all is earned: something new, as without badges.
+        assert_eq!(ask(&p, &[("a", 2, Some(11)), ("b", GREEN, None)], 10), Some(("c0".into(), Why::Basics)));
+        assert_eq!(asked(&on, &[], &p, 10), Some(("c0".into(), Why::Basics)));
+        // The server has no notes of them: known ones are asked, not the new one.
+        assert_eq!(ask(&p, &[], 10), Some(("a1".into(), Why::Badge)));
+        // Its repeat here comes first, and counts there too.
+        assert_eq!(ask(&p, &[], 17), Some(("b1".into(), Why::Due)));
+        // Once a day: only the first answer counts. Here, nothing moves early.
+        p.answer("a", "a1", 1, true, Why::Badge, 10);
+        assert_eq!(p.answer("b", "b1", 1, true, Why::Badge, 10), crate::progress::Moved { from: 4, to: 4 });
+        assert_eq!(ask(&p, &[], 10), Some(("c0".into(), Why::Basics)));
     }
 
     #[test]

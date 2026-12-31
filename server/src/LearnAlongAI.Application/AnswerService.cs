@@ -6,7 +6,7 @@ namespace LearnAlongAI.Application;
 /// The answers given on the editor's cards. The editor says what was clicked;
 /// whether it was right, and what it's worth, is decided here.
 /// </summary>
-public sealed class AnswerService(IAppStore store, ICatalog catalog, TimeProvider clock)
+public sealed class AnswerService(IAppStore store, ICatalog catalog, BadgeService badges, TimeProvider clock)
 {
     /// <summary>How long an answer given without a connection still gets its own day.</summary>
     public const int DaysBack = 7;
@@ -23,6 +23,8 @@ public sealed class AnswerService(IAppStore store, ICatalog catalog, TimeProvide
         var today = Today;
         var day = Clamp(Rules.Day(answer.Day), today.AddDays(-DaysBack), today);
         var moved = player.Note(answer.Topic, question, answer.Choice, answer.AboutCode, catalog.Times(answer.Topic), day);
+        // Badges believe neither the day nor aboutCode: they have the server's own day.
+        await badges.Count(playerId, answer.Topic, moved.Right, stop);
         await store.Save(stop);
         return moved;
     }

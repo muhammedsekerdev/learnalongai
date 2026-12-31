@@ -14,10 +14,10 @@ public static class Setup
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration settings, string root)
     {
         services.AddDbContext<AppDb>(db => db.UseNpgsql(settings.GetConnectionString("Database")));
-        services.AddScoped<IAppStore, AppStore>().AddScoped<IBankStore, BankStore>();
+        services.AddScoped<IAppStore, AppStore>().AddScoped<IBankStore, BankStore>().AddScoped<IBadgeStore, BadgeStore>();
 
         var packs = Path.GetFullPath(settings["Packs"] ?? "packs", root);
-        services.AddSingleton(_ => new PackSource(packs)).AddSingleton<QuestionBank>();
+        services.AddSingleton(_ => new PackSource(packs)).AddSingleton<QuestionBank>().AddSingleton<IRoads, Roads>();
         services.AddSingleton<ICatalog>(s => s.GetRequiredService<QuestionBank>());
         services.AddSingleton<IPackFiles>(s => s.GetRequiredService<QuestionBank>());
         services.AddSingleton<IBankReload>(s => s.GetRequiredService<QuestionBank>());

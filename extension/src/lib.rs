@@ -98,7 +98,7 @@ fn picked(pick: Option<choose::Pick>) -> Option<Question> {
 
 /// The next question, about `about` when that has a topic that's on.
 fn next(app: &App, about: &[(String, f32)]) -> Option<Question> {
-    picked(choose::next(&app.on(), about, &app.kept.progress, store::today()))
+    picked(choose::next_with_badges(&app.on(), about, &app.kept.progress, ranking::counts(app), store::today()))
 }
 
 /// Whether nothing may take the question's place: an exam that waits for its
@@ -450,7 +450,7 @@ fn topics_under(app: &App, item: &str) -> Vec<String> {
 fn command(app: &mut App, name: &str, target: Option<&str>) -> Result<(), String> {
     let under = target.map(|t| topics_under(app, t)).unwrap_or_default();
     match name {
-        _ if ranking::owns(name) => return ranking::command(app, name),
+        _ if ranking::owns(name) => return ranking::command(app, name, target),
         cards::SPEAK => return speak(app),
         "choose-track" => return choose_track(app, target),
         "drop-track" => return drop_track(app, target),
@@ -501,8 +501,14 @@ impl Guest for LearnAlongAI {
         Ok(())
     }
 
-    fn children(view: String, parent: Option<String>) -> Result<Vec<TreeItem>, String> {
-        store::with(|app| Ok(if view == VIEW && parent.as_deref() == Some(ranking::ROW) { ranking::tree(app) } else { cards::tree(app, parent.as_deref()) }))
+    fn children(_view: String, parent: Option<String>) -> Result<Vec<TreeItem>, String> {
+        store::with(|app| {
+            Ok(match parent.as_deref() {
+                Some(ranking::ROW) => ranking::tree(app),
+                Some(ranking::BADGES) => ranking::badges(app),
+                parent => cards::tree(app, parent),
+            })
+        })
     }
 
     fn run_command(name: String, target: Option<String>) -> Result<(), String> {

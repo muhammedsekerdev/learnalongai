@@ -132,6 +132,10 @@ impl Host for Fake {
     fn http_request(&mut self, method: String, url: String, headers: Vec<(String, String)>, body: Option<Vec<u8>>) -> Result<HttpResponse, String> {
         if let Some(path) = url.strip_prefix(SERVER) {
             let asked = format!("{method} {path}");
+            // A test that says nothing of badges has a server from before them.
+            if asked == "GET /me/badges" && self.server.first().is_none_or(|(expected, ..)| *expected != asked) {
+                return Ok(HttpResponse { status: 404, headers: vec![], body: vec![] });
+            }
             assert!(!self.server.is_empty(), "{asked} wasn't expected");
             let (expected, status, answer) = self.server.remove(0);
             assert_eq!(asked, expected);
@@ -1249,6 +1253,94 @@ fn what_is_learned_in_another_editor_shows_here() {
     fake.server = vec![("GET /me/progress", 503, Value::Null)];
     app.tell("timer", None, json!("sync"));
     assert_eq!((app.score().as_str(), &app.store.data().timers[..]), ("9 points", &["sync".to_string()][..]));
+}
+
+fn today() -> u64 {
+    std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() / 86_400
+}
+
+/// What the server says of badges: the Junior one of .NET, and what it counted.
+fn badges(public: bool, topics: Value) -> Value {
+    let markdown = json!({ "tr": "<a>tr</a>", "en": "<a>en</a>" });
+    let badge = |track: &str, public: bool| {
+        json!({ "track": track, "language": null, "rank": "junior", "title": { "tr": track, "en": track }, "earnedOn": null, "green": 1, "topics": 50, "percent": 7,
+            "public": public, "page": public.then(|| format!("{SERVER}/b/abc")), "markdown": public.then(|| markdown.clone()) })
+    };
+    json!({ "badges": [badge("dotnet", public), badge("go", false)], "topics": topics })
+}
+
+#[test]
+fn a_badge_is_shown_and_hidden_only_when_asked() {
+    let mut app = joined(&folder("badges"));
+    let row = |app: &mut App, parent: &str, id: &str| app.rows(Some(parent)).into_iter().find(|r| r.id == id);
+    let me = json!({ "place": 1, "gitHubId": 7, "name": "ada", "score": 0 });
+    let drawn = |badges: Value| vec![("GET /ranking", 200, json!([])), ("GET /me", 200, me.clone()), ("GET /me/badges", 200, badges)];
+
+    // An older server has none: nothing of them shows, and nothing fails.
+    app.store.data_mut().server = drawn(Value::Null)[..2].to_vec();
+    assert!(!app.ranking_ids().iter().any(|id| id == "badges" || id == "failed"));
+
+    app.store.data_mut().server = [vec![("POST /me/progress", 204, Value::Null), ("GET /me/progress", 200, json!({ "topics": [] }))], drawn(badges(false, json!([])))].concat();
+    app.command("rank-refresh", None).unwrap();
+    assert_eq!(row(&mut app, "ranking", "badges").unwrap().detail.as_deref(), Some("0 earned"));
+    // Only those of the user's roadmaps.
+    let ids: Vec<_> = app.rows(Some("badges")).into_iter().map(|r| r.id).collect();
+    assert_eq!(ids, ["badge:dotnet//junior", "repeat"]);
+    assert_eq!(row(&mut app, "badges", "badge:dotnet//junior").unwrap().detail.as_deref(), Some("on the way · 1/50 topics · 7%"));
+    assert_eq!(row(&mut app, "badges", "repeat").unwrap().detail.as_deref(), Some("off"));
+
+    // Shown: the line for a README, and repeats for it.
+    let one = badges(true, json!([]))["badges"][0].clone();
+    app.store.data_mut().server = vec![("PUT /me/badges/dotnet/junior", 200, one), ("GET /me/badges", 200, badges(true, json!([])))];
+    app.command("rank-badge", Some("badge:dotnet//junior")).unwrap();
+    assert_eq!(app.store.data().copied.last().unwrap(), "<a>en</a>");
+    assert_eq!(row(&mut app, "badges", "badge:dotnet//junior").unwrap().detail.as_deref(), Some("public · on the way · 1/50 topics · 7%"));
+    assert_eq!(row(&mut app, "badges", "repeat").unwrap().detail.as_deref(), Some("on"));
+
+    app.store.data_mut().picks = vec!["page"];
+    app.command("rank-badge", Some("badge:dotnet//junior")).unwrap();
+    assert_eq!(app.store.data().ran.last().unwrap(), &format!("{SERVER}/b/abc"));
+    let fake = app.store.data_mut();
+    (fake.picks, fake.server) = (vec!["hide"], vec![("DELETE /me/badges/dotnet/junior", 204, Value::Null), ("GET /me/badges", 200, badges(false, json!([])))]);
+    app.command("rank-badge", Some("badge:dotnet//junior")).unwrap();
+    assert!(app.store.data().notes.last().unwrap().contains("hidden") && app.store.data().server.is_empty());
+}
+
+#[test]
+fn green_topics_come_again_for_a_badge_once_turned_on() {
+    let mut app = joined(&folder("badge-repeats"));
+    let green = json!({ "topics": [{ "id": "value-reference-types", "step": 8, "level": 1, "last": 1, "up": 1, "questions": [{ "id": "b409fd0d3c", "known": true, "day": 1 }] }] });
+    app.store.data_mut().server = vec![("POST /me/progress", 204, Value::Null), ("GET /me/progress", 200, green)];
+    app.tell("timer", None, json!("sync"));
+    let ask = |app: &mut App| {
+        app.begin();
+        app.tell("timer", None, json!("ask:s"));
+        app.card().unwrap()
+    };
+    assert_eq!(ask(&mut app).detail, "new topic");
+    app.click("later");
+
+    let counted = |next: u64| badges(false, json!([{ "id": "value-reference-types", "step": 2, "next": next }]));
+    let sync = |app: &mut App, next: u64| {
+        app.store.data_mut().server = vec![("GET /me/badges", 200, counted(next))];
+        app.tell("timer", None, json!("sync"));
+    };
+    app.command("rank-repeat", None).unwrap();
+    sync(&mut app, today() + 1);
+    assert_eq!(ask(&mut app).detail, "new topic", "its day hasn't come");
+    app.click("later");
+    sync(&mut app, today());
+    assert_eq!(ask(&mut app).detail, "for your badge");
+    let (right, _) = app.right();
+    app.click(&right);
+    assert!(app.card().unwrap().text.contains("asked again for your badge"));
+
+    // It goes to the server like any answer, and isn't said to be about code.
+    app.store.data_mut().server = vec![("POST /answers", 200, json!({ "right": true, "from": 8, "to": 8, "points": 0 })), ("GET /me/badges", 200, counted(today() + 4))];
+    app.tell("timer", None, json!("sync"));
+    let told = &app.store.data().told;
+    assert_eq!(told[told.len() - 2].2["aboutCode"], json!(false));
+    assert_eq!(ask(&mut app).detail, "new topic");
 }
 
 #[test]

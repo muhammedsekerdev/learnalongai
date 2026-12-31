@@ -83,6 +83,10 @@ learned before you join comes in too, from each editor you use. The ranking is a
 
 If a question is wrong, click **Report** under it and say why. This works without joining.
 
+With the ranking come badges for your GitHub profile: Junior, Middle and Senior for each roadmap. They count only the right
+answers the server saw itself, 1, 2, 4 … 64 days apart, so one takes 127 days at least. Nobody sees a badge until you turn
+it on under Ranking → GitHub badges, and you can hide it again there. Before you earn one, it can show how far you are.
+
 ## Writing questions
 
 ```text

@@ -5,10 +5,16 @@
 //! goes by the same rules. What was known before joining goes there first.
 //! The server's own notes come back, with what was learned in other editors.
 //!
+//! Badges are there too, for a GitHub profile: the server counts for them
+//! what it saw itself, and shows one to others only once the user says so.
+//!
 //! The session's key is in the system keychain; `ranking.json` has the name
 //! to show, the roadmap looked at and the answers that wait to be sent.
 
-use learnalongai_engine::progress::{Asked, TopicProgress, Why};
+use learnalongai_engine::{
+    packs::Both,
+    progress::{Asked, Counted, Counts, TopicProgress, Why},
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::json;
 
@@ -23,6 +29,9 @@ use crate::{
 
 /// The row it opens under, and the kind of its rows with a menu.
 pub const ROW: &str = "ranking";
+/// The row the badges are under, and what a badge's own row begins with.
+pub const BADGES: &str = "badges";
+const BADGE: &str = "badge:";
 pub const TIMER: &str = "sign-in";
 /// Sends what waits to be sent.
 pub const SYNC: &str = "sync";
@@ -44,6 +53,8 @@ pub struct Kept {
     pub name: Option<String>,
     /// The roadmap whose ranking shows; none: all of them.
     pub track: Option<String>,
+    /// Whether topics are asked again for badges, green ones too.
+    repeat: bool,
     /// Whether what was known before joining has been sent.
     brought: bool,
     /// Answers to send.
@@ -55,6 +66,8 @@ pub struct Ranking {
     pub kept: Kept,
     signing_in: Option<Started>,
     shown: Option<Shown>,
+    /// None from a server without them.
+    badges: Option<Badges>,
     /// When the server's notes were last taken over, in seconds.
     fetched: Option<u64>,
 }
@@ -63,6 +76,42 @@ impl Ranking {
     pub fn new(kept: Kept) -> Ranking {
         Ranking { kept, ..Default::default() }
     }
+}
+
+struct Badges {
+    all: Vec<Badge>,
+    counts: Counts,
+}
+
+/// A badge the user has or can get.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Badge {
+    track: String,
+    language: Option<String>,
+    rank: String,
+    title: Both,
+    /// The day, as 2027-05-07; none on the way.
+    earned_on: Option<String>,
+    green: u32,
+    topics: u32,
+    percent: u32,
+    public: bool,
+    page: Option<String>,
+    markdown: Option<Both>,
+}
+
+#[derive(Deserialize)]
+struct MyBadges {
+    badges: Vec<Badge>,
+    topics: Vec<BadgeTopic>,
+}
+
+#[derive(Deserialize)]
+struct BadgeTopic {
+    id: String,
+    #[serde(flatten)]
+    counted: Counted,
 }
 
 struct Shown {
@@ -208,7 +257,22 @@ fn load(app: &mut App) -> Result<(), String> {
         },
         None => None,
     };
+    if app.ranking.kept.name.is_some() {
+        load_badges(app)?;
+    }
     app.ranking.shown = Some(Shown { best, mine });
+    Ok(())
+}
+
+fn load_badges(app: &mut App) -> Result<(), String> {
+    app.ranking.badges = match send_mine(app, "GET", "/me/badges", None)? {
+        (200, body) => {
+            let MyBadges { badges, topics } = read(app, &body)?;
+            Some(Badges { all: badges, counts: topics.into_iter().map(|t| (t.id, t.counted)).collect() })
+        }
+        // A server from before there were any.
+        _ => None,
+    };
     Ok(())
 }
 
@@ -269,6 +333,7 @@ pub fn check_sign_in(app: &mut App) -> Result<(), String> {
             let SignedIn { key, name } = read(app, &body)?;
             host::secret_set(KEY, Some(&key))?;
             app.ranking.kept.name = Some(name.clone());
+            (app.ranking.kept.repeat, app.ranking.badges) = (false, None);
             (app.ranking.kept.brought, app.ranking.shown, app.ranking.fetched) = (false, None, None);
             app.ranking.kept.waiting.clear();
             host::set_timer(SYNC, 1, false);
@@ -293,6 +358,7 @@ fn stop_waiting(app: &mut App) {
 fn forget(app: &mut App) -> Result<(), String> {
     host::secret_set(KEY, None)?;
     app.ranking.kept.name = None;
+    (app.ranking.kept.repeat, app.ranking.badges) = (false, None);
     (app.ranking.kept.brought, app.ranking.shown) = (false, None);
     app.ranking.kept.waiting.clear();
     app.save_ranking()?;
@@ -300,8 +366,10 @@ fn forget(app: &mut App) -> Result<(), String> {
     Ok(())
 }
 
-pub fn command(app: &mut App, name: &str) -> Result<(), String> {
+pub fn command(app: &mut App, name: &str, target: Option<&str>) -> Result<(), String> {
     match name {
+        "rank-badge" => badge(app, target.unwrap_or_default()),
+        "rank-repeat" => repeat(app, !app.ranking.kept.repeat),
         "rank-join" => sign_in(app),
         "rank-browser" => open_browser(app),
         "rank-privacy" => open_page(app, "/privacy/"),
@@ -335,7 +403,7 @@ pub fn command(app: &mut App, name: &str) -> Result<(), String> {
             let Some(name) = app.ranking.kept.name.clone() else { return Ok(()) };
             let sure = host::confirm(
                 &app.t(&format!("@{name} sıralamadan silinsin mi?"), &format!("Remove @{name} from the ranking?")),
-                &app.t("Sunucudaki puanın ve cevapların silinir, geri alınamaz. Bu bilgisayardaki ilerlemen kalır.", "Your score and answers on the server are deleted for good. Your progress on this computer stays."),
+                &app.t("Sunucudaki puanın, cevapların ve rozetlerin silinir, geri alınamaz. Bu bilgisayardaki ilerlemen kalır.", "Your score, answers and badges on the server are deleted for good. Your progress on this computer stays."),
                 &app.t("Sil", "Remove"),
             );
             if !sure {
@@ -360,7 +428,7 @@ fn me(app: &mut App) -> Result<(), String> {
         row("rank-leave", app.t("Sıralamadan ayrıl", "Leave the ranking"), Some(app.t("sunucudaki puanın silinir", "your score on the server is deleted"))),
         row("rank-privacy", app.t("Gizlilik", "Privacy"), Some(app.t("ne gönderilir, ne saklanır", "what is sent and kept"))),
     ];
-    host::pick(&format!("@{name}"), &items).map_or(Ok(()), |picked| command(app, &picked))
+    host::pick(&format!("@{name}"), &items).map_or(Ok(()), |picked| command(app, &picked, None))
 }
 
 fn choose_track(app: &mut App) -> Result<(), String> {
@@ -373,6 +441,152 @@ fn choose_track(app: &mut App) -> Result<(), String> {
     load(app)?;
     host::refresh(crate::VIEW, None);
     Ok(())
+}
+
+// ---- Badges ----
+
+/// What the server counted for badges, for who wants repeats for them.
+pub fn counts(app: &App) -> Option<&Counts> {
+    app.ranking.badges.as_ref().filter(|_| app.ranking.kept.repeat).map(|b| &b.counts)
+}
+
+fn repeat(app: &mut App, on: bool) -> Result<(), String> {
+    app.ranking.kept.repeat = on;
+    app.save_ranking()?;
+    host::refresh(crate::VIEW, None);
+    Ok(())
+}
+
+impl Badge {
+    fn id(&self) -> String {
+        format!("{BADGE}{}/{}/{}", self.track, self.language.as_deref().unwrap_or_default(), self.rank)
+    }
+
+    /// "Middle · Backend Developer · C# / .NET".
+    fn name(&self, app: &App) -> String {
+        format!("{} · {}", app.rank_title(&self.rank), self.title.get(app.turkish()))
+    }
+
+    fn state(&self, app: &App) -> String {
+        match &self.earned_on {
+            Some(day) => app.t(&format!("kazanıldı · {day}"), &format!("earned · {day}")),
+            None => app.t(&format!("yolunda · {}/{} konu · %{}", self.green, self.topics, self.percent), &format!("on the way · {}/{} topics · {}%", self.green, self.topics, self.percent)),
+        }
+    }
+}
+
+/// A click on a badge: shows it to everyone, with the line for a README, or
+/// hides it again.
+fn badge(app: &mut App, id: &str) -> Result<(), String> {
+    let Some(badge) = app.ranking.badges.as_ref().and_then(|b| b.all.iter().find(|b| b.id() == id)).cloned() else { return Ok(()) };
+    let name = badge.name(app);
+    if !badge.public {
+        let also = match badge.earned_on {
+            Some(_) => app.t("kazandığın tarih", "the date you earned it"),
+            None => app.t("ne kadar ilerlediğin", "how far you are"),
+        };
+        let sure = host::confirm(
+            &app.t(&format!("{name} rozeti herkese açılsın mı?"), &format!("Show the badge {name} to everyone?")),
+            &app.t(
+                &format!("Herkes şunları görebilir: GitHub adın, GitHub Id'n, profil resmin, roadmap'in, kademen ve {also}. İstediğin zaman kapatabilirsin."),
+                &format!("Everyone can see your GitHub name, GitHub ID, profile picture, roadmap, rank and {also}. You can hide it at any time."),
+            ),
+            &app.t("Herkese aç", "Show it"),
+        );
+        return if sure { show(app, &badge) } else { Ok(()) };
+    }
+    let row = |id: &str, label: String, detail: Option<String>| PickItem { id: id.into(), label, detail, icon: None };
+    let items = [
+        row("copy", app.t("README satırını göster", "Show the line for a README"), Some(app.t("kopyalayıp GitHub'a ekle", "copy it and add it on GitHub"))),
+        row("page", app.t("Rozetin sayfasını aç", "Open the badge's page"), None),
+        row("hide", app.t("Herkese kapat", "Hide it from everyone"), Some(app.t("adresi boş kalır", "its address becomes empty"))),
+    ];
+    match host::pick(&name, &items).as_deref() {
+        Some("copy") => copy(app, &badge),
+        Some("page") => badge.page.map_or(Ok(()), |page| open_address(app, &page)),
+        Some("hide") => {
+            let (status, _) = send_mine(app, "DELETE", &path(&badge), None)?;
+            if status != 204 {
+                return Err(unexpected(app, status));
+            }
+            host::notify(Tone::Success, &app.t("Rozetin artık herkese kapalı", "Your badge is hidden now"), Some(&app.t("GitHub, resmin eski kopyasını bir süre daha gösterebilir.", "GitHub may show an old copy of the picture for a while.")));
+            again(app)
+        }
+        _ => Ok(()),
+    }
+}
+
+fn path(badge: &Badge) -> String {
+    let language = badge.language.as_ref().map(|l| format!("?language={l}")).unwrap_or_default();
+    format!("/me/badges/{}/{}{language}", badge.track, badge.rank)
+}
+
+fn show(app: &mut App, badge: &Badge) -> Result<(), String> {
+    let shown: Badge = match send_mine(app, "PUT", &path(badge), None)? {
+        (200, body) => read(app, &body)?,
+        (status, _) => return Err(unexpected(app, status)),
+    };
+    copy(app, &shown)?;
+    if !app.ranking.kept.repeat {
+        let sure = host::confirm(
+            &app.t("Rozetin için tekrar soruları da gelsin mi?", "Ask you again for your badge too?"),
+            &app.t(
+                "Rozet için yalnızca sunucumuzun 1, 2, 4 … 64 gün arayla gördüğü doğru cevaplar sayılır. Açarsan burada yeşil olan konular da günü gelince yeniden sorulur.",
+                "Badges count only the right answers our server saw 1, 2, 4 … 64 days apart. With this on, topics that are green here are asked again too when their day comes.",
+            ),
+            &app.t("Evet, sor", "Yes, ask me"),
+        );
+        if sure {
+            repeat(app, true)?;
+        }
+    }
+    again(app)
+}
+
+/// An extension can't reach the clipboard: the line is there to copy.
+fn copy(app: &App, badge: &Badge) -> Result<(), String> {
+    if let Some(markdown) = &badge.markdown {
+        host::ask_input(&app.t("Bu satırı kopyala ve GitHub'daki README'ne yapıştır", "Copy this line into your README on GitHub"), markdown.get(app.turkish()), false);
+    }
+    Ok(())
+}
+
+/// The badges as they are now.
+fn again(app: &mut App) -> Result<(), String> {
+    load_badges(app)?;
+    host::refresh(crate::VIEW, None);
+    Ok(())
+}
+
+/// What's under the badges' row: those of the user's roadmaps, and every one
+/// earned or shown.
+pub fn badges(app: &App) -> Vec<TreeItem> {
+    let Some(badges) = &app.ranking.badges else { return Vec::new() };
+    let studied = |b: &Badge| app.chosen(&b.track).is_some_and(|c| app.language_of(c) == b.language.as_deref());
+    let row = |id: String, label: String, detail: String, icon: &str, tone: Tone, command: &str| TreeItem {
+        id,
+        label,
+        detail: Some(detail),
+        icon: Some(icon.into()),
+        tone,
+        kind: None,
+        expandable: false,
+        command: Some(command.into()),
+    };
+    let mut items: Vec<TreeItem> = badges
+        .all
+        .iter()
+        .filter(|b| b.public || b.earned_on.is_some() || studied(b))
+        .map(|b| {
+            let state = b.state(app);
+            let detail = if b.public { app.t(&format!("herkese açık · {state}"), &format!("public · {state}")) } else { state };
+            let (icon, tone) = if b.earned_on.is_some() { ("circle-check", Tone::Success) } else { ("tag", Tone::Normal) };
+            row(b.id(), b.name(app), detail, icon, tone, "rank-badge")
+        })
+        .collect();
+    let (on, icon) = if app.ranking.kept.repeat { (app.t("açık", "on"), "square-check") } else { (app.t("kapalı", "off"), "square") };
+    items.push(row("repeat".into(), app.t("Rozet için tekrar sor", "Ask again for badges"), on, icon, Tone::Normal, "rank-repeat"));
+    items
 }
 
 // ---- Answers and reports ----
@@ -390,11 +604,15 @@ pub fn note(app: &mut App, card: &CardState, choice: usize) -> Result<(), String
     app.save_ranking()
 }
 
+/// Whether the server's notes were taken over a short while ago.
+fn fresh(app: &App) -> bool {
+    app.ranking.fetched.is_some_and(|at| store::now().saturating_sub(at) < FRESH)
+}
+
 /// A window opened, or an agent began: sends what still waits, and looks for
 /// what was learned in another editor since.
 pub fn wake(app: &App) {
-    let fresh = app.ranking.fetched.is_some_and(|at| store::now().saturating_sub(at) < FRESH);
-    if app.ranking.kept.name.is_some() && !fresh {
+    if app.ranking.kept.name.is_some() && !fresh(app) {
         host::set_timer(SYNC, 2, false);
     }
 }
@@ -404,7 +622,9 @@ pub fn sync(app: &mut App) -> Result<(), String> {
     if app.ranking.kept.name.is_none() {
         return Ok(());
     }
-    match send_waiting(app).and_then(|moved_alike| if moved_alike && app.ranking.fetched.is_some() { Ok(()) } else { fetch(app) }) {
+    match send_waiting(app).and_then(|moved_alike| if moved_alike && fresh(app) { Ok(()) } else { fetch(app) }) {
+        // An answer may have counted for a badge.
+        Ok(()) if app.ranking.kept.repeat => _ = load_badges(app),
         Ok(()) => {}
         // The session has ended: the user should know.
         Err(e) if app.ranking.kept.name.is_none() => return Err(e),
@@ -546,6 +766,11 @@ pub fn tree(app: &mut App) -> Vec<TreeItem> {
     } else {
         items.push(row("join", app.t("GitHub ile katıl", "Join with GitHub"), Some(app.t("adın ve puanın herkese açık olur", "your name and score become public")), "link", Tone::Normal, Some("rank-join")));
         items.push(row("privacy", app.t("Gizlilik", "Privacy"), Some(app.t("ne gönderilir, ne saklanır", "what is sent and kept")), "shield-check", Tone::Muted, Some("rank-privacy")));
+    }
+    if let Some(badges) = &app.ranking.badges {
+        let earned = badges.all.iter().filter(|b| b.earned_on.is_some()).count();
+        let detail = app.t(&format!("{earned} kazanıldı"), &format!("{earned} earned"));
+        items.push(TreeItem { expandable: true, ..row(BADGES, app.t("GitHub rozetleri", "GitHub badges"), Some(detail), "tag", Tone::Normal, None) });
     }
     if let Some(failed) = failed {
         items.push(row("failed", failed, None, "triangle-alert", Tone::Warning, Some("rank-refresh")));

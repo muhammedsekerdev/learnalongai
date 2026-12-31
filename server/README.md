@@ -68,6 +68,9 @@ dotnet user-secrets --project src/LearnAlongAI.Api set Admin:GitHubId <your acco
 | `GET /sample?track=dotnet&rank=junior` | A question to try on the site; `not` is the one shown now |
 | `GET /me`, `DELETE /me` | Your place; leave and delete everything |
 | `DELETE /session` | Signs out |
+| `GET /me/badges` | Your badges and how far you are |
+| `PUT`, `DELETE /me/badges/{track}/{rank}` | Show or hide a badge; `language` for a roadmap that has them |
+| `GET /b/{code}.svg`, `GET /b/{code}` | A badge its player shows, and its page |
 | `GET /packs/index.json`, `GET /packs/{id}.json` | The questions, as editors download them |
 | `POST /reports` | Says that a question is wrong. It has your name only if you are signed in |
 | `/admin` | The panel; its own addresses are under `/admin/api` |

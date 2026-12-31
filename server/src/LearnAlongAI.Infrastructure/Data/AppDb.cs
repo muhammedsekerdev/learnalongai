@@ -16,6 +16,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.ApplyConfiguration<SeenTopic>(new BadgeTables()).ApplyConfiguration<Badge>(new BadgeTables());
         model.Entity<Player>(player =>
         {
             player.ToTable("players");

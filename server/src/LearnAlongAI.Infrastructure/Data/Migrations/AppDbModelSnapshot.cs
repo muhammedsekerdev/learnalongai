@@ -48,6 +48,53 @@ namespace LearnAlongAI.Infrastructure.Data.Migrations
                     b.ToTable("answered_questions", (string)null);
                 });
 
+            modelBuilder.Entity("LearnAlongAI.Domain.Badge", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(22)
+                        .HasColumnType("character varying(22)");
+
+                    b.Property<DateOnly?>("EarnedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Public")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Rank")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Topics")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Track")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("PlayerId", "Track", "Language", "Rank")
+                        .IsUnique();
+
+                    b.ToTable("badges", (string)null);
+                });
+
             modelBuilder.Entity("LearnAlongAI.Domain.Player", b =>
                 {
                     b.Property<long>("Id")
@@ -111,6 +158,32 @@ namespace LearnAlongAI.Infrastructure.Data.Migrations
                     b.HasIndex("QuestionId");
 
                     b.ToTable("reports", (string)null);
+                });
+
+            modelBuilder.Entity("LearnAlongAI.Domain.SeenTopic", b =>
+                {
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TopicId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly?>("Last")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("PlayerId", "TopicId");
+
+                    b.ToTable("seen_topics", (string)null);
                 });
 
             modelBuilder.Entity("LearnAlongAI.Domain.Session", b =>
@@ -320,12 +393,30 @@ namespace LearnAlongAI.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LearnAlongAI.Domain.Badge", b =>
+                {
+                    b.HasOne("LearnAlongAI.Domain.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LearnAlongAI.Domain.Report", b =>
                 {
                     b.HasOne("LearnAlongAI.Domain.Player", null)
                         .WithMany()
                         .HasForeignKey("PlayerId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("LearnAlongAI.Domain.SeenTopic", b =>
+                {
+                    b.HasOne("LearnAlongAI.Domain.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LearnAlongAI.Domain.Session", b =>

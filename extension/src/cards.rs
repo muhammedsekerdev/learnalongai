@@ -87,6 +87,7 @@ fn question(app: &App, card: &CardState) -> Option<Card> {
     let why = match card.why {
         Why::Code => app.t("yazılan koddan", "from this code"),
         Why::Due => app.t(&format!("tekrar {step}/{REPEATS}"), &format!("repeat {step}/{REPEATS}")),
+        Why::Badge => app.t("rozetin için", "for your badge"),
         Why::Basics if step == 0 => app.t("yeni konu", "new topic"),
         Why::Basics => app.t("yeni soru", "new question"),
     };
@@ -299,6 +300,7 @@ fn gained(app: &App, topic: &str, moved: Option<Moved>) -> String {
 /// "4 days to the next repeat (3/7)".
 fn next_repeat(app: &App, p: &TopicProgress) -> String {
     match p.due() {
+        _ if p.green() && ranking::counts(app).is_some() => app.t("Konu yeşil. Rozetin için yeniden sorulabilir", "The topic is green. It may be asked again for your badge"),
         _ if p.green() => app.t("Konu yeşil: bir daha sorulmaz", "The topic is green: it won't be asked again"),
         Some(day) => {
             let (days, step) = ((day - store::today()).max(0), p.step);
