@@ -1,0 +1,8 @@
+{
+  "description": "Learn while AI writes your code. Ready-made questions about the code that was just written, and your roadmap as a skill tree. No AI is asked.",
+  "open": "Open",
+  "ask": "Ask Me a Question",
+  "minutes": "The least time between two questions that come by themselves, in minutes.",
+  "server": "Where the questions come from. Your answers go there too, but only once you sign in.",
+  "noVirtual": "Questions about new code need the files on a disk."
+}

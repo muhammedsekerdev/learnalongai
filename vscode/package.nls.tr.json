@@ -1,0 +1,8 @@
+{
+  "description": "Yapay zekâ kodunu yazarken öğren. Az önce yazılan kod hakkında hazır sorular ve beceri ağacı olarak roadmap'in. Yapay zekâya soru sorulmaz.",
+  "open": "Aç",
+  "ask": "Bana Soru Sor",
+  "minutes": "Kendiliğinden gelen iki soru arasındaki en az süre, dakika.",
+  "server": "Soruların geldiği adres. Cevapların da oraya gider, ama yalnızca giriş yaparsan.",
+  "noVirtual": "Yeni kodla ilgili sorular için dosyaların diskte olması gerekir."
+}

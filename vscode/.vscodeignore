@@ -1,0 +1,11 @@
+**
+!package.json
+!package.nls.json
+!package.nls.tr.json
+!README.md
+!LICENSE
+!media/**
+!dist/extension.cjs
+!dist/view.js
+!dist/view.css
+!dist/learnalongai.wasm
