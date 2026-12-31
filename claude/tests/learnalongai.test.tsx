@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, type MockClock, test } from 'claude-code/testing'
 
-const SERVER = 'https://dojo.muhammedseker.net'
+const SERVER = 'https://learnalongai.muhammedseker.net'
 const START = Date.UTC(2027, 0, 1, 12)
 const DAY = 86_400_000
 const TODAY = Math.floor(START / DAY)

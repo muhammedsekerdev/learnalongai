@@ -6,8 +6,8 @@
   "author": {
     "name": "muhammedsekerdev"
   },
-  "homepage": "https://dojo.muhammedseker.net",
-  "repository": "https://github.com/muhammedsekerdev/code-dojo",
+  "homepage": "https://learnalongai.muhammedseker.net",
+  "repository": "https://github.com/muhammedsekerdev/learnalongai",
   "license": "MIT",
   "keywords": [
     "learning",
@@ -19,7 +19,7 @@
   "icon": "./assets/logo.svg",
   "network": {
     "hosts": [
-      "dojo.muhammedseker.net",
+      "learnalongai.muhammedseker.net",
       "avatars.githubusercontent.com"
     ]
   },
@@ -29,7 +29,7 @@
       "type": "string",
       "title": "LearnAlongAI server",
       "description": "Where the questions come from. Your answers go there too, but only once you sign in.",
-      "default": "https://dojo.muhammedseker.net"
+      "default": "https://learnalongai.muhammedseker.net"
     }
   }
 }
