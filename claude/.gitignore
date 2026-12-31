@@ -1,0 +1,3 @@
+engine/target/
+.claude-plugin/types/
+/tsconfig.json

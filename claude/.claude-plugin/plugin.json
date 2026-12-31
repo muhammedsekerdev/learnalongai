@@ -1,0 +1,35 @@
+{
+  "name": "learnalongai",
+  "displayName": "LearnAlongAI",
+  "version": "0.1.0",
+  "description": "Learn while AI writes your code. LearnAlongAI asks short questions about the code Claude just wrote, brings each topic back until you know it, and draws your roadmap as a skill tree. In Turkish and English. The questions are ready-made: no AI is asked, and they use no tokens. It reads only the files Claude changes with Edit and Write, never your prompts or Claude's replies, and skips .env, key and secret files. Your code and file names never leave your computer. Without signing in it only downloads questions. If you sign in with GitHub, your answers and progress go to the LearnAlongAI server, so all your editors share them.",
+  "author": {
+    "name": "muhammedsekerdev"
+  },
+  "homepage": "https://dojo.muhammedseker.net",
+  "repository": "https://github.com/muhammedsekerdev/code-dojo",
+  "license": "MIT",
+  "keywords": [
+    "learning",
+    "quiz",
+    "spaced-repetition",
+    "roadmap",
+    "skill-tree"
+  ],
+  "icon": "./assets/logo.svg",
+  "network": {
+    "hosts": [
+      "dojo.muhammedseker.net",
+      "avatars.githubusercontent.com"
+    ]
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "server": {
+      "type": "string",
+      "title": "LearnAlongAI server",
+      "description": "Where the questions come from. Your answers go there too, but only once you sign in.",
+      "default": "https://dojo.muhammedseker.net"
+    }
+  }
+}
