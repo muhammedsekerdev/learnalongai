@@ -8,11 +8,13 @@ It is a Claude Code plugin for the Code tab of the Claude desktop app. It uses t
 
 ## Install
 
-Type this in Claude Code (2.1.275 or later), then start a new session:
+Run this in a terminal (Claude Code 2.1.292 or later), then open a new session in the Claude desktop app:
 
 ```
-/plugin install learnalongai --marketplace muhammedsekerdev/learnalongai
+claude plugin install learnalongai --marketplace muhammedsekerdev/learnalongai
 ```
+
+The install shows a warning that the plugin may approve or rewrite tool calls. It does neither: it only reads what Edit and Write changed, after the change.
 
 To update it later, run `claude plugin update learnalongai@learnalongai` in a terminal.
 
