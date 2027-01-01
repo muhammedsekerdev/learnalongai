@@ -40,6 +40,8 @@ select { padding: 3px 6px; border: 1px solid var(--vscode-dropdown-border, var(-
 .me { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
 .face { border-radius: 50%; }
 .sign-in { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--vscode-focusBorder); border-radius: 10px; }
+footer, .leaving { display: flex; flex-direction: column; gap: 8px; }
+.leaving { padding: 10px; border: 1px solid var(--vscode-editorError-foreground); border-radius: 10px; }
 .sign-in code { font: 600 1.5em var(--vscode-editor-font-family); letter-spacing: .08em; color: inherit; background: none; }
 .note { padding: 6px 10px; border-inline-start: 3px solid var(--vscode-textLink-foreground); }
 

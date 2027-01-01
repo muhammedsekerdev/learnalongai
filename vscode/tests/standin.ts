@@ -58,6 +58,11 @@ export async function standIn() {
       return say(204)
     }
     if (path === '/me/progress') return say(200, { topics: state.topics })
+    if (path === '/me' && method === 'DELETE') {
+      state.key = ''
+      state.topics = []
+      return say(204)
+    }
     if (path === '/me') return say(200, { gitHubId: 1, name: 'tester', score: 7, place: 3 })
     if (path === '/session') return say(204)
     say(404)

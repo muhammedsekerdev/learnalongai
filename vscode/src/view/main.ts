@@ -1,6 +1,6 @@
 // The view: the card on top, and under it the panel. It draws what the
 // extension tells, and tells it what the user did.
-import { badge, INK, initial, LANGUAGE, roadKind, SIGN_IN, SIGN_OUT, SOFT } from '../../../claude/hooks/art.ts'
+import { badge, INK, initial, LANGUAGE, LEAVE, roadKind, SIGN_IN, SIGN_OUT, SOFT } from '../../../claude/hooks/art.ts'
 import { LOGO } from '../../../claude/hooks/logo.ts'
 import type { Done, Road, Shown } from '../types.ts'
 import { drawCard, drawWelcome } from './card.ts'
@@ -15,7 +15,7 @@ declare const acquireVsCodeApi: (() => Editor) | undefined
 const editor: Editor = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : (window as unknown as { learnalongai: Editor }).learnalongai
 const page = document.getElementById('app')!
 
-let here: Here = { road: null, branch: null, reporting: null, words: '', choosing: null, scroll: 0, ...editor.getState?.() }
+let here: Here = { road: null, branch: null, reporting: null, words: '', choosing: null, isLeaving: false, scroll: 0, ...editor.getState?.() }
 let shown: Shown | undefined
 let cardAsked: string | null = null
 let isFirst = true
@@ -148,11 +148,31 @@ const drawRoadmaps = ({ say, send, change }: View, { isBusy, panel: { roads, ski
   )
 }
 
-const drawFoot = ({ say, send }: View, { panel: { name } }: Shown) =>
-  el('footer', { class: 'row' },
-    signed(LANGUAGE, 'speak', say('English', 'Türkçe'), () => send({ do: 'speak' })),
-    name !== null && signed(SIGN_OUT, 'sign-out', say('Çıkış yap', 'Sign out'), () => send({ do: 'signOut' })),
+const drawFoot = (view: View, { isBusy, panel: { name } }: Shown) => {
+  const { say, send, here, change } = view
+  return el('footer', {},
+    el('div', { class: 'row' },
+      signed(LANGUAGE, 'speak', say('English', 'Türkçe'), () => send({ do: 'speak' })),
+      name !== null && signed(SIGN_OUT, 'sign-out', say('Çıkış yap', 'Sign out'), () => send({ do: 'signOut' })),
+      name !== null && !here.isLeaving && signed(LEAVE, 'leave', say('Sıralamadan ayrıl', 'Leave the ranking'), () => {
+        change({ isLeaving: true })
+        page.querySelector('.leaving')?.scrollIntoView({ block: 'nearest' })
+        page.querySelector<HTMLElement>('[data-key="leave-no"]')?.focus({ preventScroll: true })
+      }),
+    ),
+    name !== null && here.isLeaving && el('div', { class: 'leaving' },
+      el('strong', {}, say(`@${name} sunucudan silinsin mi?`, `Delete @${name} from the server?`)),
+      el('span', {}, say('Puanın, ilerlemen, cevapların ve rozetlerin sunucudan silinir, bütün editörlerde çıkış yapılır. Geri alınamaz. Bu bilgisayardaki ilerlemen kalır.', 'Your score, progress, answers and badges are deleted from the server, and you are signed out in every editor. This cannot be undone. The progress on this computer stays.')),
+      el('div', { class: 'row' },
+        el('button', { class: 'main', key: 'leave-no', onClick: () => change({ isLeaving: false }) }, say('Vazgeç', 'Cancel')),
+        el('button', { key: 'leave-yes', disabled: isBusy, onClick: () => {
+          change({ isLeaving: false })
+          send({ do: 'leave' })
+        } }, say('Evet, sil ve ayrıl', 'Yes, delete and leave')),
+      ),
+    ),
   )
+}
 
 window.addEventListener('message', ({ data }: MessageEvent<Shown>) => {
   shown = data

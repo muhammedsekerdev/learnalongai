@@ -17,6 +17,7 @@ export type Here = {
   words: string
   /** Where the times to pause for are open: 'panel', or the card's id. */
   choosing: string | null
+  isLeaving: boolean
   scroll: number
 }
 

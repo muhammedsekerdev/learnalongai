@@ -42,6 +42,7 @@ If the new code fits no topic, you get a repeat or the next basic question.
 - Your code is only in memory. It is never written to disk and never sent.
 - The server gets: a request for the questions, the reports you write, and only if you sign in, your answers and your progress. It never gets code, file names or project names.
 - If you sign in, it takes your GitHub name, GitHub ID and picture. It asks for no other permission. Your key is in the secret storage of VS Code.
+- **Leave the ranking**, at the bottom of the view, deletes your account and its data from the server. It asks you first. The progress on your computer stays.
 
 ## Build
 
@@ -57,4 +58,4 @@ npm run try       # the real VS Code, in a window of its own
 npm run package   # dist/learnalongai.vsix
 ```
 
-`npm run try` opens VS Code with its own settings and a stand-in for the server. It never touches your settings or the real server. With `SIGN_IN=1` it tries the sign-in too, which opens a tab in your browser.
+`npm run try` opens VS Code with its own settings and a stand-in for the server. It never touches your settings or the real server. With `SIGN_IN=1` it tries the sign-in and the sign-out too, with `SIGN_IN=leave` leaving the ranking. Both open a tab in your browser.

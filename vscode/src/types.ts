@@ -38,7 +38,7 @@ export type Shown = {
 
 /** What the user did in the view. */
 export type Done =
-  | { do: 'ready' | 'speak' | 'more' | 'close' | 'openCode' | 'openDocs' | 'enlarge' | 'signIn' | 'openSignIn' | 'cancelSignIn' | 'signOut' | 'retry' | 'resume' }
+  | { do: 'ready' | 'speak' | 'more' | 'close' | 'openCode' | 'openDocs' | 'enlarge' | 'signIn' | 'openSignIn' | 'cancelSignIn' | 'signOut' | 'leave' | 'retry' | 'resume' }
   | { do: 'pause'; ms: number }
   | { do: 'pick'; card: string; choice: number }
   | { do: 'ask'; topic: string }

@@ -77,3 +77,4 @@ After `node build.mjs` they work in any browser of today's Chromium:
 - Right after signing in, send the progress first, and drop the waiting answers that are in it. If they're sent too, they count twice.
 - Take the server's record only when no answer came meanwhile.
 - The key goes only to `https://` or `127.0.0.1`, and into the editor's own store of secrets, never into a file of yours.
+- `{ "do": "leave" }` comes only after the user said yes in the view: `DELETE /me`, 204 when it's done. Let a running sync end first, then forget the key and keep the progress. A 401 doesn't tell whether the account is gone, so don't say that it is.

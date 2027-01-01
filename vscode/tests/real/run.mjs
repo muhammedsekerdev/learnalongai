@@ -225,10 +225,28 @@ const go = async () => {
     }
     step('signed in; the key is in no file as it is')
     await shoot('11-signed-in')
-    await click(side, 'sign-out')
-    await until('the sign-out', () => server.sent.some(r => r.method === 'DELETE' && r.path === '/session'))
-    await until('the button to sign in', () => side.run(`document.querySelector('[data-key="sign-in"]') !== null`))
-    step('signed out, here and at the server')
+    if (process.env.SIGN_IN === 'leave') {
+      const hasLeft = () => server.sent.some(r => r.method === 'DELETE' && r.path === '/me')
+      await click(side, 'leave')
+      await has(side, '@tester sunucudan silinsin mi?')
+      await wait(300)
+      await shoot('12-leave')
+      await click(side, 'leave-no')
+      await until('the question to go', () => side.run(`document.querySelector('.leaving') === null`))
+      if (hasLeft()) throw new Error('deleted without a yes')
+      await click(side, 'leave')
+      await click(side, 'leave-yes')
+      await until('the message', () => main.run(`document.querySelector('.notifications-toasts')?.innerText.includes('Sunucudaki verilerin silindi')`))
+      await until('the button to sign in', () => side.run(`document.querySelector('[data-key="sign-in"]') !== null`))
+      if (!hasLeft()) throw new Error('nothing was deleted')
+      step('left the ranking, only after a yes')
+      await shoot('13-left')
+    } else {
+      await click(side, 'sign-out')
+      await until('the sign-out', () => server.sent.some(r => r.method === 'DELETE' && r.path === '/session'))
+      await until('the button to sign in', () => side.run(`document.querySelector('[data-key="sign-in"]') !== null`))
+      step('signed out, here and at the server')
+    }
   }
 
   const errors = [...seen.values()].flatMap(s => s.errors).filter(e => !/avatars/.test(e))

@@ -117,6 +117,13 @@ export class Server {
     await this.#forget()
   }
 
+  async leave() {
+    await this.#syncing?.catch(() => {})
+    const reply = await this.#mine('DELETE', '/me')
+    if (reply.status !== 204) throw unexpected('leave', reply)
+    await this.#forget()
+  }
+
   // ---- One record for every editor ----
 
   /** One at a time. */

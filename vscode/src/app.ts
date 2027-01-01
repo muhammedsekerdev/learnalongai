@@ -36,6 +36,10 @@ const DAY = 86_400_000
 const SOME_MISSING = { tr: 'Bazı sorular şu an indirilemiyor, eldekilerle devam ediyoruz.', en: "Some questions can't be downloaded right now, so we go on with the ones here." }
 const NONE_HERE = { tr: 'Sorular şu an indirilemiyor. Sonra yeniden denenecek.', en: "Questions can't be downloaded right now. It will be tried again later." }
 const NO_MORE = { tr: 'Bugünlük sorulacak soru kalmadı.', en: 'No more questions for today.' }
+const LEFT = { tr: 'Sunucudaki verilerin silindi. Bu bilgisayardaki ilerlemen kaldı.', en: 'Your data on the server is deleted. The progress on this computer stays.' }
+const NOT_LEFT = { tr: 'Silme tamamlanamadı, sonra yeniden dene.', en: "The deletion couldn't be completed, try again later." }
+// The account may already be gone, for one from another editor.
+const LEFT_UNSURE = { tr: 'Oturumun bitmiş, silme doğrulanamadı. Yeniden gir ve tekrar dene.', en: "Your session has ended, so the deletion couldn't be confirmed. Sign in and try again." }
 const NOT_KEPT = { tr: 'İlerlemen kaydedilemedi, yeniden dene.', en: "Your progress couldn't be saved, try again." }
 
 /** Whole days since 1970, UTC, as every editor counts them. */
@@ -356,6 +360,19 @@ export class App {
     await this.show()
   }
 
+  async #leave() {
+    let words = LEFT
+    try {
+      await this.#server.leave()
+      this.#trouble = null
+    } catch (error) {
+      this.#host.log(`Leaving failed: ${error}`)
+      words = error instanceof SignedOut ? LEFT_UNSURE : NOT_LEFT
+    }
+    this.#host.tell((await this.#isEnglish()) ? words.en : words.tr)
+    if (!(await this.#store.read()).account) this.#profile = null
+  }
+
   /** What the user did in the view. */
   async did(done: Done) {
     this.#note = null
@@ -398,6 +415,7 @@ export class App {
       case 'signIn': return this.#signIn()
       case 'openSignIn': return this.#started && this.#host.openUrl(this.#server.pageOf(this.#started))
       case 'cancelSignIn': return this.#cancelSignIn()
+      case 'leave': return this.#leave()
       case 'signOut':
         await this.#server.signOut()
         this.#profile = null

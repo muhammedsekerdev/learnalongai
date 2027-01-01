@@ -171,3 +171,39 @@ test('a topic that was green before there was a repeat less stays green', async 
   const { due, roadmaps } = s.shown().panel.skills!
   assert.deepEqual([due, roadmaps[0]!.green, roadmaps[0]!.branches[0]!.green], [0, 1, 1])
 })
+
+test('leaving deletes the account on the server, and what is known here stays', async t => {
+  const s = await studying()
+  t.after(s.close)
+  await s.app.did({ do: 'more' })
+  const card = s.shown().card!
+  await s.app.did({ do: 'pick', card: card.id, choice: card.answer })
+  s.server.state.isConfirmed = true
+  await s.remote.check(await s.remote.start())
+  await s.app.sync()
+  const before = (await s.store.read()).progress
+  assert.equal(before.topics![card.topic]!.step, 1)
+
+  s.server.state.instead.set('DELETE /me', 503)
+  await s.app.did({ do: 'leave' })
+  assert.equal(s.shown().panel.name, 'tester')
+  assert.match(s.told.at(-1)!, /couldn't be completed/)
+
+  s.server.state.instead.clear()
+  await s.app.did({ do: 'leave' })
+  assert.deepEqual([s.shown().panel.name, s.shown().profile, await s.secrets.get()], [null, null, undefined])
+  assert.match(s.told.at(-1)!, /is deleted/)
+  assert.deepEqual((await s.store.read()).progress, before)
+})
+
+test('leaving after the session has ended does not say it is deleted', async t => {
+  const s = await studying()
+  t.after(s.close)
+  s.server.state.isConfirmed = true
+  await s.remote.check(await s.remote.start())
+  await s.app.sync()
+  s.server.state.key = 'another'
+  await s.app.did({ do: 'leave' })
+  assert.deepEqual([s.shown().panel.name, s.shown().profile], [null, null])
+  assert.match(s.told.at(-1)!, /couldn't be confirmed/)
+})
