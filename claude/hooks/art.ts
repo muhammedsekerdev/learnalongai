@@ -149,6 +149,7 @@ export const roadKind = (track: string): Kind => ROADS[track] ?? { color: '#9aa3
 /** The signs of the panel's own buttons. */
 export const SIGN_IN: Kind = { color: '#a994da', sign: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4.500 20.500c0-7.500 15-7.500 15 0' }
 export const SIGN_OUT: Kind = { color: '#d98a96', sign: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9' }
+export const LEAVE: Kind = { color: '#9aa3b5', sign: 'M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7M10.500 11v5M13.500 11v5' }
 export const PAUSE: Kind = { color: '#d6b36a', sign: 'M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17zM12 7.500V12l3.500 2' }
 export const RESUME: Kind = { color: '#7fbf8a', sign: 'M8 5l11 7-11 7z' }
 export const LANGUAGE: Kind = { color: '#70b8b4', sign: 'M12 3.500a8.500 8.500 0 100 17 8.500 8.500 0 000-17zM3.500 12h17M12 3.500c4.500 5 4.500 12 0 17M12 3.500c-4.500 5-4.500 12 0 17' }

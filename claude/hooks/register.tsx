@@ -18,7 +18,7 @@ import { change, get, today } from './kept'
 import { hasAny, ready } from './packs'
 import { badgeKey, drawPanel } from './panel'
 import { type Hunk, type Pick, type Progress, rules } from './rules'
-import { addressOf, badgesOf, checkSignIn, hideBadge, note, openBrowser, showBadge, SignedOut, signOut, startSignIn, sync, whoAmI } from './server'
+import { addressOf, badgesOf, checkSignIn, hideBadge, leave, note, openBrowser, showBadge, SignedOut, signOut, startSignIn, sync, whoAmI } from './server'
 
 const PANE = 'learnalongai'
 /** How long Claude has to write something to ask about, before a repeat or the next basic question. */
@@ -40,6 +40,7 @@ const badges = atom({ plugin: 'learnalongai', key: 'badges' } as const, null)
 const counts = atom({ plugin: 'learnalongai', key: 'counts' } as const, null)
 const isRepeating = atom({ plugin: 'learnalongai', key: 'isRepeating' } as const, false)
 const sharing = atom({ plugin: 'learnalongai', key: 'sharing' } as const, null)
+const isLeaving = atom({ plugin: 'learnalongai', key: 'isLeaving' } as const, false)
 const pausedUntil = atom({ plugin: 'learnalongai', key: 'pausedUntil' } as const, 0)
 const choosing = atom({ plugin: 'learnalongai', key: 'choosing' } as const, null)
 const released = atom({ plugin: 'learnalongai', key: 'released' } as const, null)
@@ -161,6 +162,27 @@ const withBadge = async ($: EngineInterface, work: () => Promise<Badge | void>) 
     $.ui.toast(say('Rozet değiştirilemedi, sonra yeniden dene.', "The badge couldn't be changed, try again later."))
   }
   await showBadges($)
+}
+
+const signedOut = async ($: EngineInterface) => {
+  await update($, isLeaving, () => false)
+  await update($, profile, () => null)
+  await noBadges($)
+  await show($, { trouble: null })
+}
+
+const leaveRanking = async ($: EngineInterface) => {
+  await syncing
+  try {
+    await leave($, server())
+    await signedOut($)
+  } catch (error) {
+    await update($, isLeaving, () => false)
+    if (error instanceof SignedOut) return await trouble($, error, 'Oturumun bitmiş, hiçbir şey silinmedi. Yeniden gir ve tekrar dene.', 'Your session has ended and nothing was deleted. Sign in and try again.')
+    $.ui.log(`LearnAlongAI: ${error}`, { to: 'debug' })
+    const say = sayIn((await get($, 'settings')).english)
+    $.ui.toast(say('Hesabın silinemedi, sonra yeniden dene.', "Your account couldn't be deleted, try again later."))
+  }
 }
 
 /** One at a time; nothing is said of a lost connection but in the panel. */
@@ -449,7 +471,7 @@ export const register: Register = (on, options) => {
     const [say, isFull] = [sayIn(now.english), e.props.placement === 'full']
     const pausedFor = Math.max(0, (await read($, pausedUntil)) - (await $.clock.now()))
     const open = await read($, choosing)
-    const view = { badges: await read($, badges), isRepeating: await read($, isRepeating), sharing: await read($, sharing), pausedFor, isChoosing: open === 'panel', signIn: await read($, signIn), profile: await read($, profile), open: await read($, branch), shown: await read($, road), columns: e.props.bodyColumns, isFull }
+    const view = { badges: await read($, badges), isRepeating: await read($, isRepeating), sharing: await read($, sharing), isLeaving: await read($, isLeaving), pausedFor, isChoosing: open === 'panel', signIn: await read($, signIn), profile: await read($, profile), open: await read($, branch), shown: await read($, road), columns: e.props.bodyColumns, isFull }
     const set = (track: string, to: Partial<Chosen>) => void study($, tracks => tracks.map(c => (c.track === track ? { ...c, ...to } : c)))
     const drawn = rekey(drawPanel(elements, say, now, view, {
       speak: () => speak($),
@@ -467,10 +489,10 @@ export const register: Register = (on, options) => {
       cancelSignIn: () => cancelSignIn($),
       signOut: async () => {
         await signOut($, server())
-        await update($, profile, () => null)
-        await noBadges($)
-        await show($, { trouble: null })
+        await signedOut($)
       },
+      askToLeave: isOn => update($, isLeaving, () => isOn),
+      leave: () => leaveRanking($),
       retry: () => openPanel($),
       repeat: async () => {
         const isOn = await change($, 'isRepeating', now => !now)

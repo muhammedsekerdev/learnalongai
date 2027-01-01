@@ -90,6 +90,15 @@ export async function signOut($: EngineInterface, server: string) {
   await forget($)
 }
 
+export async function leave($: EngineInterface, server: string) {
+  const reply = await ask($, server, 'DELETE', '/me')
+  if (reply?.status === 401) {
+    await forget($)
+    throw new SignedOut('the session has ended')
+  }
+  if (reply?.status !== 204) throw new Error(`leave: HTTP ${reply?.status}`)
+  await forget($)
+}
 // ---- One record for every editor ----
 
 export function note($: EngineInterface, answer: Waiting) {

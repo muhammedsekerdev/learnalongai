@@ -3,7 +3,7 @@
 // light up a side for each right answer. In a narrow panel the tree is one
 // path down; wide enough, the branches of a level stand side by side.
 import type { Badge, Both, Branch, Panel, Profile, Road, Skills, Topic } from '../types'
-import { badge, crest, gem, initial, INK, type Kind, kindOf, LANGUAGE, medal, metalOf, PAUSE, RESUME, roadKind, roots, SIGN_IN, SIGN_OUT, SOFT } from './art'
+import { badge, crest, gem, initial, INK, type Kind, kindOf, LANGUAGE, LEAVE, medal, metalOf, PAUSE, RESUME, roadKind, roots, SIGN_IN, SIGN_OUT, SOFT } from './art'
 import { LOGO } from './logo'
 import { drawPauses, drawSigned, type Elements, inDays, inPoints, lasting, of, type PauseActions, type Say } from './draw'
 
@@ -29,6 +29,8 @@ export type PanelActions = PauseActions & {
   signIn: () => Promise<unknown>
   cancelSignIn: () => Promise<unknown>
   signOut: () => Promise<unknown>
+  askToLeave: (isLeaving: boolean) => Promise<unknown>
+  leave: () => Promise<unknown>
   retry: () => Promise<unknown>
 }
 
@@ -37,6 +39,7 @@ export type PanelView = {
   isRepeating: boolean
   /** The key of the badge the user is asked about. */
   sharing: string | null
+  isLeaving: boolean
   profile: Profile | null
   signIn: { code: string; url: string } | null
   /** Milliseconds until questions come by themselves again; 0 when they do. */
@@ -107,7 +110,9 @@ export const drawPanel = (elements: Elements, say: Say, panel: Panel, view: Pane
       <Box gap="sm" flexWrap="wrap" alignItems="center">
         {drawSigned(elements, 'speak', LANGUAGE, say('English', 'Türkçe'), on.speak)}
         {name !== null && drawSigned(elements, 'sign-out', SIGN_OUT, say('Çıkış yap', 'Sign out'), on.signOut)}
+        {name !== null && !view.isLeaving && drawSigned(elements, 'leave', LEAVE, say('Sıralamadan ayrıl', 'Leave the ranking'), () => on.askToLeave(true))}
       </Box>
+      {name !== null && view.isLeaving && drawLeaving(elements, say, name, on)}
     </Box>
   )
 }
@@ -167,6 +172,19 @@ const drawSignIn = ({ Box, Button, Link, Text }: Elements, say: Say, { code, url
     <Box gap="sm" alignItems="center" flexWrap="wrap">
       <Link href={url} label={say('Tarayıcı açılmadıysa buraya tıkla', "Click here if the browser didn't open")} />
       <Button key="cancel-sign-in" label={say('Vazgeç', 'Cancel')} onPress={on.cancelSignIn} />
+    </Box>
+  </Box>
+)
+
+const drawLeaving = ({ Box, Button, Text }: Elements, say: Say, name: string, on: PanelActions) => (
+  <Box flexDirection="column" gap="xs" borderStyle="round" borderColor={SOFT.red} padding="sm">
+    <Text weight="semibold">{say(`@${name} sunucudan silinsin mi?`, `Delete @${name} from the server?`)}</Text>
+    <Text size="footnote">
+      {say('Puanın, ilerlemen, cevapların ve rozetlerin sunucudan silinir, bütün editörlerde çıkış yapılır. Geri alınamaz. Bu bilgisayardaki ilerlemen kalır.', 'Your score, progress, answers and badges are deleted from the server, and you are signed out in every editor. This cannot be undone. The progress on this computer stays.')}
+    </Text>
+    <Box gap="sm" flexWrap="wrap">
+      <Button key="leave-no" variant="primary" label={say('Vazgeç', 'Cancel')} onPress={() => on.askToLeave(false)} />
+      <Button key="leave-yes" label={say('Evet, sil ve ayrıl', 'Yes, delete and leave')} onPress={on.leave} />
     </Box>
   </Box>
 )

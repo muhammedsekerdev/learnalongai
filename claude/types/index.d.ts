@@ -137,6 +137,7 @@ declare module 'claude-code' {
       isRepeating: boolean
       /** The badge about to be shown to everyone, once the user says yes. */
       sharing: string | null
+      isLeaving: boolean
       /** Until when no question comes by itself, in milliseconds since 1970. */
       pausedUntil: number
       /** Where the times to pause for are open. */

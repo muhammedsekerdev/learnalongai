@@ -134,6 +134,11 @@ const world = async (on: On, entries: Record<string, unknown>) => {
       it.public = badge[1] === 'PUT'
       return it.public ? reply(200, shown(it)) : reply(204)
     }
+    if (call === 'DELETE /me') {
+      remote.topics = []
+      remote.isOver = true
+      return reply(204)
+    }
     if (call === 'GET /me') return reply(200, { place: 1, gitHubId: 7, name: 'ada', score: remote.topics.reduce((sum, t) => sum + t.step, 0) })
     if (call === 'GET /me/progress') return reply(200, { topics: remote.topics })
     if (call === 'POST /answers') {
@@ -747,5 +752,35 @@ test('a green topic is asked again for a badge, only when that is on and its day
   await work()
   expect(await card.find({ type: 'Text', text: 'rozetin için tekrar' })).toBeUndefined()
   await card.unmount()
+  await panel.unmount()
+})
+
+test('leaving deletes the account only after a yes, and what is known here stays', async ($, on) => {
+  const { clock, remote } = await world(on, { account: ACCOUNT })
+  remote.topics = LOCAL_TOPICS
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.advance(10)
+  const panel = await $.ui.mount(PANEL)
+  await until(clock, () => panel.find({ type: 'Image' }))
+  const before = await stepOf(panel, 'types')
+
+  await panel.press({ key: 'leave' })
+  await panel.press({ key: 'leave-no' })
+  expect(await panel.find({ type: 'Button', key: 'leave-yes' })).toBeUndefined()
+  expect(remote.calls).not.toContain('DELETE /me')
+
+  await panel.press({ key: 'leave' })
+  remote.isDown = true
+  await panel.press({ key: 'leave-yes' })
+  await until(clock, () => panel.find({ type: 'Button', key: 'leave' }))
+  expect(await panel.find({ type: 'Text', text: '@ada' })).toBeDefined()
+
+  remote.isDown = false
+  await panel.press({ key: 'leave' })
+  await panel.press({ key: 'leave-yes' })
+  await until(clock, () => panel.find({ type: 'Button', key: 'sign-in' }))
+  expect(remote.calls).toContain('DELETE /me')
+  expect(await panel.find({ type: 'Button', key: 'leave' })).toBeUndefined()
+  expect(await stepOf(panel, 'types')).toBe(before)
   await panel.unmount()
 })
