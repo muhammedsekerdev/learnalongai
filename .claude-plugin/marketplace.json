@@ -1,0 +1,16 @@
+{
+  "name": "learnalongai",
+  "description": "LearnAlongAI: learn while AI writes your code.",
+  "owner": {
+    "name": "muhammedsekerdev",
+    "url": "https://github.com/muhammedsekerdev"
+  },
+  "plugins": [
+    {
+      "name": "learnalongai",
+      "source": "./claude",
+      "description": "Short questions about the code Claude just wrote, and your roadmap as a skill tree. In Turkish and English.",
+      "category": "learning"
+    }
+  ]
+}
